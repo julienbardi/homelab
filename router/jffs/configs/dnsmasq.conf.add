@@ -53,8 +53,6 @@ enable-ra
 # Explicit ULA-only prefix (NO constructor, NO global prefix leakage)
 # This guarantees that only fd89:7a3b:42c0::/64 is ever advertised.
 dhcp-range=set:ula,fd89:7a3b:42c0::100,fd89:7a3b:42c0::1ff,ra-names,64,86400s
-
-# Advertise NAS ULA as IPv6 DNS server (stable, local, sovereign)
 dhcp-option=tag:ula,option6:dns-server,[fd89:7a3b:42c0::4],[fd89:7a3b:42c0::1]
 
 # RA parameters:
