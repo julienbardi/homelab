@@ -18,6 +18,9 @@ Host *
     StrictHostKeyChecking yes
     UserKnownHostsFile ~/.ssh/known_hosts
 
+    # Modern ciphers
+    Ciphers aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com
+
 
 # ============================================================
 # ROUTER — Asus RT-AX86U Pro
@@ -27,14 +30,24 @@ Host router
     Port 2222
     User julie
 
+# IP fallback (required because some systems resolve "router" via /etc/hosts")
+Host 10.89.12.1
+    User julie
+    Port 2222
+
 
 # ============================================================
-# DISKSTATION — Synology DS218play
+# DISKSTATION — Synology DS218play (legacy SSH)
 # ============================================================
 Host diskstation
     HostName 10.89.12.2
     Port 2222
     User julie
+
+    # Synology DS218play requires legacy algorithms
+    KexAlgorithms +diffie-hellman-group14-sha1
+    Ciphers +aes128-ctr,aes256-ctr
+    MACs +hmac-sha2-256,hmac-sha1
 
 
 # ============================================================
@@ -57,6 +70,20 @@ Host nas
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
 
 
+# ==============================================================================
+# PVE — Proxmox VE (operator + root)
+# ==============================================================================
+Host pve-julie
+    HostName 10.89.12.4
+    Port 22
+    User julie
+
+Host pve-root
+    HostName 10.89.12.4
+    Port 22
+    User root
+
+
 # ============================================================
 # ACCESS POINT — Asus RT-AC86U
 # ============================================================
@@ -65,6 +92,7 @@ Host ac86u
     Port 2222
     User admin
 
+
 # ============================================================
 # HUB01 — Cryptomator Hub VM
 # ============================================================
@@ -72,4 +100,3 @@ Host hub01
     HostName 10.89.12.11
     Port 22
     User julie
-

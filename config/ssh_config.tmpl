@@ -1,0 +1,100 @@
+# ssh_config (generated from config.mk)
+# ============================================================
+# GLOBAL HARDENED DEFAULTS (portable across Linux/macOS/Windows)
+# ============================================================
+Host *
+    IdentityFile ${SSH_IDENTITY_FILE}
+    IdentitiesOnly yes
+
+    # Multiplexing (Linux/macOS use it; Windows ignores safely)
+    ControlMaster auto
+    ControlPath ~/.ssh/cm-%r@%h:%p
+    ControlPersist 10m
+
+    # Safety & ergonomics
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    StrictHostKeyChecking ${SSH_STRICT}
+    UserKnownHostsFile ~/.ssh/known_hosts
+
+    # Modern ciphers
+    Ciphers aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com
+
+
+# ============================================================
+# ROUTER — Asus RT-AX86U Pro
+# ============================================================
+Host router
+    HostName ${LAN_ROUTER}
+    Port ${SSH_PORT_ROUTER}
+    User ${SSH_USER_ROUTER}
+
+# IP fallback (required because some systems resolve "router" via /etc/hosts")
+Host ${LAN_ROUTER}
+    User ${SSH_USER_ROUTER}
+    Port ${SSH_PORT_ROUTER}
+
+
+# ============================================================
+# DISKSTATION — Synology DS218play (legacy SSH)
+# ============================================================
+Host diskstation
+    HostName ${LAN_SYNOLOGY}
+    Port 2222
+    User ${SSH_USER_SYNOLOGY}
+
+    # Synology DS218play requires legacy algorithms
+    KexAlgorithms +diffie-hellman-group14-sha1
+    Ciphers +aes128-ctr,aes256-ctr
+    MACs +hmac-sha2-256,hmac-sha1
+
+
+# ============================================================
+# QNAP — TS210 (legacy OpenSSH)
+# ============================================================
+Host qnap
+    HostName ${LAN_QNAP}
+    Port 2222
+    User ${SSH_USER_QNAP}
+
+
+# ============================================================
+# NAS — Ugreen DXP4800+ (PQ-KEX suppression)
+# ============================================================
+Host nas
+    HostName ${LAN_NAS}
+    Port 2222
+    User ${SSH_USER_NAS}
+    KexAlgorithms -sntrup761x25519-sha512@openssh.com
+
+
+# ============================================================
+# PVE — Proxmox VE (operator + root)
+# ============================================================
+Host pve-julie
+    HostName ${LAN_NAS}
+    Port ${SSH_PORT_DEFAULT}
+    User ${SSH_USER_NAS}
+
+Host pve-root
+    HostName ${LAN_NAS}
+    Port ${SSH_PORT_DEFAULT}
+    User root
+
+
+# ============================================================
+# ACCESS POINT — Asus RT-AC86U
+# ============================================================
+Host ac86u
+    HostName ${LAN_AC86U}
+    Port 2222
+    User ${SSH_USER_AC86U}
+
+
+# ============================================================
+# HUB01 — Cryptomator Hub VM
+# ============================================================
+Host hub01
+    HostName ${LAN_HUB01}
+    Port ${SSH_PORT_DEFAULT}
+    User ${SSH_USER_HUB01}
