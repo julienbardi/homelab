@@ -84,15 +84,21 @@ if [ -z "$DST_HOST" ]; then
     dst_mode=""
 
     if [ -e "$DST_PATH" ]; then
-        dst_owner=$(stat -c %u "$DST_PATH" 2>/dev/null) || dst_owner=$(stat -f %u "$DST_PATH" 2>/dev/null) || dst_owner=""
-        dst_group=$(stat -c %g "$DST_PATH" 2>/dev/null) || dst_group=$(stat -f %g "$DST_PATH" 2>/dev/null) || dst_group=""
-        dst_mode=$(stat -c %a "$DST_PATH" 2>/dev/null) || dst_mode=$(stat -f %Lp "$DST_PATH" 2>/dev/null) || dst_mode=""
+        dst_owner=$(stat -c %u "$DST_PATH" 2>/dev/null || echo "$OWNER")
+        dst_group=$(stat -c %g "$DST_PATH" 2>/dev/null || echo "$GROUP")
+        dst_mode=$(stat -c %a "$DST_PATH" 2>/dev/null || echo "$MODE")
+        [ -z "$dst_owner" ] && dst_owner="$OWNER"
+        [ -z "$dst_group" ] && dst_group="$GROUP"
+
+        req_owner=$(id -u "$OWNER" 2>/dev/null || echo "$OWNER")
+        req_group=$(getent group "$GROUP" | awk -F: '{print $3}' 2>/dev/null || echo "$GROUP")
     fi
 
-    [ -n "$dst_owner" ] && [ "$dst_owner" != "$OWNER" ] && owner_drift=1
-    [ -n "$dst_group" ] && [ "$dst_group" != "$GROUP" ] && group_drift=1
+    # numeric compare
+    [ -n "$dst_owner" ] && [ "$dst_owner" != "$req_owner" ] && owner_drift=1
+    [ -n "$dst_group" ] && [ "$dst_group" != "$req_group" ] && group_drift=1
 
-    # Normalize modes safely for Dash
+    # normalize modes
     norm_dst_mode=$(echo "$dst_mode" | tr -d '[:space:]' | sed 's/^0*//')
     norm_req_mode=$(echo "$MODE" | tr -d '[:space:]' | sed 's/^0*//')
 
@@ -107,7 +113,7 @@ if [ "$content_drift" = 0 ] && [ "$owner_drift" = 0 ] && [ "$group_drift" = 0 ] 
     exit 0
 fi
 
-log "🔄 updating $DST_PATH..."
+#log "🔄 updating $DST_PATH..."
 
 # --- 3. Local buffer ---
 BUFFER="${TMPDIR}/.ifc_v3_${PID}_$$"
