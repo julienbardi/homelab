@@ -25,7 +25,7 @@ UNBOUND_LOCAL_INTERNAL_DST := /etc/unbound/unbound.conf.d/local-internal.conf
 # ------------------------------------------------------------
 # Sysctl (safe: kernel tuning only)
 # ------------------------------------------------------------
-deploy-unbound-sysctl: install-all
+deploy-unbound-sysctl: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@changed=0; rc=0; \
 	$(call install_file,$(SYSCTL_UNBOUND_SRC),$(SYSCTL_UNBOUND_DST),root,root,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
@@ -42,31 +42,29 @@ deploy-unbound-sysctl: install-all
 # ------------------------------------------------------------
 # Root hints (pure data)
 # ------------------------------------------------------------
+fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
+	@rc=0; \
+	$(run_as_root) $(INSTALL_URL_FILE_IF_CHANGED) \
+		-q \
+		https://www.internic.net/domain/named.root \
+		$(REPO_ROOT)/config/unbound/root.hints \
+		$(USER_UID) \
+		$(USER_GID) \
+		0664 \
+		"" \
+		"root-hints" \
+	|| rc=$$?; \
+	case "$$rc" in \
+	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
+		[ "$(VERBOSE)" -lt 1 ] || echo "ℹ️ root.hints is already up to date in repository source"; \
+		;; \
+	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
+		echo "✅ root.hints successfully verified and updated in repository source"; \
+		;; \
+	*) exit "$$rc" ;; \
+	esac
 
-fetch-root-hints: install-all
-	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🌐 Downloading latest root hints from internic.net"; fi; \
-	temp_hints="$$(mktemp)"; \
-	curl -sSL -o "$$temp_hints" https://www.internic.net/domain/named.root; \
-	if grep -q "NS.*A.ROOT-SERVERS.NET." "$$temp_hints"; then \
-		rc=0; \
-		$(call install_file,"$$temp_hints",$(REPO_ROOT)/config/unbound/root.hints,"$(USER_UID)","$(USER_GID)",0664) || rc=$$?; \
-		rm -f "$$temp_hints"; \
-		case "$${rc:-0}" in \
-			0) \
-				if [ "$(VERBOSE)" -ge "1" ]; then echo "ℹ️ root.hints is already up to date in repository source"; fi; \
-				;; \
-			$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-				echo "✅ root.hints successfully verified and updated in repository source"; \
-				;; \
-			*) exit "$$rc" ;; \
-		esac; \
-	else \
-		rm -f "$$temp_hints"; \
-		echo "❌ Downloaded root hints validation failed — source file left untouched"; \
-		exit 1; \
-	fi
-
-update-root-hints: install-all fetch-root-hints
+update-root-hints: fetch-root-hints | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🌐 Installing static root hints"; fi; \
 	$(run_as_root) install -d -m 0750 -o root -g unbound /var/lib/unbound; \
 	rc=0; \
@@ -101,7 +99,7 @@ $(STAMP_UNBOUND_ANCHOR):
 # ------------------------------------------------------------
 # Config deployment
 # ------------------------------------------------------------
-deploy-unbound-config: update-root-hints deploy-unbound-local-internal install-all
+deploy-unbound-config: update-root-hints deploy-unbound-local-internal | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@$(run_as_root) install -d -m 0755 /etc/unbound /etc/unbound/unbound.conf.d
 	@changed=0; rc=0; \
 	$(call install_file,$(UNBOUND_CONF_SRC),$(UNBOUND_CONF_DST),root,root,0644) || rc=$$?; \
@@ -115,7 +113,7 @@ deploy-unbound-config: update-root-hints deploy-unbound-local-internal install-a
 		$(run_as_root) touch $(UNBOUND_RESTART_STAMP); \
 	fi
 
-deploy-unbound-local-internal: install-all
+deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@changed=0; rc=0; \
 	$(call install_file,$(UNBOUND_LOCAL_INTERNAL_SRC),$(UNBOUND_LOCAL_INTERNAL_DST),root,root,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
@@ -187,7 +185,7 @@ enable-homelab-unbound: deploy-homelab-unbound-service
 	fi; \
 	if [ "$$message" != "already enabled and already active" -o "$(VERBOSE)" -ge "1" ]; then echo "🟢 homelab-unbound $$message"; fi \
 
-deploy-homelab-unbound-service: install-all
+deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@rc=0; \
 	$(call install_file,$(REPO_ROOT)/config/systemd/homelab-unbound.service,/etc/systemd/system/homelab-unbound.service,root,root,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
