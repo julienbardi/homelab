@@ -44,7 +44,7 @@ deploy-unbound-sysctl: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # ------------------------------------------------------------
 fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
 	@rc=0; \
-	$(run_as_root) $(INSTALL_URL_FILE_IF_CHANGED) \
+	$(run_as_root) timeout -k 2 15 $(INSTALL_URL_FILE_IF_CHANGED) \
 		-q \
 		https://www.internic.net/domain/named.root \
 		$(REPO_ROOT)/config/unbound/root.hints \
