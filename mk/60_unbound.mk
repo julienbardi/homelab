@@ -61,7 +61,8 @@ fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
 	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
 		echo "✅ root.hints successfully verified and updated in repository source"; \
 		;; \
-	*) exit "$$rc" ;; \
+	*) echo "⚠️ Unable to refresh root.hints from Internic; using existing repository copy"; \
+		;; \
 	esac
 
 update-root-hints: fetch-root-hints | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
@@ -210,7 +211,7 @@ deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service
 enable-unbound: enable-homelab-unbound
 
 .PHONY: verify-internal-dns
-verify-internal-dns:
+verify-internal-dns: enable-unbound
 	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🔍 Verifying internal DNS"; fi; \
 	if [ "$$(dig +short @127.0.0.1 -p $(UNBOUND_PORT) $(DOMAIN) CNAME)" = "" ]; then \
 		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ internal DNS OK"; fi; \
