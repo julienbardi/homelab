@@ -42,16 +42,47 @@ gen-client-cert: $(GEN_CLIENT_WRAPPER) $(GEN_CLIENT_CERT)
 	@FORCE_FLAG=''; if [ "$(FORCE)" = "1" ]; then FORCE_FLAG="--force"; fi; \
 	$(GEN_CLIENT_WRAPPER) "$(CN)" "$(run_as_root)" "$(INSTALL_PATH)" "$$FORCE_FLAG"
 
-certs-deploy: homelab-env certs-create $(CERTS_DEPLOY)
+.PHONY: certs-deploy \
+        certs-deploy-caddy \
+        certs-deploy-dnsdist \
+        certs-deploy-headscale \
+        certs-deploy-proxmox \
+        certs-deploy-router \
+        certs-deploy-qnap
+
+certs-deploy: \
+        certs-deploy-caddy \
+        certs-deploy-dnsdist \
+        certs-deploy-headscale \
+        certs-deploy-proxmox \
+        certs-deploy-router \
+        certs-deploy-qnap
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔐 Certificates deployed"; \
+	fi
+
+certs-deploy-caddy:
 	@$(run_as_root) $(CERTS_DEPLOY) deploy caddy
+
+certs-deploy-dnsdist:
 	@$(run_as_root) $(CERTS_DEPLOY) deploy dnsdist
+
+certs-deploy-headscale:
 	@$(run_as_root) $(CERTS_DEPLOY) deploy headscale
+
+certs-deploy-proxmox:
 	@$(run_as_root) $(CERTS_DEPLOY) deploy proxmox
+
+certs-deploy-router:
 	@$(run_as_root) $(CERTS_DEPLOY) deploy router
-	@echo "🔐 Certificates deployed"
+
+certs-deploy-qnap:
+	@$(run_as_root) $(CERTS_DEPLOY) deploy qnap
 
 certs-ensure: certs-deploy
-	@echo "🔄 certificates ensured"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔄 certificates ensured"; \
+	fi
 
 certs-status:
 	@echo "CA private: $(CA_KEY)"; ls -l "$(CA_KEY)" || true
@@ -61,12 +92,16 @@ certs-status:
 
 certs-expiry:
 	@if [ -f "$(CA_PUB)" ]; then \
-	  echo "🔍 CA public cert: $(CA_PUB)"; \
-	  $(run_as_root) openssl x509 -in "$(CA_PUB)" -noout -enddate -subject; \
-	  expiry=$$($(run_as_root) openssl x509 -in "$(CA_PUB)" -noout -enddate | cut -d= -f2); \
-	  expiry_ts=$$(date -d "$$expiry" +%s); now_ts=$$(date +%s); \
-	  days_left=$$(( (expiry_ts - now_ts) / 86400 )); \
-	  echo "ℹ️ days until CA expiry: $$days_left"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔍 CA public cert: $(CA_PUB)"; \
+			$(run_as_root) openssl x509 -in "$(CA_PUB)" -noout -enddate -subject; \
+		fi; \
+		expiry=$$($(run_as_root) openssl x509 -in "$(CA_PUB)" -noout -enddate | cut -d= -f2); \
+		expiry_ts=$$(date -d "$$expiry" +%s); now_ts=$$(date +%s); \
+		days_left=$$(( (expiry_ts - now_ts) / 86400 )); \
+		years=$$(( days_left / 365 )); \
+		months=$$(( (days_left % 365) / 30 )); \
+		echo "ℹ️ CA expires in approximately $$years years and $$months months ($$days_left days)"; \
 	else \
 	  echo "❌ CA public cert missing: $(CA_PUB)"; exit 2; \
 	fi
@@ -76,7 +111,7 @@ certs-expiry:
 # ============================================================
 .PHONY: prepare \
 		deploy-caddy deploy-headscale deploy-dnsdist deploy-diskstation deploy-qnap deploy-dsm \
-		validate-caddy validate-headscale validate-diskstation validate-qnap validate-dsm validate-ac86u \
+		validate-caddy validate-headscale validate-diskstation validate-qnap validate-ac86u \
 		all-caddy all-headscale all-router all-diskstation all-qnap all-ac86u \
 		all-remote \
 		setup-cert-watch-% setup-cert-watch-all \
@@ -88,16 +123,19 @@ certs-expiry:
 install-helpers: $(INSTALL_PATH)/common.sh \
 	$(INSTALL_FILE_IF_CHANGED) \
 	$(CERTS_DEPLOY) \
-	$(INSTALL_PATH)/deploy_dsm.sh
-	@echo "🛠️ Helpers verified and synced"
+	$(INSTALL_PATH)/deploy_dsm.sh \
+	$(INSTALL_PATH)/deploy_qnap.sh
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🛠️ Helpers verified and synced"; \
+	fi
 
 # ============================================================
 # prepare: run CERTS_DEPLOY prepare + compute canonical hash
 # ============================================================
 
 $(STAMP_PREPARE): \
-    $(REPO_ROOT)/scripts/deploy_certificates.sh \
-    $(STAMP_SOPS)
+	$(REPO_ROOT)/scripts/deploy_certificates.sh \
+	$(STAMP_SOPS)
 	@$(call WITH_SECRETS, $(run_as_root) sh -c '\
 		set -euo pipefail; \
 		env DOMAIN="$(DOMAIN)" \
@@ -159,8 +197,10 @@ deploy-caddy: \
 	fi
 
 deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
-	@echo "🔧 Deploying Headscale certificates"
-	@if systemctl is-active --quiet headscale; then \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔧 Deploying Headscale certificates"; \
+	fi; \
+	if systemctl is-active --quiet headscale; then \
 		echo "🔄 Reloading Headscale"; \
 		sudo systemctl restart headscale; \
 	else \
@@ -168,7 +208,9 @@ deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP
 	fi
 
 deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
-	@echo "🔧 Deploying dnsdist certificates"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔧 Deploying dnsdist certificates"; \
+	fi; \
 	@if systemctl is-active --quiet dnsdist; then \
 		echo "🔄 Restarting dnsdist (reload unsupported)"; \
 		sudo systemctl restart dnsdist; \
@@ -176,14 +218,23 @@ deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
 		echo "⚠️ dnsdist not running — skipping restart"; \
 	fi
 
-deploy-qnap:       $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) install-all
-	@echo "🔧 Deploying QNAP certificates (BROKEN)"
-	@#$(INSTALL_PATH)/deploy_qnap.sh "$(SSL_CANONICAL_DIR)"
-	@#echo "🔐 QNAP certificates deployed"
+deploy-qnap: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) $(INSTALL_PATH)/deploy_qnap.sh
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔧 Deploying QNAP certificates"; \
+	fi; \
+	$(call WITH_SECRETS, \
+		$(INSTALL_PATH)/deploy_qnap.sh \
+		"$(LAN_QNAP)" \
+		"$(SSL_CANONICAL_DIR)"); \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔐 QNAP certificates deployed"; \
+	fi
 
-deploy-dsm: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) install-all
-	@$(call WITH_SECRETS, $(INSTALL_PATH)/deploy_dsm.sh 10.89.12.2 "$$DSM_USER" "" "$(SSL_CANONICAL_DIR)")
-	@echo "🔐 DSM certificates deployed"
+deploy-dsm: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) $(INSTALL_PATH)/deploy_dsm.sh
+	@$(call WITH_SECRETS, $(INSTALL_PATH)/deploy_dsm.sh "$(LAN_SYNOLOGY)" "$$DSM_USER" "" "$(SSL_CANONICAL_DIR)"); \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔐 DSM certificates deployed"; \
+	fi
 
 deploy-diskstation: deploy-dsm
 	@true
@@ -199,28 +250,55 @@ validate-caddy:
 validate-headscale:
 	@$(call validate_with_status,headscale)
 
-validate-diskstation: validate-dsm
-	@echo "🔄 DiskStation validation OK"
-
 validate-qnap:
-	@echo "🔍 [validate][qnap] Checking certificate on $(LAN_QNAP):443..."; \
-	if ! openssl s_client -connect $(LAN_QNAP):443 -servername $(DOMAIN) -tls1_2 -showcerts </dev/null 2>/dev/null \
-		| openssl x509 -noout -fingerprint -sha256; then \
-		echo "⚠️ [validate][qnap] Validation failed (best-effort, non-fatal)"; \
+	@# QNAP TS-210 HTTPS handshake is slow (~3.3s measured).
+	@# timeout 5 is intentional to avoid flaky validation failures.
+	@# A shorter timeout (e.g. 1s) can terminate before the certificate
+	@# is presented, causing false negatives.
+	@expected_fp=$$(openssl x509 \
+		-in $(SSL_CANONICAL_DIR)/fullchain_rsa.pem \
+		-noout -fingerprint -sha256); \
+	observed_fp=""; \
+	for i in 1 2 3 4 5; do \
+		observed_fp=$$( \
+			echo | \
+			timeout 5 openssl s_client \
+			-connect $(LAN_QNAP):443 \
+			-servername qnap.$(LAN_DOMAIN) \
+			2>/dev/null | \
+			openssl x509 -noout -fingerprint -sha256 \
+			2>/dev/null || true \
+		); \
+		[ -n "$$observed_fp" ] && break; \
+		sleep 2; \
+	done; \
+	if [ -z "$$observed_fp" ]; then \
+		echo "❌ [validate][qnap] HTTPS service unavailable"; \
+		exit 1; \
+	fi; \
+	if [ "$$expected_fp" = "$$observed_fp" ]; then \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ [validate][qnap] Validation complete"; \
+		fi; \
 	else \
-		echo "✅ [validate][qnap] Validation complete"; \
+		echo "ℹ️ Expected: $$expected_fp"; \
+		echo "ℹ️ Observed: $$observed_fp"; \
+		echo "❌ [validate][qnap] Fingerprint mismatch"; \
+		exit 1; \
 	fi
 
 # DSM uses RSA certificates because Synology's upload API
 # does not support ECC certificate uploads.
-validate-dsm:
-	@echo "🔍 [validate][dsm] Checking certificate on 10.89.12.2:5001..."; \
+validate-diskstation:
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 [validate][dsm] Checking certificate on $(LAN_SYNOLOGY):5001..."; \
+	fi; \
 	expected_fp=$$(openssl x509 \
 		-in $(SSL_CANONICAL_DIR)/fullchain_rsa.pem \
 		-noout -fingerprint -sha256); \
 	observed_fp=$$(echo | \
 		timeout 5 openssl s_client \
-			-connect 10.89.12.2:5001 \
+			-connect $(LAN_SYNOLOGY):5001 \
 			-servername $(DOMAIN) \
 			2>/dev/null | \
 		openssl x509 -noout -fingerprint -sha256 2>/dev/null || true); \
@@ -228,11 +306,13 @@ validate-dsm:
 		echo "⚠️ [validate][dsm] DSM unavailable, validation skipped"; \
 		exit 0; \
 	fi; \
-	echo "ℹ️ Expected: $$expected_fp"; \
-	echo "ℹ️ Observed: $$observed_fp"; \
 	if [ "$$expected_fp" = "$$observed_fp" ]; then \
-		echo "✅ [validate][dsm] Validation complete"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ [validate][dsm] Validation complete"; \
+		fi; \
 	else \
+		echo "ℹ️ Expected: $$expected_fp"; \
+		echo "ℹ️ Observed: $$observed_fp"; \
 		echo "❌ [validate][dsm] Fingerprint mismatch"; \
 		exit 1; \
 	fi
@@ -277,15 +357,23 @@ setup-cert-watch-%: scripts/systemd/cert-reload@.service scripts/systemd/$*-cert
 setup-cert-watch-all: setup-cert-watch-caddy setup-cert-watch-dnsdist setup-cert-watch-headscale
 
 bootstrap-caddy: setup-cert-watch-caddy all-caddy
-	@echo "🚀 caddy bootstrapped"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🚀 caddy bootstrapped"; \
+	fi
 
 bootstrap-headscale: setup-cert-watch-headscale all-headscale
-	@echo "🚀 headscale bootstrapped"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🚀 headscale bootstrapped"; \
+	fi
 
 bootstrap-diskstation: setup-cert-watch-diskstation all-diskstation
-	@echo "🚀 diskstation bootstrapped"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🚀 diskstation bootstrapped"; \
+	fi
 
 bootstrap-qnap: setup-cert-watch-qnap all-qnap
-	@echo "🚀 qnap bootstrapped"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🚀 qnap bootstrapped"; \
+	fi
 
 bootstrap-all: setup-cert-watch-caddy all-caddy setup-cert-watch-headscale all-headscale

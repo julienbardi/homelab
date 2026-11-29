@@ -56,12 +56,17 @@ router-certs-prereqs-ssh: $(STAMP_SOPS)
 # Prepare router-side deploy tooling
 # ------------------------------------------------------------
 .PHONY: router-certs-deploy-script
-router-certs-deploy-script: $(STAMP_SOPS)
-	@$(call WITH_SECRETS, \
+router-certs-deploy-script: $(STAMP_SOPS) $(INSTALL_FILE_IF_CHANGED)
+	@rc=0; \
+	$(call WITH_SECRETS, \
 		$(INSTALL_FILE_IF_CHANGED) "" "" "$(SRC_SCRIPTS)/certs-deploy.sh" \
-			"$(ROUTER_ADDR)" "$(ROUTER_SSH_PORT)" "/jffs/scripts/certs-deploy.sh" \
-			$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE) \
-	)
+		"$(ROUTER_ADDR)" "$(ROUTER_SSH_PORT)" "/jffs/scripts/certs-deploy.sh" \
+		$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE) \
+	) || rc=$$?; \
+	case "$$rc" in \
+		$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
+		*) exit "$$rc" ;; \
+	esac
 
 # ------------------------------------------------------------
 # Namespaced prepare, deploy & validate targets
@@ -95,7 +100,9 @@ router-certs-prepare: install-all acme-issue-sync certs-create router-certs-depl
 
 .PHONY: router-certs-deploy
 router-certs-deploy: router-bootstrap-primitives install-all router-certs-prereqs-ssh router-certs-prepare $(STAMP_SOPS)
-	@echo "🔐 Deploying ECC TLS to router"; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔐 Deploying ECC TLS to router"; \
+	fi; \
 	$(call WITH_SECRETS, \
 		if [ -f /etc/homelab/acme-env.sh ]; then \
 			set -a; \
