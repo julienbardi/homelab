@@ -423,8 +423,7 @@ install-pkg-go: ensure-state-dirs
 		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
 	$(call extract_tarball,$(GO_TARBALL),$(GO_MODERN_PREFIX)) \
 		|| { echo "❌ go extract failed"; exit 1; }; \
-	env CHANGED_EXIT_CODE=$(INSTALL_IF_CHANGED_EXIT_CHANGED) \
-		$(call install_symlink,$(GO_MODERN_BIN),/usr/local/bin/go) \
+	$(call install_symlink,$(GO_MODERN_BIN),/usr/local/bin/go) \
 		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
 	$(call write_stamp,$(STAMP_GO),$(GO_MODERN_VERSION),$(GO_MODERN_BIN)); \
 	$(call verbose_echo,✅ go $(GO_MODERN_VERSION) ready)

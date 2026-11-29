@@ -33,11 +33,16 @@ prereqs-run: $(PREREQS_SOURCES) ensure-state-dirs
 
 prereqs-ok:
 	@if [ -f "$(STAMP_PREREQS_OK)" ]; then \
-		echo "⏩ prereqs-ok fast-path"; exit 0; fi
-
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "⏩ prereqs-ok fast-path"; \
+		fi; \
+		exit 0; \
+	fi; \
 	$(call prereqs-run)
 	@echo "ok" | $(run_as_root) tee "$(STAMP_PREREQS_OK)" >/dev/null
-	@echo "✅ prereqs-ok complete"
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ prereqs-ok complete"; \
+	fi
 
 reset-prereqs:
 	@$(run_as_root) rm -f "$(STAMP_PREREQS_OK)"

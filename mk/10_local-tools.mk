@@ -88,8 +88,8 @@ $(XCADDY): | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	|| rc=$$?; \
 	rm -rf "$$tmp"; \
 	case "$$rc" in \
-	0|3) ;; \
-	*) exit "$$rc" ;; \
+		$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
+		*) exit "$$rc" ;; \
 	esac
 
 .PHONY: install-xcaddy
