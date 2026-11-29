@@ -13,22 +13,25 @@ SHA256_EXPECTED="${SHA256_EXPECTED#sha256:}"
 STAMP="$4"
 TOOL_LABEL="${5:-$(basename "$DEST")}"
 
+INSTALL_FILE_IF_CHANGED="${INSTALL_FILE_IF_CHANGED:-}"
+[ -n "$INSTALL_FILE_IF_CHANGED" ] || {
+	echo "❌ INSTALL_FILE_IF_CHANGED not set" >&2
+	exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
+}
+
 BASENAME="$(basename "$DEST")"
 
 # Ensure target system directories exist cleanly
 mkdir -p "$(dirname "$DEST")"
-mkdir -p "$(dirname "$STAMP")"
 
 TMP_ASSET=""
 WORK=""
 LIST_FILE=""
-TMP_DEST=""
 
 cleanup() {
     set +e
     [ -n "$TMP_ASSET" ] && [ -f "$TMP_ASSET" ] && rm -f "$TMP_ASSET" || true
     [ -n "$LIST_FILE" ] && [ -f "$LIST_FILE" ] && rm -f "$LIST_FILE" || true
-    [ -n "$TMP_DEST" ] && [ -f "$TMP_DEST" ] && rm -f "$TMP_DEST" || true
     [ -n "$WORK" ] && [ -d "$WORK" ] && rm -rf "$WORK" || true
 }
 trap cleanup EXIT
@@ -69,11 +72,24 @@ esac
 # Handle raw binary installation directly via atomic transaction
 # ------------------------------------------------------------
 if [ "$TYPE" = "raw" ]; then
-    TMP_DEST="$(mktemp "$(dirname "$DEST")/tmp.XXXXXX" 2>/dev/null || mktemp -t 'dest')"
-    install -m 0755 "$TMP_ASSET" "$TMP_DEST"
-    mv -f "$TMP_DEST" "$DEST"
-    echo "🚀 Installed raw binary: $DEST"
-    exit 0
+	RC=0
+	"$INSTALL_FILE_IF_CHANGED" -q \
+	"" "" "$TMP_ASSET" \
+	"" "" "$DEST" \
+	root root 0755 || RC=$?
+
+	case "$RC" in
+		"${INSTALL_IF_CHANGED_EXIT_UNCHANGED}") exit "$RC";;
+		"${INSTALL_IF_CHANGED_EXIT_CHANGED}")
+			touch "$STAMP"
+			[ "${VERBOSE:-0}" -ge 1 ] && \
+				echo "🚀 Installed raw binary: $DEST"
+
+			exit "$RC";;
+
+		*) exit "$RC"
+	;;
+	esac
 fi
 
 # ------------------------------------------------------------
@@ -120,10 +136,13 @@ fi
 # ------------------------------------------------------------
 # Install discovered binary safely via transactional move
 # ------------------------------------------------------------
-TMP_DEST="$(mktemp "$(dirname "$DEST")/tmp.XXXXXX" 2>/dev/null \
-    || mktemp -p "$(dirname "$DEST")" tmp.XXXXXX)"
+RC=0
 
-install -m 0755 "$MATCHES" "$TMP_DEST"
-mv -f "$TMP_DEST" "$DEST"
+"$INSTALL_FILE_IF_CHANGED" -q "" "" "$MATCHES" "" "" "$DEST" root root 0755 || RC=$?
 
-echo "🚀 Installed/updated $DEST"
+case "$RC" in
+	"${INSTALL_IF_CHANGED_EXIT_UNCHANGED}") exit "$RC";;
+	"${INSTALL_IF_CHANGED_EXIT_CHANGED}") touch "$STAMP";
+		[ "${VERBOSE:-0}" -ge 1 ] && echo "🚀 Installed/updated $DEST";exit "$RC";;
+	*) exit "$RC";;
+esac

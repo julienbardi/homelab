@@ -67,7 +67,11 @@ while [ "$#" -gt 0 ]; do
 
 		[ "$cur_uid" = "$target_uid" ] || owner_drift=1
 		[ "$cur_gid" = "$target_gid" ] || group_drift=1
-		[ "$cur_mode" = "$norm_mode" ] || mode_drift=1
+		if [ "$cur_mode" != "$norm_mode" ]; then
+			echo "DEBUG $DIR cur_mode=$cur_mode norm_mode=$norm_mode" >&2
+			mode_drift=1
+		fi
+		#[ "$cur_mode" = "$norm_mode" ] || mode_drift=1
 	fi
 
 	if [ "$missing" -eq 1 ] ||
