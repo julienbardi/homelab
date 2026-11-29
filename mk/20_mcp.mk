@@ -4,22 +4,25 @@
 # ============================================================
 
 # MCP support is a developer tooling invariant.
-# Installation logic belongs in mk/10_local-tools.mk.
+# Installation logic belongs in mk/10_local_tools.mk.
 # This module validates that the required MCP runtime
-# contract is satisfied.
+# contract is satisfied without mutating host state.
 
-.PHONY: validate-mcp-node
+.PHONY: validate-mcp-node mcp-preflight
 
-validate-mcp-node: install-node24
-	@NODE_MAJOR="$$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"; \
+validate-mcp-node:
+	@NODE_MAJOR="$(strip $(_mcp_node_major))"; \
 	if [ "$$NODE_MAJOR" -lt 24 ]; then \
 		echo "❌ MCP filesystem server requires Node.js >= 24"; \
 		echo "   Installed: $$(node --version 2>/dev/null || echo missing)"; \
+		echo "   Run: make install-node24"; \
 		exit 1; \
 	fi; \
-	echo "✅ Node.js $$(node --version) satisfies MCP requirements"
-
-.PHONY: mcp-preflight
+	if [ "$${VERBOSE:-0}" -ge 1 ]; then \
+		echo "✅ Node.js $$(node --version) satisfies MCP requirements"; \
+	fi
 
 mcp-preflight: validate-mcp-node
-	@echo "✅ MCP runtime prerequisites satisfied"
+	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
+		echo "✅ MCP runtime prerequisites satisfied"; \
+	fi
