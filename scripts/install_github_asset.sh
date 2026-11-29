@@ -21,6 +21,31 @@ INSTALL_FILE_IF_CHANGED="${INSTALL_FILE_IF_CHANGED:-}"
 
 BASENAME="$(basename "$DEST")"
 
+# ------------------------------------------------------------
+# Detect asset container type
+# ------------------------------------------------------------
+case "$URL" in
+    *.tar.gz|*.tgz) TYPE="tar" ;;
+    *.zip)          TYPE="zip" ;;
+    *.deb)          TYPE="deb" ;;
+    *)              TYPE="raw" ;;
+esac
+
+# ------------------------------------------------------------
+# Fast path: installed artifact already matches expected SHA256
+# ------------------------------------------------------------
+
+if [ -f "$DEST" ]; then
+ INSTALLED_SHA="$(sha256sum "$DEST" | awk '{print $1}')"
+
+ if [ "$INSTALLED_SHA" = "$SHA256_EXPECTED" ]; then
+  [ "${VERBOSE:-0}" -ge 1 ] && \
+   echo "⏩ $TOOL_LABEL already converged"
+
+  exit "${INSTALL_IF_CHANGED_EXIT_UNCHANGED:-0}"
+ fi
+fi
+
 # Ensure target system directories exist cleanly
 mkdir -p "$(dirname "$DEST")"
 
@@ -57,16 +82,6 @@ if [ "$ACTUAL" != "$SHA256_EXPECTED" ]; then
     echo "  actual:   $ACTUAL" >&2
     exit 1
 fi
-
-# ------------------------------------------------------------
-# Detect asset container type
-# ------------------------------------------------------------
-case "$URL" in
-    *.tar.gz|*.tgz) TYPE="tar" ;;
-    *.zip)          TYPE="zip" ;;
-    *.deb)          TYPE="deb" ;;
-    *)              TYPE="raw" ;;
-esac
 
 # ------------------------------------------------------------
 # Handle raw binary installation directly via atomic transaction
