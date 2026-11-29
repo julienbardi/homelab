@@ -176,12 +176,10 @@ ensure-router-ula: ensure-state-dirs secrets-ready router-bootstrap-primitives |
 		$(call WITH_SECRETS, sh -c '\
 			TMPFILE="$(TMP_ROUTER_ULA)"; \
 			$(run_as_root) printf "%s\n" "$(ROUTER_ULA_VALUE)" > "$$TMPFILE"; \
-			\
-			env CHANGED_EXIT_CODE=$(INSTALL_IF_CHANGED_EXIT_CHANGED) \
-				$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
-					"" "" "$$TMPFILE" \
-					"$$ROUTER_ADDR" "$$ROUTER_SSH_PORT" "$(ROUTER_ULA_FILE)" \
-					"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0644" \
+			$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
+				"" "" "$$TMPFILE" \
+				"$$ROUTER_ADDR" "$$ROUTER_SSH_PORT" "$(ROUTER_ULA_FILE)" \
+				"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0644" \
 			|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
 		') \
 	)
@@ -198,11 +196,10 @@ router-install-%: | router-bootstrap-primitives
 		if [ ! -f "$$src" ]; then \
 			echo "⚠️ Skipping $* — source $$src not found"; \
 		else \
-			env CHANGED_EXIT_CODE=$(INSTALL_IF_CHANGED_EXIT_CHANGED) \
-				$(INSTALL_FILES_IF_CHANGED) -q \
-					"$$src" "$(ROUTER_SCRIPTS)/$*" \
-					$$ROUTER_ADDR $$ROUTER_SSH_PORT \
-					$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE); \
+			$(INSTALL_FILES_IF_CHANGED) -q \
+				"$$src" "$(ROUTER_SCRIPTS)/$*" \
+				$$ROUTER_ADDR $$ROUTER_SSH_PORT \
+				$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE); \
 		fi
 
 

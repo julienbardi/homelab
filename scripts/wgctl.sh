@@ -116,10 +116,15 @@ do_up() {
             /jffs/scripts/dhcp6c-state
 
             # Ensure router ULA is present before installing NAS ULA routes.
-            ip -6 addr add fd89:7a3b:42c0::1/64 dev br0 2>/dev/null || true
+            if ! ip -6 addr show dev br0 | grep -q 'fd89:7a3b:42c0::1/64'; then
+                if ! ip -6 addr add fd89:7a3b:42c0::1/64 dev br0; then
+                    echo "❌ Failed to add router ULA"
+                    ip -6 addr show dev br0
+                    exit 1
+                fi
+            fi
 
             timeout=30
-
             while [ "\$timeout" -gt 0 ]; do
                 if ip -6 addr show dev br0 | grep -q 'fd89:7a3b:42c0::1/64'; then
                     break

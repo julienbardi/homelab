@@ -226,12 +226,11 @@ router-nat-install: router-install-scripts
 	# 3) Execute synchronization pipeline wrapping cleanup actions into immediate continuation
 	@{ \
 		rc=0; \
-		env CHANGED_EXIT_CODE=$(INSTALL_IF_CHANGED_EXIT_CHANGED) \
-			$(INSTALL_FILE_IF_CHANGED) \
-				"" "" "$(TMP_ROUTER_NAT)" \
-				$$ROUTER_ADDR $$ROUTER_SSH_PORT "$(ROUTER_SCRIPTS)/nat-start" \
-				$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE) \
-				|| rc=$$?; \
+		$(INSTALL_FILE_IF_CHANGED) \
+			"" "" "$(TMP_ROUTER_NAT)" \
+			$$ROUTER_ADDR $$ROUTER_SSH_PORT "$(ROUTER_SCRIPTS)/nat-start" \
+			$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE) \
+			|| rc=$$?; \
 		if [ $$rc -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
 			echo "🚀 NAT rules updated: $(ROUTER_SCRIPTS)/nat-start"; \
 			exit 0; \
