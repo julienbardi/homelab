@@ -19,11 +19,42 @@ FULLCHAIN="${CERT_DIR}/fullchain_rsa.pem"
 PRIVKEY="${CERT_DIR}/privkey_rsa.pem"
 
 COOKIE_JAR=$(mktemp)
-trap 'rm -f "$COOKIE_JAR"' EXIT
+TMPDIR=$(mktemp -d /run/user/"$(id -u)"/dsm.XXXXXX)
+cleanup() {
+    rm -f "$COOKIE_JAR"
+    rm -rf "$TMPDIR"
+}
+trap cleanup EXIT
 
-log() { echo "$1"; }
+VERBOSE="${VERBOSE:-0}"
+log() {
+    if [ "$VERBOSE" -ge 1 ]; then
+        printf '%s\n' "$1"
+    fi
+}
+warn_or_err() {
+    printf '%s\n' "$1"
+}
 
-# 1. Login
+# 1. Copy certs into RAM-safe temp directory and compute expected fingerprint
+log "📁 [dsm] Copying canonical certs into RAM-safe temp directory…"
+/usr/local/bin/run-as-root.sh sh -c "cat \"$PRIVKEY\""   > "$TMPDIR/privkey_rsa.pem"
+/usr/local/bin/run-as-root.sh sh -c "cat \"$FULLCHAIN\"" > "$TMPDIR/fullchain_rsa.pem"
+
+EXPECTED_FP=$(openssl x509 -in "$TMPDIR/fullchain_rsa.pem" -noout -fingerprint -sha256 2>/dev/null || true)
+LIVE_FP=$(
+    echo | timeout 5 openssl s_client \
+        -connect "${HOST}:5001" \
+        -servername "${DOMAIN:-$HOST}" \
+        2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null || true
+)
+
+if [ -n "$EXPECTED_FP" ] && [ "$EXPECTED_FP" = "$LIVE_FP" ]; then
+    warn_or_err "✅ [dsm] Active certificate already matches canonical RSA cert; skipping upload"
+    exit 0
+fi
+
+# 2. Login
 log "🔐 [dsm] Authenticating with DSM…"
 
 ENC_USER=$(USER_ARG="$USER" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ.get("USER_ARG", "")))')
@@ -37,12 +68,12 @@ RESP=$(
         -c "$COOKIE_JAR" \
         "https://${HOST}:5001/webapi/auth.cgi?api=SYNO.API.Auth&version=6&method=login&account=${ENC_USER}&passwd=${ENC_PASS}&session=core&format=cookie"
 ) || {
-    log "⚠️ [dsm] DSM unavailable, skipping deployment"
+    warn_or_err "⚠️ [dsm] DSM unavailable, skipping deployment"
     exit 0
 }
 
 if [ -z "$RESP" ]; then
-    log "⚠️ [dsm] Empty response from DSM, skipping deployment"
+    warn_or_err "⚠️ [dsm] Empty response from DSM, skipping deployment"
     exit 0
 fi
 
@@ -54,42 +85,34 @@ SID=$(
 )
 
 if [ -z "$SID" ]; then
-    log "❌ [dsm] Authentication failed"
+    warn_or_err "❌ [dsm] Authentication failed"
     exit 1
 fi
 
 log "🟢 [dsm] Authenticated (SID acquired)"
 
-# 2. Copy certs into AppArmor-safe RAM directory
-TMPDIR=$(mktemp -d /run/user/"$(id -u)"/dsm.XXXXXX)
-trap 'rm -rf "$TMPDIR"' EXIT
-
-log "📁 [dsm] Copying canonical certs into RAM-safe temp directory…"
-
-# Root can always read with cat, even when cp fails. This is a known ZFS behavior.
-/usr/local/bin/run-as-root.sh sh -c "cat \"$PRIVKEY\""   > "$TMPDIR/privkey_rsa.pem"
-/usr/local/bin/run-as-root.sh sh -c "cat \"$FULLCHAIN\"" > "$TMPDIR/fullchain_rsa.pem"
-
+# 3. Convert RSA private key to PKCS#8
 log "🔧 [dsm] Converting RSA private key to PKCS#8…"
 
 openssl pkcs8 -topk8 -nocrypt \
     -in "$TMPDIR/privkey_rsa.pem" \
     -out "$TMPDIR/privkey_pkcs8.pem"
 
-# 3. Combine inside RAM temp
+# 4. Combine inside RAM temp
 log "📦 [dsm] Combining certificate + key for DSM…"
 
 COMBINED="$TMPDIR/dsm_combined.pem"
 cat "$TMPDIR/privkey_pkcs8.pem" "$TMPDIR/fullchain_rsa.pem" > "$COMBINED"
 
 if [ ! -s "$COMBINED" ]; then
-    log "❌ [dsm] Combined PEM is empty — aborting"
+    warn_or_err "❌ [dsm] Combined PEM is empty — aborting"
     exit 1
 fi
 
-# 4. Upload
+# 5. Upload
 log "📥 [dsm] Uploading combined certificate…"
 
+UPLOAD_LOG="$TMPDIR/dsm_upload.log"
 curl \
   --connect-timeout 5 \
   --max-time 60 \
@@ -104,28 +127,23 @@ curl \
   -F "key=@${TMPDIR}/privkey_pkcs8.pem" \
   -F "desc=Homelab-Auto-Deploy" \
   "https://${HOST}:5001/webapi/entry.cgi" \
-  > /tmp/dsm_upload.log 2>&1
+  > "$UPLOAD_LOG" 2>&1
 
-if ! grep -q '"success":true' /tmp/dsm_upload.log; then
-    log "❌ [dsm] Upload failed:"
-    cat /tmp/dsm_upload.log
+if ! grep -q '"success":true' "$UPLOAD_LOG"; then
+    warn_or_err "❌ [dsm] Upload failed:"
+    cat "$UPLOAD_LOG"
     exit 26
 fi
 
-UPLOAD=$(cat /tmp/dsm_upload.log)
-
-log "📦 [dsm] Certificate uploaded"
-
-# 5. Activation not yet implemented
-
+UPLOAD=$(cat "$UPLOAD_LOG")
 NEW_ID=$(printf '%s' "$UPLOAD" | grep -o '"id":"[^"]*"' | cut -d'"' -f4)
 
 if [ -z "$NEW_ID" ]; then
-    log "❌ [dsm] Upload succeeded but no certificate ID was returned"
+    warn_or_err "❌ [dsm] Upload succeeded but no certificate ID was returned"
     exit 1
 fi
 
-log "ℹ️ [dsm] Uploaded certificate ID: $NEW_ID"
-log "⚠️ [dsm] Default certificate activation not yet implemented"
-log "🟢 [dsm] Certificate upload completed"
+warn_or_err "📦 [dsm] Certificate uploaded (ID: $NEW_ID)"
+warn_or_err "⚠️ [dsm] Default certificate activation not yet implemented"
+warn_or_err "🟢 [dsm] Certificate upload completed"
 exit 0
