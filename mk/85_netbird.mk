@@ -61,11 +61,10 @@ render-netbird-config: enforce-groups | $(run_as_root)
 			echo "❌ Rendered NetBird config is empty"; \
 			exit 1; \
 		}; \
-		$(call install_file,"$$tmp",$(NETBIRD_CONFIG_FILE),$(shell id -u),$(shell id -g),0640) || { \
+		$(call install_file,"$$tmp",$(NETBIRD_CONFIG_FILE),$(shell id -u),admins,0640) || { \
 			rc=$$?; \
 			[ "$$rc" -eq "$(INSTALL_IF_CHANGED_EXIT_CHANGED)" ] || exit "$$rc"; \
 		}; \
-		$(run_as_root) sh -eu -c 'chgrp admins "$(NETBIRD_CONFIG_FILE)"; chmod 0640 "$(NETBIRD_CONFIG_FILE)";'; \
 	)
 
 .PHONY: deploy-netbird-compose
@@ -75,7 +74,7 @@ deploy-netbird-compose: \
 	@$(call require_file,$(NETBIRD_CONFIG_FILE))
 	@if [ "$(VERBOSE)" -ge "1" ]; then echo "📦 Checking NetBird compose + config changes..."; fi; \
 	changed=0; rc=0; \
-	$(call install_file,$(NETBIRD_COMPOSE_FILE),$(NETBIRD_COMPOSE_SHADOW),$(shell id -u),$(shell id -g),0644) || rc=$$?; \
+	$(call install_file,$(NETBIRD_COMPOSE_FILE),$(NETBIRD_COMPOSE_SHADOW),$(shell id -u),admins,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
@@ -93,7 +92,6 @@ deploy-netbird-compose: \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
 		*) exit "$$rc" ;; \
 	esac; \
-	$(run_as_root) sh -eu -c 'chgrp admins "$(NETBIRD_CONFIG_SHADOW)"; chmod 0640 "$(NETBIRD_CONFIG_SHADOW)";'; \
 	if [ $$changed -eq 1 ]; then \
 		echo "🔄 config.yaml changed — scheduling NetBird restart"; \
 		touch $(NETBIRD_RESTART_STAMP); \
