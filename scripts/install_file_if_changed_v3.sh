@@ -171,6 +171,7 @@ if [ -z "$DST_HOST" ]; then
 else
     # Remote install
     IFC_ID="$(date +%s).$$"
+    REMOTE_EXIT_ERROR="$INSTALL_IF_CHANGED_EXIT_ERROR"
     REM_DIR="$(dirname "$DST_PATH")"
     REM_TMP="$REM_DIR/.ifc_v3_${IFC_ID}"
 
@@ -204,14 +205,14 @@ else
             GROUP='$GROUP'
             MODE='$MODE'
 
-            [ -f \"\$T\" ] || { echo '❌ IFCv3[remote]: temp missing' >&2; exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"; }
+            [ -f \"\$T\" ] || { echo '❌ IFCv3[remote]: temp missing' >&2; exit $REMOTE_EXIT_ERROR; }
 
             mkdir -p \"\$(dirname \"\$DST\")\" 2>/dev/null || true
 
             chown \"\$OWNER:\$GROUP\" \"\$T\" 2>/dev/null || chown \"\$OWNER\" \"\$T\" 2>/dev/null || true
             chmod \"\$MODE\" \"\$T\" 2>/dev/null || true
 
-            mv -f \"\$T\" \"\$DST\" || { echo '❌ IFCv3[remote]: move failed' >&2; exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"; }
+            mv -f \"\$T\" \"\$DST\" || { echo '❌ IFCv3[remote]: move failed' >&2; exit $REMOTE_EXIT_ERROR; }
             sync 2>/dev/null || true
         "; then
         echo "❌ remote install failed" >&2
