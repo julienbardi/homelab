@@ -32,19 +32,30 @@ case "$URL" in
 esac
 
 # ------------------------------------------------------------
-# Fast path: installed artifact already matches expected SHA256
+# Convergence decisions belong exclusively to
+# install_file_if_changed_v3.sh.
+#
+# Do NOT short-circuit based on content hash here.
+#
+# IFCv3 validates:
+#
+#   - content
+#   - owner
+#   - group
+#   - mode
+#
+# before declaring convergence.
+#
+# This allows ownership and permission drift to be repaired
+# even when binary contents are already correct.
+#
+# Example:
+#
+#   chown nobody:nogroup /usr/local/bin/headscale
+#
+# must be repaired during the next converge run even when the
+# SHA256 of the binary matches the expected release artifact.
 # ------------------------------------------------------------
-
-if [ -f "$DEST" ]; then
- INSTALLED_SHA="$(sha256sum "$DEST" | awk '{print $1}')"
-
- if [ "$INSTALLED_SHA" = "$SHA256_EXPECTED" ]; then
-  [ "${VERBOSE:-0}" -ge 1 ] && \
-   echo "⏩ $TOOL_LABEL already converged"
-
-  exit "${INSTALL_IF_CHANGED_EXIT_UNCHANGED:-0}"
- fi
-fi
 
 # Ensure target system directories exist cleanly
 mkdir -p "$(dirname "$DEST")"
@@ -100,7 +111,7 @@ if [ "$TYPE" = "raw" ]; then
 			[ "${VERBOSE:-0}" -ge 1 ] && \
 				echo "🚀 Installed raw binary: $DEST"
 
-			exit "$RC";;
+			exit "${INSTALL_IF_CHANGED_EXIT_UNCHANGED:-0}";;
 
 		*) exit "$RC"
 	;;
