@@ -95,9 +95,13 @@ $(XCADDY): | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 .PHONY: install-xcaddy
 install-xcaddy: $(XCADDY)
 
+define _mcp_node_major
+$$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+endef
+
 .PHONY: install-node24
 install-node24:
-	@NODE_MAJOR="$$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"; \
+	@NODE_MAJOR="$(strip $(_mcp_node_major))"; \
 	if [ "$$NODE_MAJOR" -ge 24 ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "✅ Node.js $$(node --version) already satisfies MCP requirements"; \
@@ -105,7 +109,6 @@ install-node24:
 		exit 0; \
 	fi; \
 	echo "📦 Installing Node.js 24..."; \
-	curl -fsSL https://deb.nodesource.com/setup_24.x | $(run_as_root) bash -; \
-	$(run_as_root) apt-get install -y nodejs; \
-	NEW_NODE="$$(command -v node)"; \
-	echo "✅ Node.js upgraded to $$NEW_NODE"
+	$(run_as_root) sh -c 'set -eu; curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y nodejs'; \
+	NEW_VER="$$(node --version 2>/dev/null || echo missing)"; \
+	echo "✅ Node.js installed: $$NEW_VER ($$(command -v node))"
