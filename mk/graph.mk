@@ -62,6 +62,7 @@ include $(REPO_ROOT)/mk/pve/network.mk
 # Step 5 — Everything else
 include $(REPO_ROOT)/mk/05_bootstrap_time.mk
 include $(REPO_ROOT)/mk/05_bootstrap_acme.mk
+include $(REPO_ROOT)/mk/05_host-sanity.mk
 include $(REPO_ROOT)/mk/10_bootstrap_security.mk
 include $(REPO_ROOT)/mk/10_groups.mk
 include $(REPO_ROOT)/mk/10_local-tools.mk
@@ -168,7 +169,7 @@ tailscaled: \
 
 # The root of the DAG
 .PHONY: homelab-all
-homelab-all: router-health verify-ipv6-invariants
+homelab-all: host-sanity router-health verify-ipv6-invariants
 	@echo "🎉 Homelab fully converged."
 
 # Enforce strict DAG sequencing for parallel execution (-j)
