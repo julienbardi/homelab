@@ -35,14 +35,12 @@ HEADSCALE_CACHE := $(REPO_ROOT).cache/headscale_0.29.3-beta.1_$(shell uname -m)
 HEADSCALE_CHANGED_STAMP := $(STAMP_DIR_USER)/headscale_state_changed.stamp
 HEADSCALE_CONFIG_SHADOW  := $(STAMP_DIR_USER)/headscale_config.shadow
 HEADSCALE_DERP_SHADOW    := $(STAMP_DIR_USER)/headscale_derp.shadow
-HEADSCALE_ACL_SHADOW      := $(STAMP_DIR_USER)/headscale_acl.shadow
 HEADSCALE_UNIT_SHADOW    := $(STAMP_DIR_USER)/headscale_unit.shadow
 HEADSCALE_OVERRIDE_SHADOW:= $(STAMP_DIR_USER)/headscale_override.shadow
 # Headscale stamp directory order-only dependencies (root scope)
 $(HEADSCALE_CHANGED_STAMP):      | $(STAMP_DIR_USER)
 $(HEADSCALE_CONFIG_SHADOW):      | $(STAMP_DIR_USER)
 $(HEADSCALE_DERP_SHADOW):        | $(STAMP_DIR_USER)
-$(HEADSCALE_ACL_SHADOW):         | $(STAMP_DIR_USER)
 $(HEADSCALE_UNIT_SHADOW):        | $(STAMP_DIR_USER)
 $(HEADSCALE_OVERRIDE_SHADOW):    | $(STAMP_DIR_USER)
 
@@ -71,28 +69,13 @@ $(HEADSCALE_OVERRIDE_SHADOW):    | $(STAMP_DIR_USER)
 # --------------------------------------------------------------------
 # Ensure /etc/headscale directory and files have correct ownership
 # --------------------------------------------------------------------
-.PHONY: headscale-perms
-headscale-perms: headscale-dirs
-	@echo "🔧 Ensuring correct permissions for /etc/headscale..."; \
-	$(run_as_root) /bin/sh -c '\
-		chown $(HEADSCALE_USER):$(HEADSCALE_GROUP) /etc/headscale/config.yaml && \
-		chmod 0640 /etc/headscale/config.yaml && \
-		\
-		chown $(HEADSCALE_USER):$(HEADSCALE_GROUP) /etc/headscale/acl.json && \
-		chmod 0640 /etc/headscale/acl.json && \
-		\
-		chown $(HEADSCALE_USER):$(HEADSCALE_GROUP) /etc/headscale/derp.yaml && \
-		chmod 0640 /etc/headscale/derp.yaml && \
-		\
-		if [ -f /etc/headscale/noise_private.key ]; then \
-			echo "🔐 Fixing permissions for existing Noise key"; \
-			chown $(HEADSCALE_USER):$(HEADSCALE_GROUP) /etc/headscale/noise_private.key && \
-			chmod 0640 /etc/headscale/noise_private.key; \
-		else \
-			echo "🔐 Noise key missing — headscale will create it on startup"; \
-		fi \
-	'; \
-	echo "✅ Headscale permissions enforced"
+.PHONY: headscale-key-perms
+headscale-key-perms: headscale-dirs
+	@$(run_as_root) /bin/sh -c '\
+	if [ -f /etc/headscale/noise_private.key ]; then \
+		chown $(HEADSCALE_USER):$(HEADSCALE_GROUP) /etc/headscale/noise_private.key && \
+		chmod 0640 /etc/headscale/noise_private.key; \
+	fi'
 
 # --------------------------------------------------------------------
 # Main Orchestration Target (Gated Fast-Path Entrypoint)
@@ -100,16 +83,14 @@ headscale-perms: headscale-dirs
 headscale: \
 	headscale-user \
 	headscale-dirs \
-	headscale-perms \
+	headscale-key-perms \
 	headscale-bin \
 	$(HEADSCALE_UNIT_SHADOW) \
 	$(HEADSCALE_OVERRIDE_SHADOW) \
 	$(HEADSCALE_CONFIG_SHADOW) \
 	$(HEADSCALE_DERP_SHADOW) \
-	$(HEADSCALE_ACL_SHADOW) \
-	deploy-headscale \
-	headscale-restart \
 	headscale-acls \
+	headscale-restart \
 	headscale-verify
 	@$(run_as_root) systemctl is-active --quiet headscale \
 		&& echo "✔  Headscale running"
@@ -122,8 +103,15 @@ headscale: \
 # --------------------------------------------------------------------
 # Headscale binary (via centralized GitHub installer)
 # --------------------------------------------------------------------
-headscale-bin: headscale-user headscale-dirs install-all | $(INSTALL_PATH)/install_github_asset.sh
-	@echo "📦 Ensuring Headscale binary"
+headscale-bin: \
+	headscale-user \
+	headscale-dirs \
+	$(INSTALL_FILE_IF_CHANGED) \
+	$(INSTALL_PATH)/install_github_asset.sh \
+	| $(HEADSCALE_STAMP)
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "📦 Ensuring Headscale binary"; \
+	fi
 	@$(run_as_root) $(INSTALL_PATH)/install_github_asset.sh \
 			$(HEADSCALE_URL) \
 			$(HEADSCALE_BIN) \
@@ -137,7 +125,9 @@ $(HEADSCALE_UNIT_SHADOW): config/systemd/headscale.service | headscale-bin
 	@OLD_HASH=$$(sha256sum "/etc/systemd/system/headscale.service" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "config/systemd/headscale.service" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "⚙️ Syncing Headscale systemd unit"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "⚙️ Syncing Headscale systemd unit"; \
+		fi; \
 		$(run_as_root) install -m 0644 config/systemd/headscale.service /etc/systemd/system/headscale.service && \
 		$(run_as_root) systemctl daemon-reload && \
 		$(run_as_root) systemctl enable headscale && \
@@ -149,7 +139,9 @@ $(HEADSCALE_OVERRIDE_SHADOW): config/systemd/headscale.service.d/override.conf |
 	@OLD_HASH=$$(sha256sum "/etc/systemd/system/headscale.service.d/override.conf" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "config/systemd/headscale.service.d/override.conf" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "⚙️ Syncing Headscale systemd drop-in override"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "⚙️ Syncing Headscale systemd drop-in override"; \
+		fi; \
 		$(run_as_root) install -d -m 0755 /etc/systemd/system/headscale.service.d && \
 		$(run_as_root) install -m 0644 config/systemd/headscale.service.d/override.conf /etc/systemd/system/headscale.service.d/override.conf && \
 		$(run_as_root) systemctl daemon-reload && \
@@ -157,34 +149,28 @@ $(HEADSCALE_OVERRIDE_SHADOW): config/systemd/headscale.service.d/override.conf |
 	  fi
 	@$(run_as_root) touch "$@"
 
-$(HEADSCALE_CONFIG_SHADOW): $(HEADSCALE_CONFIG_SRC) install-all | headscale-bin
+$(HEADSCALE_CONFIG_SHADOW): $(HEADSCALE_CONFIG_SRC) | headscale-bin
 	@OLD_HASH=$$(sha256sum "$(HEADSCALE_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$(HEADSCALE_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "🔧 Syncing Headscale system configuration"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔧 Syncing Headscale system configuration"; \
+		fi; \
 		$(call install_file,$(HEADSCALE_CONFIG_SRC),$(HEADSCALE_CONFIG_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 	  fi
 	@touch "$@"
 
-$(HEADSCALE_DERP_SHADOW): $(HEADSCALE_DERP_CONFIG_SRC) install-all | headscale-bin
+$(HEADSCALE_DERP_SHADOW): $(HEADSCALE_DERP_CONFIG_SRC) | headscale-bin
 	@OLD_HASH=$$(sha256sum "$(HEADSCALE_DERP_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$(HEADSCALE_DERP_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "🔧 Syncing Headscale DERP configuration"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔧 Syncing Headscale DERP configuration"; \
+		fi; \
 		$(call install_file,$(HEADSCALE_DERP_CONFIG_SRC),$(HEADSCALE_DERP_CONFIG_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 	  fi
-	@touch "$@"
-
-$(HEADSCALE_ACL_SHADOW): $(HEADSCALE_ACL_SRC) install-all | headscale-bin
-	@OLD_HASH=$$(sha256sum "$(HEADSCALE_ACL_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
-	NEW_HASH=$$(sha256sum "$(HEADSCALE_ACL_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
-	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "🔧 Syncing Headscale ACL policy configuration"; \
-		$(call install_file,$(HEADSCALE_ACL_SRC),$(HEADSCALE_ACL_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
-		touch "$(HEADSCALE_CHANGED_STAMP)"; \
-	fi
 	@touch "$@"
 
 # --------------------------------------------------------------------
@@ -192,7 +178,9 @@ $(HEADSCALE_ACL_SHADOW): $(HEADSCALE_ACL_SRC) install-all | headscale-bin
 # --------------------------------------------------------------------
 headscale-restart: headscale-user headscale-dirs
 	@NEED_RESTART=0; \
-	if [ -f "$(HEADSCALE_CHANGED_STAMP)" ]; then NEED_RESTART=1; fi; \
+	if [ -f "$(HEADSCALE_CHANGED_STAMP)" ]; then \
+		NEED_RESTART=1; \
+	fi; \
 	if ! $(run_as_root) systemctl is-active --quiet headscale 2>/dev/null; then NEED_RESTART=1; fi; \
 	if [ "$$NEED_RESTART" -eq 1 ]; then \
 		echo "🔄 Invariant modification verified — restarting Headscale control plane"; \
@@ -208,11 +196,16 @@ headscale-restart: headscale-user headscale-dirs
 # --------------------------------------------------------------------
 # Define a function instead of a target
 define HEADSCALE_VERIFY_FN
-    /bin/sh -c '\
-        echo "[verify] 🔍 Verifying Headscale"; \
-        $(run_as_root) systemctl is-active --quiet headscale || exit 1; \
-        echo "[verify] ✅ Headscale service running"; \
-    '
+	/bin/sh -c '\
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "[verify] 🔍 Verifying Headscale"; \
+	fi; \
+	\
+	$(run_as_root) systemctl is-active --quiet headscale || exit 1; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "[verify] ✅ Headscale service running"; \
+	fi; \
+	'
 endef
 
 headscale-debug:
@@ -329,10 +322,10 @@ headscale-dirs: headscale-user | $(run_as_root) $(ENSURE_DIRS)
 	@rc=0; \
 	$(run_as_root) $(ENSURE_DIRS) \
 		/var/lib/headscale headscale headscale 0750 \
-		/var/run/headscale headscale headscale 0750 \
+		/var/run/headscale headscale headscale 0770 \
 		/etc/headscale headscale headscale 0770 \
 		|| rc=$$?; \
 	case "$$rc" in \
-		0|3) ;; \
+		$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
 		*) exit "$$rc" ;; \
 	esac
