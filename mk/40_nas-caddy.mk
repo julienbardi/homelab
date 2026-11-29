@@ -150,14 +150,14 @@ nas-caddy: \
 	\
 	$(run_as_root) "$(NAS_CADDY_BIN)" version >/dev/null 2>&1 || { \
 		echo "❌ Installed Caddy not executable"; \
-		[ -f "$(NAS_CADDY_BACKUP)" ] && /bin/mv -f "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
+		[ -f "$(NAS_CADDY_BACKUP)" ] && $(run_as_root) /bin/mv -f "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
 		exit 1; \
 	}; \
 	\
 	$(run_as_root) "$(NAS_CADDY_BIN)" list-modules | \
 	grep -q "^http.handlers.rate_limit$$" || { \
 		echo "❌ rate_limit plugin not found in installed binary"; \
-		[ -f "$(NAS_CADDY_BACKUP)" ] && /bin/mv -f "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
+		[ -f "$(NAS_CADDY_BACKUP)" ] && $(run_as_root) /bin/mv -f "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
 		exit 1; \
 	}; \
 	\

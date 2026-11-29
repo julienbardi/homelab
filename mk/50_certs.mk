@@ -189,9 +189,7 @@ deploy-caddy: \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🔄 Reloading Caddy"; \
 		fi; \
-		sudo caddy reload --config /etc/caddy/Caddyfile --force || \
-		sudo systemctl reload caddy || \
-		sudo systemctl restart caddy; \
+		$(run_as_root) sh -c 'caddy reload --config /etc/caddy/Caddyfile --force || systemctl reload caddy || systemctl restart caddy'; \
 	else \
 		echo "⚠️ Caddy not installed — skipping reload"; \
 	fi
