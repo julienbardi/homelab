@@ -67,16 +67,15 @@ ac86u-certs-prereqs-ssh: $(STAMP_SOPS)
 
 .PHONY: ac86u-certs-deploy-script
 
-ac86u-certs-deploy-script: $(STAMP_SOPS)
+ac86u-certs-deploy-script: $(STAMP_SOPS) $(INSTALL_FILE_IF_CHANGED) $(INSTALL_PATH)/certs-deploy.sh
 	@rc=0; \
 	$(call WITH_SECRETS, \
-		$(INSTALL_FILE_IF_CHANGED) "" "" "$(SRC_SCRIPTS)/certs-deploy.sh" \
+		$(INSTALL_FILE_IF_CHANGED) "" "" "$(INSTALL_PATH)/certs-deploy.sh" \
 			"$(LAN_AC86U)" "$(SSH_PORT_AC86U)" "/jffs/scripts/certs-deploy.sh" \
 			$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE) \
 	) || rc=$$?; \
 	case "$$rc" in \
-		0|3|'') exit 0 ;; \
-		*[!0-9]*) exit 0 ;; \
+		$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) exit 0 ;; \
 		*) exit "$$rc" ;; \
 	esac
 # ------------------------------------------------------------

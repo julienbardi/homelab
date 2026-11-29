@@ -241,7 +241,9 @@ deploy_proxmox()
 # Deploy: headscale
 # --------------------------------------------------------------------
 deploy_headscale() {
-    log "🔐 Deploying ECC TLS to headscale"
+    if [ "$VERBOSE" -ge 1 ]; then
+        log "🔐 Deploying ECC TLS to headscale"
+	fi
     run_as_root mkdir -p "$SSL_DEPLOY_DIR_HEADSCALE"
 
     local changed=0
@@ -253,7 +255,9 @@ deploy_headscale() {
         log "📝 headscale TLS material updated"
         reload_service headscale /etc/headscale/config.yaml
     else
-        log "ℹ️ headscale TLS material already up-to-date"
+        if [ "$VERBOSE" -ge 1 ]; then
+            log "ℹ️ headscale TLS material already up-to-date"
+		fi
     fi
 }
 
@@ -261,7 +265,9 @@ deploy_headscale() {
 # Deploy: dnsdist
 # --------------------------------------------------------------------
 deploy_dnsdist() {
-    log "🔐 Deploying ECC TLS to dnsdist"
+    if [ "$VERBOSE" -ge 1 ]; then
+        log "🔐 Deploying ECC TLS to dnsdist"
+	fi
 
     run_as_root sh -c "
         install -d -m 0750 -o root -g _dnsdist /etc/dnsdist
@@ -277,7 +283,9 @@ deploy_dnsdist() {
             echo \"📝 dnsdist TLS material updated\" >&2
             systemctl restart dnsdist
         else
-            echo \"ℹ️ dnsdist TLS material already up-to-date\" >&2
+			if [ \"\$VERBOSE\" -ge 1 ]; then
+            	echo \"ℹ️ dnsdist TLS material already up-to-date\" >&2
+			fi
         fi
     "
 }
@@ -334,7 +342,9 @@ deploy_router_files() {
     if [[ "$changed" -eq 1 ]]; then
         log "📝 Router TLS material updated"
     else
-        log "ℹ️ Router TLS material already up-to-date"
+        if [ "$VERBOSE" -ge 1 ]; then
+            log "ℹ️ Router TLS material already up-to-date"
+        fi
     fi
 }
 
@@ -372,8 +382,9 @@ activate_router_ax86u() {
                 exit 1
             fi
         '
-
-    log "✅ ASUS certificate activation verified"
+    if [ "$VERBOSE" -ge 1 ]; then
+        log "✅ ASUS certificate activation verified"
+    fi
 }
 
 activate_router_ac86u() {
@@ -441,7 +452,9 @@ validate_router_ac86u() {
 # Deploy: router
 # --------------------------------------------------------------------
 deploy_router() {
-    log "🔐 Deploying ECC TLS to router"
+    if [ "$VERBOSE" -ge 1 ]; then
+    	log "🔐 Deploying ECC TLS to router"
+	fi
 
     local model
 
