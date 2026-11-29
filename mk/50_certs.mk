@@ -200,7 +200,7 @@ deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP
 	fi; \
 	if systemctl is-active --quiet headscale; then \
 		echo "🔄 Reloading Headscale"; \
-		sudo systemctl restart headscale; \
+		$(run_as_root) systemctl restart headscale; \
 	else \
 		echo "⚠️ Headscale not running — skipping reload"; \
 	fi
@@ -211,7 +211,7 @@ deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
 	fi; \
 	@if systemctl is-active --quiet dnsdist; then \
 		echo "🔄 Restarting dnsdist (reload unsupported)"; \
-		sudo systemctl restart dnsdist; \
+		$(run_as_root) systemctl restart dnsdist; \
 	else \
 		echo "⚠️ dnsdist not running — skipping restart"; \
 	fi
