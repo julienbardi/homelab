@@ -42,8 +42,8 @@ nas-caddy-dirs: | $(run_as_root) $(ENSURE_DIRS)
 		/etc/ssl/caddy root caddy 0750 \
 	|| rc=$$?; \
 	case "$$rc" in \
-	0|3) ;; \
-	*) exit "$$rc" ;; \
+		$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
+		*) exit "$$rc" ;; \
 	esac
 
 .PHONY: deploy-nas-caddyfile
@@ -150,14 +150,14 @@ nas-caddy: \
 	\
 	$(run_as_root) "$(NAS_CADDY_BIN)" version >/dev/null 2>&1 || { \
 		echo "❌ Installed Caddy not executable"; \
-		[ -f "$(NAS_CADDY_BACKUP)" ] && mv "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
+		[ -f "$(NAS_CADDY_BACKUP)" ] && /bin/mv -f "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
 		exit 1; \
 	}; \
 	\
 	$(run_as_root) "$(NAS_CADDY_BIN)" list-modules | \
 	grep -q "^http.handlers.rate_limit$$" || { \
 		echo "❌ rate_limit plugin not found in installed binary"; \
-		[ -f "$(NAS_CADDY_BACKUP)" ] && mv "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
+		[ -f "$(NAS_CADDY_BACKUP)" ] && /bin/mv -f "$(NAS_CADDY_BACKUP)" "$(NAS_CADDY_BIN)"; \
 		exit 1; \
 	}; \
 	\
