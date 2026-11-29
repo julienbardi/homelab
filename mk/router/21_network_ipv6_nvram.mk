@@ -193,13 +193,11 @@ router-ddns: secrets-ready ensure-router-ula router-ssh-check
 			"DDNSUSERNAME='\$$ddns_username'" \
 			"DDNSPASSWORD='\$$ddns_password'" \
 			> "$(TMP_DDNS_CONF)"; \
-		\
-		env CHANGED_EXIT_CODE=$(INSTALL_IF_CHANGED_EXIT_CHANGED) \
-			$(INSTALL_FILE_IF_CHANGED) \
-				"" "" "$(TMP_DDNS_CONF)" \
-				"$$ROUTER_ADDR" "$$ROUTER_SSH_PORT" "/jffs/scripts/.ddns_confidential" \
-				"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0600" \
-			|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
+		$(INSTALL_FILE_IF_CHANGED) \
+			"" "" "$(TMP_DDNS_CONF)" \
+			"$$ROUTER_ADDR" "$$ROUTER_SSH_PORT" "/jffs/scripts/.ddns_confidential" \
+			"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0600" \
+		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
 		rm -f "$(TMP_DDNS_CONF)"; \
 	')
 
@@ -310,7 +308,7 @@ router-ipv6-converge: router-nvram-converge router-dhcp6c-hook-converge router-s
 	ssh "$(SSH_HOST_ROUTER)" '\
 		set -e; \
 		OLD_PREFIX="$$(cat /jffs/scripts/.ipv6_current_prefix 2>/dev/null || echo)"; \
-		service start_dhcp6c || true; \
+		service start_dhcp6c >/dev/null 2>&1 || true; \
 		NEW_PREFIX="$$(cat /jffs/scripts/.ipv6_current_prefix 2>/dev/null || echo)"; \
 		if [ "$$OLD_PREFIX" != "$$NEW_PREFIX" ] || [ -f /jffs/homelab_ipv6_dirty ]; then \
 			echo "🔄 IPv6 prefix changed or dirty ➡️ restarting services"; \
