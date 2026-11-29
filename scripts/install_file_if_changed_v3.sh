@@ -1,6 +1,9 @@
 #!/bin/sh
-# install_file_if_changed_v3.1.sh — Dash/Alpine/BusyBox Compatible
+# install_file_if_changed_v3.sh — Dash/Alpine/BusyBox Compatible
 set -u
+: "${INSTALL_IF_CHANGED_EXIT_UNCHANGED:=0}"
+: "${INSTALL_IF_CHANGED_EXIT_ERROR:=1}"
+: "${INSTALL_IF_CHANGED_EXIT_CHANGED:=3}"
 LC_ALL=C; export LC_ALL
 
 quiet=0
@@ -8,7 +11,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         -q|--quiet) quiet=1; shift ;;
         --) shift; break ;;
-        -*) echo "❌ Unknown option: $1" >&2; exit 1 ;;
+        -*) echo "❌ Unknown option: $1" >&2; exit "${INSTALL_IF_CHANGED_EXIT_ERROR}" ;;
         *) break ;;
     esac
 done
@@ -25,7 +28,7 @@ MODE="${9:-}"
 
 if [ -z "$SRC_PATH" ] || [ -z "$DST_PATH" ] || [ -z "$OWNER" ] || [ -z "$GROUP" ] || [ -z "$MODE" ]; then
     echo "❌ Usage: SRC_HOST SRC_PORT SRC_PATH DST_HOST DST_PORT DST_PATH OWNER GROUP MODE" >&2
-    exit 1
+    exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
 fi
 
 PID=$$
@@ -50,21 +53,30 @@ fi
 
 if [ -z "$SRC_HASH" ]; then
     echo "❌ Failed to calculate source hash for $SRC_PATH" >&2
-    exit 1
+    exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
 fi
 
 # --- 2. Destination hash ---
+
 if [ -z "$DST_HOST" ]; then
-    DST_HASH=$(sha256sum "$DST_PATH" 2>/dev/null | awk '{print $1}')
-    [ -z "$DST_HASH" ] && DST_HASH="none"
+
+ DST_HASH=$(sha256sum "$DST_PATH" 2>/dev/null | awk '{print $1}')
+
+ [ -z "$DST_HASH" ] && DST_HASH="none"
+
 else
-    # Dash-safe: Ensure the whole block is captured correctly
-    DST_HASH=$(ssh -p "$DST_PORT" \
-        -o PreferredAuthentications=publickey \
-        -o PubkeyAuthentication=yes \
-        -o PasswordAuthentication=no \
-        -o IdentityFile="$SSH_IDENTITY" \
-        "$DST_HOST" "sha256sum '$DST_PATH' 2>/dev/null" 2>/dev/null | awk '{print $1}') || DST_HASH="none"
+
+ DST_HASH=$(ssh -p "$DST_PORT" \
+ -o PreferredAuthentications=publickey \
+ -o PubkeyAuthentication=yes \
+ -o PasswordAuthentication=no \
+ -o IdentityFile="$SSH_IDENTITY" \
+ "$DST_HOST" \
+ "command -v sha256sum >/dev/null 2>&1 && sha256sum '$DST_PATH' | cut -d' ' -f1 || openssl dgst -sha256 '$DST_PATH' | sed 's/^.*= //'" \
+ 2>/dev/null)
+
+ [ -z "$DST_HASH" ] && DST_HASH="none"
+
 fi
 
 content_drift=0
@@ -126,7 +138,7 @@ BUF_HASH=$(sha256sum "$BUFFER" | awk '{print $1}')
 if [ "$BUF_HASH" != "$SRC_HASH" ]; then
     echo "❌ buffer corruption detected" >&2
     rm -f "$BUFFER"
-    exit 1
+    exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
 fi
 
 # --- 4. Install ---
@@ -141,7 +153,7 @@ if [ -z "$DST_HOST" ]; then
     if ! mkdir "$LOCK" 2>/dev/null; then
         echo "❌ lock held: $LOCK" >&2
         rm -f "$BUFFER"
-        exit 1
+        exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
     fi
 
     chown "$OWNER:$GROUP" "$BUFFER" 2>/dev/null || chown "$OWNER" "$BUFFER" 2>/dev/null || true
@@ -154,7 +166,7 @@ if [ -z "$DST_HOST" ]; then
         echo "❌ atomic move failed" >&2
         rm -rf "$LOCK"
         rm -f "$BUFFER"
-        exit 1
+        exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
     fi
 else
     # Remote install
@@ -171,7 +183,7 @@ else
         "$DST_HOST" "cat > '$REM_TMP'" < "$BUFFER"; then
         echo "❌ remote transfer failed" >&2
         rm -f "$BUFFER"
-        exit 1
+        exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
     fi
 
     rm -f "$BUFFER"
@@ -192,20 +204,24 @@ else
             GROUP='$GROUP'
             MODE='$MODE'
 
-            [ -f \"\$T\" ] || { echo '❌ IFCv3[remote]: temp missing' >&2; exit 1; }
+            [ -f \"\$T\" ] || { echo '❌ IFCv3[remote]: temp missing' >&2; exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"; }
 
             mkdir -p \"\$(dirname \"\$DST\")\" 2>/dev/null || true
 
             chown \"\$OWNER:\$GROUP\" \"\$T\" 2>/dev/null || chown \"\$OWNER\" \"\$T\" 2>/dev/null || true
             chmod \"\$MODE\" \"\$T\" 2>/dev/null || true
 
-            mv -f \"\$T\" \"\$DST\" || { echo '❌ IFCv3[remote]: move failed' >&2; exit 1; }
+            mv -f \"\$T\" \"\$DST\" || { echo '❌ IFCv3[remote]: move failed' >&2; exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"; }
             sync 2>/dev/null || true
         "; then
         echo "❌ remote install failed" >&2
-        exit 1
+        exit "${INSTALL_IF_CHANGED_EXIT_ERROR}"
     fi
 fi
 
-log "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift)"
-exit 3
+if [ "${VERBOSE:-0}" -ge 2 ]; then
+	log "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift src:$SRC_HASH dst:$DST_HASH)"
+elif [ "${VERBOSE:-0}" -ge 1 ]; then
+	log "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift)"
+fi
+exit "${INSTALL_IF_CHANGED_EXIT_CHANGED}"
