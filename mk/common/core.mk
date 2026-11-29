@@ -77,7 +77,7 @@ BOOTSTRAP_CORE := \
 # --------------------------------------------------------------------
 # URL-based IFC Engine
 # --------------------------------------------------------------------
-$(INSTALL_URL_FILE_IF_CHANGED): $(IFC_URL_SRC) | $(BOOTSTRAP_CORE)
+$(INSTALL_URL_FILE_IF_CHANGED): $(IFC_V3_URL_SRC) | $(BOOTSTRAP_CORE)
 	@$(call install_file,$<,$@,$(ROOT_UID),$(ROOT_GID),0755)
 
 # --------------------------------------------------------------------
