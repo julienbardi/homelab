@@ -32,5 +32,9 @@
 
     // Visual ergonomics
     "editor.renderWhitespace": "boundary",
-    "files.trimTrailingWhitespace": true
+    "files.trimTrailingWhitespace": true,
+    "cSpell.words": [
+        "homelab",
+        "jffs"
+    ]
 }
