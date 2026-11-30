@@ -33,8 +33,9 @@ ROUTER_SSH_PORT="${ROUTER_SSH_PORT:-2222}"
 SSH_IDENTITY="${SSH_IDENTITY:-$HOME/.ssh/id_ed25519}"
 
 INTENDED_SANS=(
-    "DNS:$DOMAIN"
-    "DNS:*.$DOMAIN"
+ "DNS:$DOMAIN"
+ "DNS:*.$DOMAIN"
+ "DNS:*.$LAN_DOMAIN"
 )
 
 # --------------------------------------------------------------------
@@ -125,25 +126,25 @@ prepare() {
             mkdir -p '$SSL_CANONICAL_DIR'
 
             changed=0
-			rc=0
+            rc=0
 
             install_files_if_changed_v3.sh changed \
                 '' '' "$SSL_CHAIN_ECC"  '' '' "$SSL_CANONICAL_DIR/fullchain_ecc.pem"  root ssl-cert 0644 \
                 '' '' "$SSL_KEY_ECC"    '' '' "$SSL_CANONICAL_DIR/privkey_ecc.pem"    root ssl-cert 0640 \
                 '' '' "$SSL_CHAIN_RSA"  '' '' "$SSL_CANONICAL_DIR/fullchain_rsa.pem"  root root 0644 \
                 '' '' "$SSL_KEY_RSA"    '' '' "$SSL_CANONICAL_DIR/privkey_rsa.pem"    root root 0600 \
-				|| rc=\$?
+                || rc=\$?
 
-			case "\$rc" in
-				0)
-					;;
-				3)
-					changed=1
-					;;
-				*)
-					exit "\$rc"
-					;;
-			esac
+            case "\$rc" in
+                0)
+                    ;;
+                3)
+                    changed=1
+                    ;;
+                *)
+                    exit "\$rc"
+                    ;;
+            esac
 
             echo \"\$changed\"
         "
@@ -243,7 +244,7 @@ deploy_proxmox()
 deploy_headscale() {
     if [ "$VERBOSE" -ge 1 ]; then
         log "🔐 Deploying ECC TLS to headscale"
-	fi
+    fi
     run_as_root mkdir -p "$SSL_DEPLOY_DIR_HEADSCALE"
 
     local changed=0
@@ -257,7 +258,7 @@ deploy_headscale() {
     else
         if [ "$VERBOSE" -ge 1 ]; then
             log "ℹ️ headscale TLS material already up-to-date"
-		fi
+        fi
     fi
 }
 
@@ -267,7 +268,7 @@ deploy_headscale() {
 deploy_dnsdist() {
     if [ "$VERBOSE" -ge 1 ]; then
         log "🔐 Deploying ECC TLS to dnsdist"
-	fi
+    fi
 
     run_as_root sh -c "
         install -d -m 0750 -o root -g _dnsdist /etc/dnsdist
@@ -283,9 +284,9 @@ deploy_dnsdist() {
             echo \"📝 dnsdist TLS material updated\" >&2
             systemctl restart dnsdist
         else
-			if [ \"\$VERBOSE\" -ge 1 ]; then
-            	echo \"ℹ️ dnsdist TLS material already up-to-date\" >&2
-			fi
+            if [ \"\$VERBOSE\" -ge 1 ]; then
+                echo \"ℹ️ dnsdist TLS material already up-to-date\" >&2
+            fi
         fi
     "
 }
@@ -453,8 +454,8 @@ validate_router_ac86u() {
 # --------------------------------------------------------------------
 deploy_router() {
     if [ "$VERBOSE" -ge 1 ]; then
-    	log "🔐 Deploying ECC TLS to router"
-	fi
+        log "🔐 Deploying ECC TLS to router"
+    fi
 
     local model
 
@@ -463,7 +464,7 @@ deploy_router() {
     log "ℹ️ ASUS model: $model"
 
     case "$model" in
-        RT-AX86U*|RT-AX86U_PRO*)
+        RT-AX86U*)
             deploy_router_files
             activate_router_ax86u
             ;;
@@ -530,7 +531,7 @@ validate_router() {
     log "ℹ️ ASUS model: $model"
 
     case "$model" in
-        RT-AX86U*|RT-AX86U_PRO*)
+        RT-AX86U*)
             validate_router_ax86u
             ;;
         RT-AC86U*)
@@ -588,12 +589,14 @@ status_router() {
     fi
 
     # 4. Verify ASUS upload store exists
-    router_ssh '
-            test -f /jffs/.cert/cert.pem &&
-            test -f /jffs/.cert/key.pem
-        ' >/dev/null 2>&1 \
-            && log "ℹ️ ASUS certificate upload store present" \
-            || log "⚠️ ASUS certificate upload store missing"
+    if router_ssh '
+        test -f /jffs/.cert/cert.pem &&
+        test -f /jffs/.cert/key.pem
+    ' >/dev/null 2>&1; then
+        log "ℹ️ ASUS certificate upload store present"
+    else
+        log "⚠️ ASUS certificate upload store missing"
+    fi
 }
 
 
