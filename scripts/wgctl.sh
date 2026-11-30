@@ -125,7 +125,7 @@ do_up() {
             fi
 
             timeout=30
-            while [ "\$timeout" -gt 0 ]; do
+            while [ \${timeout} -gt 0 ]; do
                 if ip -6 addr show dev br0 | grep -q 'fd89:7a3b:42c0::1/64'; then
                     break
                 fi
@@ -134,7 +134,7 @@ do_up() {
                 sleep 1
             done
 
-            [ "\$timeout" -gt 0 ] || {
+            [ \${timeout} -gt 0 ] || {
                 echo "❌ Timed out waiting for ULA readiness"
                 echo "=== br0 ==="
                 ip -6 addr show dev br0
