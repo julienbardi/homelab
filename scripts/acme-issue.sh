@@ -20,17 +20,57 @@
 
 set -eu
 
-ACME_HOME="/var/lib/acme"
-PRIMARY_DOMAIN="${DOMAIN:-bardi.ch}"
+: "${ACME_HOME:=/var/lib/acme}"
+: "${DOMAIN:=bardi.ch}"
+: "${LAN_DOMAIN:=lan.${DOMAIN}}"
 
-ECC_LINEAGE="$ACME_HOME/${PRIMARY_DOMAIN}_ecc"
-RSA_LINEAGE="$ACME_HOME/${PRIMARY_DOMAIN}"
+: "${ACME_BIN:=${ACME_HOME}/acme.sh}"
 
-ECC_CERT="$ECC_LINEAGE/fullchain.cer"
-ECC_KEY="$ECC_LINEAGE/${PRIMARY_DOMAIN}.key"
+: "${ACME_LINEAGE_ECC:=${ACME_HOME}/${DOMAIN}_ecc}"
+: "${ACME_LINEAGE_RSA:=${ACME_HOME}/${DOMAIN}}"
 
-RSA_CERT="$RSA_LINEAGE/fullchain.cer"
-RSA_KEY="$RSA_LINEAGE/${PRIMARY_DOMAIN}.key"
+: "${SSL_CHAIN_ECC:=${ACME_LINEAGE_ECC}/fullchain.cer}"
+: "${SSL_KEY_ECC:=${ACME_LINEAGE_ECC}/${DOMAIN}.key}"
+
+: "${SSL_CHAIN_RSA:=${ACME_LINEAGE_RSA}/fullchain.cer}"
+: "${SSL_KEY_RSA:=${ACME_LINEAGE_RSA}/${DOMAIN}.key}"
+
+PRIMARY_DOMAIN="$DOMAIN"
+
+ECC_CERT="$SSL_CHAIN_ECC"
+ECC_KEY="$SSL_KEY_ECC"
+
+RSA_CERT="$SSL_CHAIN_RSA"
+RSA_KEY="$SSL_KEY_RSA"
+
+[ -x "$ACME_BIN" ] || {
+ echo "❌ acme.sh missing: $ACME_BIN"
+ exit 1
+}
+
+command -v openssl >/dev/null 2>&1 || {
+ echo "❌ openssl missing"
+ exit 1
+}
+
+command -v flock >/dev/null 2>&1 || {
+ echo "❌ flock missing"
+ exit 1
+}
+
+date -u -d '1970-01-01 UTC' +%s >/dev/null 2>&1 || {
+ echo "❌ GNU date required"
+ exit 1
+}
+
+LOCKFILE="${ACME_HOME}/acme-issue.lock"
+
+exec 9>"$LOCKFILE"
+
+flock -n 9 || {
+ echo "⚠️ ACME issuance already running"
+ exit 0
+}
 
 # ------------------------------------------------------------------
 # Validate certificate contract
@@ -95,19 +135,19 @@ validate_cert() {
 			-ext subjectAltName 2>/dev/null
 	)"
 
-	echo "$sans" | grep -F 'DNS:bardi.ch' >/dev/null || {
-		echo "⚠️ missing SAN bardi.ch"
-		return 1
+	echo "$sans" | grep -F "DNS:${DOMAIN}" >/dev/null || {
+	echo "⚠️ missing SAN ${DOMAIN}"
+	return 1
 	}
 
-	echo "$sans" | grep -F 'DNS:*.bardi.ch' >/dev/null || {
-		echo "⚠️ missing SAN *.bardi.ch"
-		return 1
+	echo "$sans" | grep -F "DNS:*.${DOMAIN}" >/dev/null || {
+	echo "⚠️ missing SAN *.${DOMAIN}"
+	return 1
 	}
 
-	echo "$sans" | grep -F 'DNS:*.lan.bardi.ch' >/dev/null || {
-		echo "⚠️ missing SAN *.lan.bardi.ch"
-		return 1
+	echo "$sans" | grep -F "DNS:*.${LAN_DOMAIN}" >/dev/null || {
+	echo "⚠️ missing SAN *.${LAN_DOMAIN}"
+	return 1
 	}
 
 	cert_pub="$(
@@ -144,28 +184,30 @@ validate_cert() {
 			}
 			;;
 	esac
-
+	# shellcheck disable=SC2034
+	# Variables below are consumed indirectly via eval-generated
+	# ECC_* and RSA_* contract variables.
 	san_list="$(
 		echo "$sans" |
 		grep -v '^X509v3' |
 		sed 's/^[[:space:]]*//'
 	)"
-
+	# shellcheck disable=SC2034
 	subject="$(
 		openssl x509 -in "$cert" -noout -subject |
 		sed 's/^subject=//'
 	)"
-
+	# shellcheck disable=SC2034
 	issuer="$(
 		openssl x509 -in "$cert" -noout -issuer |
 		sed 's/^issuer=//'
 	)"
-
+	# shellcheck disable=SC2034
 	expiry="$(
 		openssl x509 -in "$cert" -noout -enddate |
 		cut -d= -f2-
 	)"
-
+	# shellcheck disable=SC2034
 	fingerprint="$(
 		openssl x509 \
 			-in "$cert" \
@@ -174,7 +216,7 @@ validate_cert() {
 			-sha256 |
 		cut -d= -f2
 	)"
-
+	# shellcheck disable=SC2034
 	days_remaining="$(
 		exp_epoch=$(
 			openssl x509 -in "$cert" -noout -enddate |
@@ -199,17 +241,28 @@ validate_cert() {
 	return 0
 }
 
+normalize_sans() {
+ openssl x509 \
+  -in "$1" \
+  -noout \
+  -ext subjectAltName 2>/dev/null |
+ tr ',' '\n' |
+ sed 's/^.*DNS:/DNS:/g' |
+ grep '^DNS:' |
+ sort -u
+}
+
 # ------------------------------------------------------------------
 # ACME bootstrap
 # ------------------------------------------------------------------
 
 if [ "${VERBOSE:-0}" -ge 1 ]; then
-	"$ACME_HOME/acme.sh" \
+	"$ACME_BIN" \
 		--set-default-ca \
 		--server letsencrypt \
 		--home "$ACME_HOME"
 else
-	"$ACME_HOME/acme.sh" \
+	"$ACME_BIN" \
 		--set-default-ca \
 		--server letsencrypt \
 		--home "$ACME_HOME" >/dev/null 2>&1
@@ -222,7 +275,7 @@ fi
 if ! validate_cert "$ECC_CERT" "$ECC_KEY" ecc ECC; then
 	echo "🚀 issuing ECC certificate"
 
-	"$ACME_HOME/acme.sh" \
+	"$ACME_BIN" \
 		--issue \
 		--server letsencrypt \
 		--dns dns_infomaniak \
@@ -242,7 +295,7 @@ fi
 if ! validate_cert "$RSA_CERT" "$RSA_KEY" rsa RSA; then
 	echo "🚀 issuing RSA certificate"
 
-	"$ACME_HOME/acme.sh" \
+	"$ACME_BIN" \
 		--issue \
 		--server letsencrypt \
 		--dns dns_infomaniak \
@@ -256,11 +309,17 @@ if ! validate_cert "$RSA_CERT" "$RSA_KEY" rsa RSA; then
 	validate_cert "$RSA_CERT" "$RSA_KEY" rsa RSA;
 fi
 
-printf '✅ ECC certificate valid (%s days remaining)\n' \
- "${ECC_DAYS:-0}"
+ecc_sans="$(normalize_sans "$ECC_CERT")"
+rsa_sans="$(normalize_sans "$RSA_CERT")"
 
-printf '✅ RSA certificate valid (%s days remaining)\n' \
- "${RSA_DAYS:-0}"
+[ "$ecc_sans" = "$rsa_sans" ] || {
+ echo "❌ ECC/RSA SAN mismatch"
+ exit 1
+}
+
+printf '✅ ECC certificate valid (%s days remaining)\n' "${ECC_DAYS:-0}"
+
+printf '✅ RSA certificate valid (%s days remaining)\n' "${RSA_DAYS:-0}"
 
 if [ "${VERBOSE:-0}" -ge 1 ]; then
 	echo "│"
