@@ -12,6 +12,7 @@ export LAN_AC86U        := 10.89.12.6
 export LAN_HUB01        := 10.89.12.11
 export LAN_NETBIRD_EXIT := 10.89.12.20
 export LAN_IMMICH       := 10.89.12.25
+export LAN_DEBIAN       := 10.89.12.160
 
 # IPv6 ULA Topology (authoritative)
 export LAN6_PREFIX_BASE := fd89:7a3b:42c0
@@ -48,6 +49,7 @@ export SSH_USER_SYNOLOGY := julie
 export SSH_USER_QNAP     := admin
 export SSH_USER_AC86U    := admin
 export SSH_USER_HUB01    := julie
+export SSH_USER_DEBIAN   := julie
 
 # SSH host aliases (for ControlMaster reuse)
 export SSH_HOST_ROUTER := router

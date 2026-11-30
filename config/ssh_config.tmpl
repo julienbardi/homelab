@@ -120,3 +120,15 @@ Host hub01
 Host ${LAN_HUB01}
     Port ${SSH_PORT_DEFAULT}
     User ${SSH_USER_HUB01}
+
+# ============================================================
+# VM — debian
+# ============================================================
+Host debian
+    HostName ${LAN_DEBIAN}
+    Port ${SSH_PORT_DEFAULT}
+    User ${SSH_USER_DEBIAN}
+
+Host ${LAN_DEBIAN}
+    Port ${SSH_PORT_DEFAULT}
+    User ${SSH_USER_DEBIAN}
