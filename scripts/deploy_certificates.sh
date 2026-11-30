@@ -28,7 +28,7 @@ if [[ "${1:-}" == "issue" ]]; then
 fi
 
 ROUTER_ADDR="${ROUTER_ADDR:-10.89.12.1}"
-SSH_USER_ROUTER="${SSH_USER_ROUTER:-root}"
+SSH_USER_ROUTER="${SSH_USER_ROUTER:-julie}"
 ROUTER_SSH_PORT="${ROUTER_SSH_PORT:-2222}"
 SSH_IDENTITY="${SSH_IDENTITY:-$HOME/.ssh/id_ed25519}"
 
@@ -121,6 +121,7 @@ prepare() {
     run_as_root /usr/local/bin/deploy_certificates.sh _validate_sans "$SSL_CHAIN_ECC"
 
     # Run vectorized IFCv3 inside a privileged shell and capture 'changed' flag
+    # shellcheck disable=SC2027,SC2086,SC2140
     changed=$(
         run_as_root sh -c "
             mkdir -p '$SSL_CANONICAL_DIR'
@@ -350,6 +351,7 @@ deploy_router_files() {
 }
 
 activate_router_ax86u() {
+    # shellcheck disable=SC2016
     router_ssh '
             mkdir -p /jffs/.cert
 
@@ -514,7 +516,7 @@ validate_proxmox()
         -servername "pve.lan.$DOMAIN" \
         2>/dev/null \
     | openssl x509 -noout -ext subjectAltName \
-    | grep -q "DNS:\*.lan.bardi.ch"
+    | grep -F "DNS:*.${LAN_DOMAIN}"
 
     log "✅ proxmox certificate validated"
 }
