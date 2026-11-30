@@ -19,7 +19,8 @@ FULLCHAIN="${CERT_DIR}/fullchain_rsa.pem"
 PRIVKEY="${CERT_DIR}/privkey_rsa.pem"
 
 COOKIE_JAR=$(mktemp)
-TMPDIR=$(mktemp -d /run/user/"$(id -u)"/dsm.XXXXXX)
+TMPDIR=$(mktemp -d /tmp/dsm.XXXXXX)
+# shellcheck disable=SC2317
 cleanup() {
     rm -f "$COOKIE_JAR"
     rm -rf "$TMPDIR"
@@ -135,8 +136,10 @@ if ! grep -q '"success":true' "$UPLOAD_LOG"; then
     exit 26
 fi
 
-UPLOAD=$(cat "$UPLOAD_LOG")
-NEW_ID=$(printf '%s' "$UPLOAD" | grep -o '"id":"[^"]*"' | cut -d'"' -f4)
+NEW_ID=$(
+	grep -o '"id":"[^"]*"' "$UPLOAD_LOG" |
+	cut -d'"' -f4
+)
 
 if [ -z "$NEW_ID" ]; then
     warn_or_err "❌ [dsm] Upload succeeded but no certificate ID was returned"
