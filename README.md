@@ -1,46 +1,67 @@
-This repository tracks operational and architectural work for the homelab
-control plane running on a Ugreen DXP4800+ NAS and an ASUS RT-AX86U router.
+# Homelab
 
-It documents contracts, failure modes, and lifecycle decisions for networking,
-routing, and service orchestration across the environment.
+[![CI](https://github.com/julienbardi/homelab/actions/workflows/ci.yml/badge.svg)](https://github.com/julienbardi/homelab/actions/workflows/ci.yml)
 
-Issues are triaged by severity and worked one at a time.
+## Quick Start
 
-## Governance model
+The primary entry point is:
 
-This repository is governed by an explicit, contract‑driven architecture.
+```bash
+make homelab-all -j
+```
 
-All architectural intent, invariants, and enforcement rules are defined in
-`contracts.inc`, which is treated as documentation‑as‑law.
+This converges the homelab control plane and runs repository validation.
 
-No implementation, automation, or review decision may override or reinterpret
-the contracts without an explicit contract amendment.
+Validation only:
 
-### First steps
+```bash
+make lint-ci
+```
 
-If you are trying to understand the current state of the system or follow
-ongoing work, start with the issue tracker:
+## Repository Status
+
+- CI must be green before changes are merged.
+- `make lint-ci` is the authoritative repository validation gate.
+- CI runs on a clean GitHub runner and must not depend on workstation state.
+
+## Purpose
+
+This repository contains the control plane for:
+
+- Ugreen DXP4800+
+- ASUS RT-AX86U
+- Proxmox
+- WireGuard
+- Headscale
+- DNS and certificate automation
+
+The repository manages convergence, validation, deployment, and operational contracts for the environment.
+
+It documents contracts, failure modes, and lifecycle decisions for networking, routing, and service orchestration across the environment.
+
+## Governance Model
+
+This repository is governed by an explicit contract-driven architecture.
+
+All architectural intent, invariants, and enforcement rules are defined in `contracts.inc`, which is treated as documentation-as-law.
+
+No implementation, automation, or review decision may override or reinterpret the contracts without an explicit contract amendment.
+
+## First Steps
+
+If you are trying to understand the current state of the system or follow ongoing work:
 
 - Open issues represent active or unresolved work.
 - Severity reflects operational risk, not effort.
 - At most one issue is worked on at a time.
+- The project board reflects the authoritative execution state.
 
-The project board reflects the authoritative execution state.
+The `archive/` directory contains legacy or superseded artifacts kept for reference only and is not part of the active control plane.
 
-The `archive/` directory contains legacy or superseded artifacts kept for
-reference only and is not part of the active control plane.
-
-If something is unclear, unexpected, or worth investigating, open an issue to
-make it explicit.
+If something is unclear, unexpected, or worth investigating, open an issue to make it explicit.
 
 ## Editor Contract
 
-This repository uses tab‑significant Makefiles and shell scripts.
-VS Code settings in `.vscode/settings.json` enforce:
+Makefiles are tab-significant.
 
-- literal tabs (no spaces)
-- tabSize = 4
-- no auto‑indent detection
-- Makefile‑safe whitespace rules
-
-These settings are part of the contract and must remain committed.
+Repository editor settings are committed in `.vscode/settings.json` and should be preserved.
