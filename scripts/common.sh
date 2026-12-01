@@ -75,6 +75,7 @@ if [[ -f "$HOMELAB_ENV" ]]; then
 		# Safe to load
 		_saved_path="$PATH"
 		set -a
+		# shellcheck disable=SC1090
 		source "$HOMELAB_ENV"
 		set +a
 		PATH="$_saved_path"

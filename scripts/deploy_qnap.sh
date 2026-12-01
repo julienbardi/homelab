@@ -23,147 +23,135 @@ TMPDIR="$(mktemp -d)"
 trap 'rm -f "$COOKIE_TMP"; rm -rf "$TMPDIR"' EXIT
 
 log() {
-	echo "$1"
+    echo "$1"
 }
 
 PEM="$TMPDIR/stunnel.pem"
 
 if [ "${VERBOSE:-0}" -ge 1 ]; then
-	log "📁 [qnap] Building QNAP certificate bundle..."
+    log "📁 [qnap] Building QNAP certificate bundle..."
 fi
 
 /usr/local/bin/run-as-root.sh sh -c "cat \"$PRIVKEY\"" \
-	> "$TMPDIR/privkey_rsa.pem"
+    > "$TMPDIR/privkey_rsa.pem"
 
 /usr/local/bin/run-as-root.sh sh -c "cat \"$FULLCHAIN\"" \
-	> "$TMPDIR/fullchain_rsa.pem"
+    > "$TMPDIR/fullchain_rsa.pem"
 
 cat \
-	"$TMPDIR/privkey_rsa.pem" \
-	"$TMPDIR/fullchain_rsa.pem" \
-	> "$PEM"
+    "$TMPDIR/privkey_rsa.pem" \
+    "$TMPDIR/fullchain_rsa.pem" \
+    > "$PEM"
 
 if [ ! -s "$PEM" ]; then
-	log "❌ [qnap] Generated PEM is empty"
-	exit 1
+    log "❌ [qnap] Generated PEM is empty"
+    exit 1
 fi
 
 grep -q "BEGIN .*PRIVATE KEY" "$PEM" || {
-	log "❌ [qnap] PEM missing private key"
-	exit 1
+    log "❌ [qnap] PEM missing private key"
+    exit 1
 }
 
 grep -q "BEGIN CERTIFICATE" "$PEM" || {
-	log "❌ [qnap] PEM missing certificate"
-	exit 1
+    log "❌ [qnap] PEM missing certificate"
+    exit 1
 }
 
 changed=0
 
 if [ "${VERBOSE:-0}" -ge 1 ]; then
-	log "📦 [qnap] Installing persistent certificate bundle..."
+    log "📦 [qnap] Installing persistent certificate bundle..."
 fi
 
 rc=0
 "$INSTALL_FILE_IF_CHANGED" \
-	"" \
-	22 \
-	"$PEM" \
-	"${SSH_USER}@${HOST}" \
-	"$SSH_PORT" \
-	"/etc/config/stunnel/stunnel.pem" \
-	admin \
-	administ \
-	600 || rc=$?
+    "" \
+    22 \
+    "$PEM" \
+    "${SSH_USER}@${HOST}" \
+    "$SSH_PORT" \
+    "/etc/config/stunnel/stunnel.pem" \
+    admin \
+    administ \
+    600 || rc=$?
 
 case "${rc:-0}" in
-	3) changed=1 ;;
-	0) ;;
-	*) log "❌ [qnap] Failed installing persistent certificate"; exit "$rc" ;;
+    3) changed=1 ;;
+    0) ;;
+    *) log "❌ [qnap] Failed installing persistent certificate"; exit "$rc" ;;
 esac
 
 if [ "${VERBOSE:-0}" -ge 1 ]; then
-	log "📦 [qnap] Installing runtime certificate bundle..."
+    log "📦 [qnap] Installing runtime certificate bundle..."
 fi
 
 rc=0
 "$INSTALL_FILE_IF_CHANGED" \
-	"" \
-	22 \
-	"$PEM" \
-	"${SSH_USER}@${HOST}" \
-	"$SSH_PORT" \
-	"/etc/stunnel/stunnel.pem" \
-	admin \
-	administ \
-	600 || rc=$?
+    "" \
+    22 \
+    "$PEM" \
+    "${SSH_USER}@${HOST}" \
+    "$SSH_PORT" \
+    "/etc/stunnel/stunnel.pem" \
+    admin \
+    administ \
+    600 || rc=$?
 
 case "${rc:-0}" in
-	3) changed=1 ;;
-	0) ;;
-	*) log "❌ [qnap] Failed installing runtime certificate"; exit "$rc" ;;
+    3) changed=1 ;;
+    0) ;;
+    *) log "❌ [qnap] Failed installing runtime certificate"; exit "$rc" ;;
 esac
 
 if [ "$changed" -eq 1 ]; then
 
-	log "🔄 [qnap] Restarting HTTPS service..."
+    log "🔄 [qnap] Restarting HTTPS service..."
 
-	ssh \
-		-p "$SSH_PORT" \
-		-o BatchMode=yes \
-		-o ConnectTimeout=10 \
-		"${SSH_USER}@${HOST}" '
-	set -eu
+    ssh \
+        -p "$SSH_PORT" \
+        -o BatchMode=yes \
+        -o ConnectTimeout=10 \
+        "${SSH_USER}@${HOST}" '
+    set -eu
 
-	if [ -x /etc/init.d/Qthttpd.sh ]; then
-		/etc/init.d/Qthttpd.sh restart
-	else
-		/usr/local/apache/bin/apache_proxys \
-			-k restart \
-			-f /etc/apache-sys-proxy-ssl.conf
-	fi
+    if [ -x /etc/init.d/Qthttpd.sh ]; then
+        /etc/init.d/Qthttpd.sh restart
+    else
+        /usr/local/apache/bin/apache_proxys \
+            -k restart \
+            -f /etc/apache-sys-proxy-ssl.conf
+    fi
 
-	sleep 5
-	'
+    sleep 5
+    '
 
-	EXPECTED_FP="$(
-	openssl x509 \
-		-in "$FULLCHAIN" \
-		-noout \
-		-fingerprint \
-		-sha256
-	)"
+    READY=0
 
-	OBSERVED_FP=""
-	for _ in 1 2 3 4 5 6 7 8 9 10
-	do
-		OBSERVED_FP="$(
-			echo |
-			timeout 5 openssl s_client \
-				-connect "${HOST}:443" \
-				-servername "$QNAP_SNI" \
-				2>/dev/null |
-			openssl x509 \
-				-noout \
-				-fingerprint \
-				-sha256 \
-				2>/dev/null || true
-		)"
+    for _ in 1 2 3 4 5 6 7 8 9 10
+    do
+        if echo | timeout 5 openssl s_client \
+            -connect "${HOST}:443" \
+            -servername "$QNAP_SNI" \
+            >/dev/null 2>&1
+        then
+            READY=1
+            break
+        fi
 
-		[ -n "$OBSERVED_FP" ] && break
+        sleep 2
+    done
 
-		sleep 2
-	done
-	if [ -z "$OBSERVED_FP" ]; then
-		log "❌ [qnap] HTTPS service never became available"
-		exit 1
-	fi
-	if [ "${VERBOSE:-0}" -ge 1 ]; then
-		log "✅ [qnap] HTTPS service available after restart"
-	fi
+    [ "$READY" -eq 1 ] || {
+        log "❌ [qnap] HTTPS service never became available"
+        exit 1
+    }
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        log "✅ [qnap] HTTPS service available after restart"
+    fi
 else
-	if [ "${VERBOSE:-0}" -ge 1 ]; then
-		log "🟢 [qnap] Certificate already up-to-date"
-	fi
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        log "🟢 [qnap] Certificate already up-to-date"
+    fi
 fi
 exit 0
