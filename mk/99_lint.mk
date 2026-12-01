@@ -36,9 +36,9 @@ MAKEFILES := $(REPO_ROOT)Makefile $(MK_FILES)
 
 define require_tool
 @if ! command -v $(1) >/dev/null 2>&1; then \
-    echo "❌ $(1) not installed"; \
-    echo "➡️ Run 'make deps' to install all lint dependencies"; \
-    exit 2; \
+	echo "❌ $(1) not installed"; \
+	echo "➡️ Run 'make deps' to install all lint dependencies"; \
+	exit 2; \
 fi
 endef
 
@@ -97,7 +97,9 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-head
 	check-exec-surface \
 	lint-sensitive \
 	lint-paths
-	@echo "✅ All checks passed (strict mode)."
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ All checks passed (strict mode)."; \
+	fi
 
 # Run shell syntax check and ShellCheck across all tracked .sh files (permissive)
 lint-scripts-partial:
@@ -158,25 +160,24 @@ lint-shellcheck:
 
 # ShellCheck strict: fail on any ShellCheck non-zero exit
 lint-shellcheck-strict:
+	$(call require_tool,$(SHELLCHECK))
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Scanning tracked shell files (strict)"; \
 	fi; \
-	$(call require_tool,$(SHELLCHECK)); \
-	if [ -z "$(SH_FILES)" ]; then \
-		echo "🔍 No shell files to check"; \
-	else \
-		rc=0; \
-		for f in $(SH_FILES); do \
-			[ -f "$$f" ] || { echo "🔍 Skipping missing file: $$f"; continue; }; \
-			if [ "$(VERBOSE)" -ge 1 ]; then \
-				echo "🔍 $$f"; \
-			fi; \
-			$(SHELLCHECK) $(SHELLCHECK_OPTS) "$$f" || rc=$$?; \
-		done; \
-		if [ $$rc -eq 0 ]; then \
-			echo "✅ ShellCheck OK"; \
+	rc=0; \
+	for f in $(SH_FILES); do \
+		[ -f "$$f" ] || { echo "🔍 Skipping missing file: $$f"; continue; }; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔍 $$f"; \
 		fi; \
-		if [ $$rc -ne 0 ]; then echo "❌ Errors/warnings detected"; exit $$rc; fi; \
+		$(SHELLCHECK) $(SHELLCHECK_OPTS) "$$f" || rc=$$?; \
+	done; \
+	if [ $$rc -ne 0 ]; then \
+		echo "❌ ShellCheck violations detected"; \
+		exit $$rc; \
+	fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ ShellCheck OK"; \
 	fi
 
 # Spell checks: codespell (permissive)
@@ -196,8 +197,10 @@ lint-spell:
 # Spell checks strict: fail on any codespell issue
 lint-spell-strict:
 	$(call require_tool,$(CODESPELL))
-	@$(CODESPELL) --ignore-words=.codespell-ignore scripts mk
-	@echo "✅ Spellcheck OK"
+	@$(CODESPELL) --ignore-words=.codespell-ignore scripts mk; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ Spellcheck OK"; \
+	fi
 
 # Lint Makefile using checkmake when available (permissive)
 lint-makefile:
@@ -251,7 +254,9 @@ lint-headscale:
 	elif command -v headscale >/dev/null 2>&1; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			$(run_as_root) headscale configtest --config /etc/headscale/config.yaml; \
-			echo "✅ Headscale config OK"; \
+			if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "✅ Headscale config OK"; \
+			fi; \
 		else \
 			$(run_as_root) headscale configtest --config /etc/headscale/config.yaml >/dev/null 2>&1; \
 		fi; \
@@ -271,8 +276,10 @@ lint-headscale-strict:
 	elif ! command -v headscale >/dev/null 2>&1; then \
 		echo "🔍 headscale binary not found; skipping headscale configtest"; \
 	else \
-		$(run_as_root) headscale configtest --config /etc/headscale/config.yaml || { echo "❌ Headscale config invalid"; exit 1; }; \
-		echo "✅ Headscale config OK"; \
+		$(run_as_root) headscale configtest --config /etc/headscale/config.yaml >/dev/null 2>&1 || { echo "❌ Headscale config invalid"; exit 1; }; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "✅ Headscale config OK"; \
+		fi; \
 	fi
 
 .PHONY: check-control-plane-reasoning
