@@ -139,6 +139,7 @@ $(STAMP_PREPARE): \
 	@$(call WITH_SECRETS, $(run_as_root) sh -c '\
 		set -euo pipefail; \
 		env DOMAIN="$(DOMAIN)" \
+			LAN_DOMAIN="$(LAN_DOMAIN)" \
 			SSL_CANONICAL_DIR="$(SSL_CANONICAL_DIR)" \
 			SSL_CERT_ECC="$(SSL_CERT_ECC)" \
 			SSL_CHAIN_ECC="$(SSL_CHAIN_ECC)" \
