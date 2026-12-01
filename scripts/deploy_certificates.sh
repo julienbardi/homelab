@@ -79,11 +79,10 @@ usage() {
 # SAN validation (unchanged)
 # --------------------------------------------------------------------
 extract_sans() {
-    openssl x509 -in "$1" -noout -text \
-        | grep -A1 "Subject Alternative Name" \
-        | tail -n1 \
-        | sed 's/, /\n/g' \
-        | sed 's/^[[:space:]]*//'
+    openssl x509 -in "$1" -noout -ext subjectAltName \
+    | tail -n +2 \
+    | tr ',' '\n' \
+    | sed 's/^[[:space:]]*//'
 }
 
 validate_sans() {
@@ -93,7 +92,7 @@ validate_sans() {
     local missing=0
 
     for expected in "${INTENDED_SANS[@]}"; do
-        if ! printf '%s\n' "${actual_sans[@]}" | grep -qx "$expected"; then
+        if ! printf '%s\n' "${actual_sans[@]}" | grep -Fqx "$expected"; then
             log "❌ SAN missing: $expected"
             missing=1
         fi
