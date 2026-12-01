@@ -169,7 +169,7 @@ tailscaled: \
 
 # The root of the DAG
 .PHONY: homelab-all
-homelab-all: host-sanity router-health verify-ipv6-invariants
+homelab-all: lint host-sanity router-health verify-ipv6-invariants
 	@echo "🎉 Homelab fully converged."
 
 # Enforce strict DAG sequencing for parallel execution (-j)
