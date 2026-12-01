@@ -63,7 +63,7 @@ TMP_ASSET=""
 WORK=""
 LIST_FILE=""
 
-# shellcheck disable=SC2317
+# shellcheck disable=SC2329
 cleanup() {
 	set +e
 
