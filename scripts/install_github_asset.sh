@@ -1,5 +1,5 @@
 #!/bin/sh
-# install_github_asset.sh URL DEST SHA256 STAMP TOOL_LABEL
+# install_github_asset.sh URL DEST SHA256 STAMP
 # -----------------------------------------------------------------------------
 # Safe, idempotent, and deterministic GitHub asset downloader and installer.
 # BusyBox-compatible, preserves strict permission and argument contracts.
@@ -11,7 +11,6 @@ DEST="$2"
 SHA256_EXPECTED="$3"
 SHA256_EXPECTED="${SHA256_EXPECTED#sha256:}"
 STAMP="$4"
-TOOL_LABEL="${5:-$(basename "$DEST")}"
 
 INSTALL_FILE_IF_CHANGED="${INSTALL_FILE_IF_CHANGED:-}"
 [ -n "$INSTALL_FILE_IF_CHANGED" ] || {
@@ -64,11 +63,21 @@ TMP_ASSET=""
 WORK=""
 LIST_FILE=""
 
+# shellcheck disable=SC2317
 cleanup() {
-    set +e
-    [ -n "$TMP_ASSET" ] && [ -f "$TMP_ASSET" ] && rm -f "$TMP_ASSET" || true
-    [ -n "$LIST_FILE" ] && [ -f "$LIST_FILE" ] && rm -f "$LIST_FILE" || true
-    [ -n "$WORK" ] && [ -d "$WORK" ] && rm -rf "$WORK" || true
+	set +e
+
+	if [ -n "$TMP_ASSET" ] && [ -f "$TMP_ASSET" ]; then
+		rm -f "$TMP_ASSET"
+	fi
+
+	if [ -n "$LIST_FILE" ] && [ -f "$LIST_FILE" ]; then
+		rm -f "$LIST_FILE"
+	fi
+
+	if [ -n "$WORK" ] && [ -d "$WORK" ]; then
+		rm -rf "$WORK"
+	fi
 }
 trap cleanup EXIT
 

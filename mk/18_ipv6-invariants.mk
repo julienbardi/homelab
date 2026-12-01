@@ -26,7 +26,9 @@ verify-ipv6-invariants: service-phase verify-ipv6-invariants-local
 .PHONY: verify-ipv6-invariants-local
 verify-ipv6-invariants-local:
 	@set -eu; \
-	echo "🔍 Verifying IPv6 invariants..."; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Verifying IPv6 invariants..."; \
+	fi; \
 	\
 	ULA_OK=no; \
 	for _ in $$(seq 1 $(IPV6_CONVERGENCE_TIMEOUT)); do \
@@ -66,9 +68,13 @@ verify-ipv6-invariants-local:
 			exit 1; \
 		fi; \
 		\
-		echo "✅ $(HOST_IPV6_IFACE): GUA + default IPv6 route OK"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ $(HOST_IPV6_IFACE): GUA + default IPv6 route OK"; \
+		fi; \
 	else \
-		echo "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
+		fi; \
 	fi; \
 	\
 	for IFACE in $$(ls /sys/class/net); do \
@@ -84,4 +90,6 @@ verify-ipv6-invariants-local:
 		fi; \
 	done; \
 	\
-	echo "✅ IPv6 invariants OK"
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ IPv6 invariants OK"; \
+	fi
