@@ -96,7 +96,7 @@ done < "$CONFIG_FILE"
 # Derive public key from private key ONLY if private key exists (saves crypto overhead)
 if [ -n "$PRIVKEY" ]; then
     if [ "$TARGET_TYPE" = "router" ]; then
-        # Parse it locally on the NAS to avoid launching remote worker cycles
+        # Parse it locally on the NAS to avoid launching remote WireGuard commands
         CONFIG_PUBKEY=$(printf '%s' "$PRIVKEY" | wg pubkey 2>/dev/null)
     else
         CONFIG_PUBKEY=$(printf '%s' "$PRIVKEY" | wg pubkey 2>/dev/null)
