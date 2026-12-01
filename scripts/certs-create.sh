@@ -7,6 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- MINIMALIST LOGGING ---
 # Setting this to empty tells common.sh to suppress the [certs-deploy] prefix
+# shellcheck disable=SC2034
 SCRIPT_NAME=""
 
 COMMON="$SCRIPT_DIR/common.sh"

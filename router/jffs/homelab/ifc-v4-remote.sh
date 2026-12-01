@@ -6,7 +6,7 @@ TMP_ROOT="/jffs/homelab/.ifc_v4"
 mkdir -p "$TMP_ROOT"
 
 while :; do
-    if ! IFS=' ' read -r cmd dst owner group mode length sha; then
+    if ! IFS=' ' read -r cmd dst owner group mode length _sha; then
         exit 0
     fi
 
