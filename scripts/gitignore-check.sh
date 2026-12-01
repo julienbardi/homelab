@@ -1,20 +1,40 @@
-#!/bin/bash
+#!/usr/bin/env bash
+
 set -euo pipefail
-# gitignore-check.sh — Validate .gitignore invariants (runtime)
+
+# ============================================================
+# gitignore-check.sh — Validate .gitignore invariants
+#
+# DEPENDS:
+#   - stamps.sh
+#
+# CONTRACT:
+#   - Runtime-safe.
+#   - Uses REPO_ROOT provided by caller.
+#   - Must not mutate repository state.
+#   - Fails if forbidden ignore patterns are present.
+#   - Supports VERBOSE=1 diagnostic output.
+# ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VERBOSE="${VERBOSE:-0}"
 
-# Load shared stamp primitives
+# ------------------------------------------------------------
+# Load shared primitives
+# ------------------------------------------------------------
+
 COMMON="$SCRIPT_DIR/stamps.sh"
-[[ -f "$COMMON" ]] || { echo "❌ Error: $COMMON not found" >&2; exit 1; }
+
+if [ ! -f "$COMMON" ]; then
+	echo "❌ Error: $COMMON not found" >&2
+	exit 1
+fi
+
 # shellcheck disable=SC1090
 source "$COMMON"
 
 # ------------------------------------------------------------
-# Resolve authoritative .gitignore via stamps.sh
-# ------------------------------------------------------------
-# stamps.sh already provides a safe way to access git-tracked files.
-# We use stamp_git_filelist to locate .gitignore without REPO_ROOT.
+# Validate environment
 # ------------------------------------------------------------
 
 if [ -z "${REPO_ROOT:-}" ]; then
@@ -29,11 +49,15 @@ if [ ! -f "$GITIGNORE" ]; then
 	exit 1
 fi
 
+if [ "$VERBOSE" -ge 1 ]; then
+	echo "🔍 Validating .gitignore invariants..."
+fi
+
 # ------------------------------------------------------------
-# Forbidden patterns (runtime-safe)
-# ------------------------------------------------------------
-# These patterns must NOT appear in .gitignore.
-# They hide secrets or LAN IPs and break repo-preflight.
+# Forbidden patterns
+#
+# These patterns must never be ignored because doing so can
+# hide secrets, credentials, or environment-specific mistakes.
 # ------------------------------------------------------------
 
 forbidden_patterns="
@@ -46,15 +70,22 @@ passwd
 violations=0
 
 for pattern in $forbidden_patterns; do
-	if grep -q "$pattern" "$GITIGNORE"; then
+	if grep -Fq "$pattern" "$GITIGNORE"; then
 		echo "❌ Forbidden pattern in .gitignore: $pattern"
 		violations=1
 	fi
 done
+
+# ------------------------------------------------------------
+# Final result
+# ------------------------------------------------------------
 
 if [ "$violations" -ne 0 ]; then
 	echo "❌ .gitignore validation FAILED"
 	exit 1
 fi
 
-echo "🟢 .gitignore validation OK"
+if [ "$VERBOSE" -ge 1 ]; then
+	echo "✅ .gitignore validation OK"
+fi
+exit 0
