@@ -20,7 +20,7 @@ PRIVKEY="${CERT_DIR}/privkey_rsa.pem"
 
 COOKIE_JAR=$(mktemp)
 TMPDIR=$(mktemp -d /tmp/dsm.XXXXXX)
-# shellcheck disable=SC2329
+# shellcheck disable=SC2317,SC2329
 cleanup() {
     rm -f "$COOKIE_JAR"
     rm -rf "$TMPDIR"
