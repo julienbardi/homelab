@@ -134,7 +134,7 @@ install-helpers: $(INSTALL_PATH)/common.sh \
 # ============================================================
 
 $(STAMP_PREPARE): \
-	$(REPO_ROOT)/scripts/deploy_certificates.sh \
+	$(CERTS_DEPLOY) \
 	$(STAMP_SOPS)
 	@$(call WITH_SECRETS, $(run_as_root) sh -c '\
 		set -euo pipefail; \
