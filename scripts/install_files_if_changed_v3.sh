@@ -13,11 +13,6 @@ if [ "$#" -eq 0 ] || [ $(( $# % 9 )) -ne 0 ]; then
     exit 1
 fi
 
-# shellcheck disable=SC2317
-log() {
-    echo "$*" >&2
-}
-
 # --- 1. Slow-path: per-file IFC v3 only ---
 changed=0
 
