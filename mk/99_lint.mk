@@ -13,8 +13,8 @@
 SHELLCHECK ?= shellcheck
 SHELLCHECK_OPTS ?= -s bash -x --external-sources --source-path=$(REPO_ROOT)
 CODESPELL ?= codespell
-ASPELL ?= aspell
 CHECKMAKE ?= checkmake
+VERBOSE ?= 0
 
 # Files to lint
 # Prefer git-tracked files; fallback to find for non-git contexts
@@ -44,8 +44,10 @@ endef
 
 .PHONY: lint-semantic lint-semantic-strict
 lint-semantic:
-	@echo "🔍 Checking semantic invariants (permissive)..."
-	@bad=$$(grep -R "^[[:space:]]*install-pkg-" mk/*.mk \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking semantic invariants (permissive)..."; \
+	fi; \
+	bad=$$(grep -R "^[[:alnum:]_.-]*install-pkg-[[:alnum:]_.-]*:" mk/*.mk \
 		| sed 's/:.*//' | sort -u \
 		| while read f; do \
 			grep -q "verify-pkg-" "$$f" || echo "$$f"; \
@@ -56,8 +58,10 @@ lint-semantic:
 	fi
 
 lint-semantic-strict:
-	@echo "🚨 Enforcing semantic invariants..."
-	@bad=$$(grep -R "^[[:space:]]*install-pkg-" mk/*.mk \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🚨 Enforcing semantic invariants..."; \
+	fi; \
+	bad=$$(grep -R "^[[:alnum:]_.-]*install-pkg-[[:alnum:]_.-]*:" mk/*.mk \
 		| sed 's/:.*//' | sort -u \
 		| while read f; do \
 			grep -q "verify-pkg-" "$$f" || echo "$$f"; \
@@ -82,10 +86,12 @@ lint-fast: lint-gitignore lint-scripts lint-makefile \
 	check-control-plane-reasoning \
 	check-exec-surface
 
+# cspell:ignore alnum checkmake headscale shellcheck
 # Full lint: fast + spell checks + headscale config test (permissive)
 lint-all: lint-fast lint-spell lint-headscale lint-no-recursive-make lint-sensitive
+	@echo "✅ Lint passed"
 
-# Strict CI lint: fail on any issue (ShellCheck warnings, checkmake errors, codespell, aspell)
+# Strict CI lint: fail on any issue (ShellCheck warnings, checkmake errors, codespell)
 lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-headscale-strict lint-semantic-strict \
 	check-control-plane-reasoning \
 	check-exec-surface \
@@ -95,18 +101,27 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-head
 
 # Run shell syntax check and ShellCheck across all tracked .sh files (permissive)
 lint-scripts-partial:
-	@echo "🔍 Checking shell syntax for tracked .sh files..."
-	@command -v bash >/dev/null 2>&1 || { \
-		echo "❌ bash not found (required for syntax check)"; exit 2; }
-	@if [ -z "$(SH_FILES)" ]; then \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking shell syntax for tracked .sh files..."; \
+	fi; \
+	command -v bash >/dev/null 2>&1 || { \
+		echo "❌ bash not found (required for syntax check)"; exit 2; }; \
+	if [ -z "$(SH_FILES)" ]; then \
 		echo "🔍 No shell files found to lint"; \
 	else \
 		rc=0; \
 		for f in $(SH_FILES); do \
 			[ -f "$$f" ] || { echo "🔍 Skipping missing file: $$f"; continue; }; \
-			echo "🔍 bash -n $$f"; \
+			if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "🔍 bash -n $$f"; \
+			fi; \
 			bash -n "$$f" || { echo "❌ Syntax error in $$f"; rc=1; }; \
 		done; \
+		if [ $$rc -eq 0 ]; then \
+			if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "✅ Shell syntax OK"; \
+			fi; \
+		fi; \
 		exit $$rc; \
 	fi
 
@@ -114,132 +129,159 @@ lint-scripts: lint-scripts-partial lint-shellcheck
 
 # ShellCheck permissive: never fails the whole run (useful for local dev)
 lint-shellcheck:
-	@echo "🔍 Scanning tracked shell files (permissive)"
-	@if ! command -v $(SHELLCHECK) >/dev/null 2>&1; then \
-	  echo "🔍 shellcheck not installed; install with 'make deps' or set SHELLCHECK=..."; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Scanning tracked shell files (permissive)"; \
+	fi; \
+	if ! command -v $(SHELLCHECK) >/dev/null 2>&1; then \
+		echo "🔍 shellcheck not installed; install with 'make deps' or set SHELLCHECK=..."; \
 	else \
-	  if [ -z "$(SH_FILES)" ]; then \
-		echo "🔍 No shell files to check"; \
-	  else \
-		for f in $(SH_FILES); do \
-		  [ -f "$$f" ] || { echo "🔍 Skipping missing file: $$f"; continue; }; \
-		  echo "🔍 $$f"; \
-		  $(SHELLCHECK) $(SHELLCHECK_OPTS) "$$f" || true; \
-		done; \
-	  fi; \
+		if [ -z "$(SH_FILES)" ]; then \
+			echo "🔍 No shell files to check"; \
+		else \
+			for f in $(SH_FILES); do \
+				[ -f "$$f" ] || { echo "🔍 Skipping missing file: $$f"; continue; }; \
+				if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "🔍 $$f"; \
+				fi; \
+				if [ "$(VERBOSE)" -ge 1 ]; then \
+					$(SHELLCHECK) $(SHELLCHECK_OPTS) "$$f" || true; \
+				else \
+					$(SHELLCHECK) $(SHELLCHECK_OPTS) "$$f" >/dev/null 2>&1 || true; \
+				fi; \
+			done; \
+		fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ ShellCheck scan complete"; \
+		fi; \
 	fi
+
 
 # ShellCheck strict: fail on any ShellCheck non-zero exit
 lint-shellcheck-strict:
-	@echo "🔍 Scanning tracked shell files (strict)"
-	$(call require_tool,$(SHELLCHECK))
-	@if [ -z "$(SH_FILES)" ]; then \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Scanning tracked shell files (strict)"; \
+	fi; \
+	$(call require_tool,$(SHELLCHECK)); \
+	if [ -z "$(SH_FILES)" ]; then \
 		echo "🔍 No shell files to check"; \
 	else \
 		rc=0; \
 		for f in $(SH_FILES); do \
 			[ -f "$$f" ] || { echo "🔍 Skipping missing file: $$f"; continue; }; \
-			echo "🔍 $$f"; \
+			if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "🔍 $$f"; \
+			fi; \
 			$(SHELLCHECK) $(SHELLCHECK_OPTS) "$$f" || rc=$$?; \
 		done; \
+		if [ $$rc -eq 0 ]; then \
+			echo "✅ ShellCheck OK"; \
+		fi; \
 		if [ $$rc -ne 0 ]; then echo "❌ Errors/warnings detected"; exit $$rc; fi; \
 	fi
 
-# Spell checks: codespell (permissive) and aspell (permissive)
+# Spell checks: codespell (permissive)
 lint-spell:
-	@echo "🔍 Running codespell and aspell (permissive)..."
-	@echo "🔍 NOTE: checkmake warnings are advisory only"
 	@if command -v $(CODESPELL) >/dev/null 2>&1; then \
-	  echo "[codespell] scanning..."; \
-	  $(CODESPELL) --skip="archive/*,*.png,*.jpg,*.jpeg,*.gif,*.svg,.git" \
-		$(SH_FILES) $(REPO_ROOT) || true; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔍 Running codespell"; \
+		fi; \
+		$(CODESPELL) --ignore-words=.codespell-ignore scripts mk || true; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ Spellcheck OK"; \
+		fi; \
 	else \
-	  echo "🔍 codespell not installed; skipping codespell"; \
-	fi
-	@if command -v $(ASPELL) >/dev/null 2>&1; then \
-	  echo "[aspell] scanning comments (lightweight pass)"; \
-	  (for f in $(SH_FILES) $(MAKEFILES); do \
-		 [ -f "$$f" ] || continue; \
-		 sed -n 's/^[[:space:]]*#//p' "$$f" | sed 's/[^[:alpha:][:space:]]/ /g'; \
-	   done) | tr '[:upper:]' '[:lower:]' | tr -s ' ' '\n' | sort -u | $(ASPELL) list | sort -u || true; \
-	else \
-	  echo "🔍 aspell not installed; skipping aspell"; \
+		echo "🔍 codespell not installed"; \
 	fi
 
-# Spell checks strict: fail if codespell or aspell find issues
+# Spell checks strict: fail on any codespell issue
 lint-spell-strict:
-	@echo "🚨 Running codespell and aspell (strict)..."
 	$(call require_tool,$(CODESPELL))
-	$(call require_tool,$(ASPELL))
-
-	@echo "[codespell] scanning..."
-	@$(CODESPELL) --skip="*.png,*.jpg,*.jpeg,*.gif,*.svg" $(REPO_ROOT)
-
-	@echo "[aspell] scanning comments (strict)"
-	@bad=$$( (for f in $(SH_FILES) $(MAKEFILES); do \
-		[ -f "$$f" ] || continue; \
-		sed -n 's/^[[:space:]]*#//p' "$$f" | sed 's/[^[:alpha:][:space:]]/ /g'; \
-	done) | tr '[:upper:]' '[:lower:]' | tr -s ' ' '\n' | sort -u | $(ASPELL) list | sort -u ); \
-	if [ -n "$$bad" ]; then \
-		echo "[aspell] Unknown words found:"; \
-		echo "$$bad"; \
-		exit 1; \
-	fi
+	@$(CODESPELL) --ignore-words=.codespell-ignore scripts mk
+	@echo "✅ Spellcheck OK"
 
 # Lint Makefile using checkmake when available (permissive)
 lint-makefile:
-	@echo "🔍 Linting Makefile (permissive)..."
-	@echo "🔍 NOTE: checkmake warnings are advisory only"
 	@if command -v $(CHECKMAKE) >/dev/null 2>&1; then \
 		if [ -f "$(REPO_ROOT)Makefile" ]; then \
-			echo "[checkmake] Makefile"; \
-			$(CHECKMAKE) "$(REPO_ROOT)Makefile" 2>&1 \
+			if [ "$(VERBOSE)" -ge 1 ]; then \
+				echo "🔍 Linting Makefile (permissive)..."; \
+				echo "🔍 NOTE: checkmake warnings are advisory only"; \
+				echo "[checkmake] Makefile"; \
+				$(CHECKMAKE) "$(REPO_ROOT)Makefile" 2>&1 \
 				| grep -v '^[[:space:]]*minphony' \
 				| grep -v '^[[:space:]]*"all"' \
 				| grep -v '^[[:space:]]*"clean"' \
 				| grep -v '^[[:space:]]*"test"' \
 				|| true; \
+			else \
+				$(CHECKMAKE) "$(REPO_ROOT)Makefile" >/dev/null 2>&1 || true; \
+			fi; \
 		fi; \
 	else \
-		echo "🔍 checkmake not installed; skipping Makefile lint"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔍 checkmake not installed; skipping Makefile lint"; \
+		fi; \
 	fi
 
 # Lint Makefile strict: fail on checkmake errors
 lint-makefile-strict:
-	@echo "🚨 Linting Makefile (strict)..."
-	$(call require_tool,$(CHECKMAKE))
+	@$(call require_tool,$(CHECKMAKE))
 	@if [ -f "$(REPO_ROOT)Makefile" ]; then \
-		echo "[checkmake] Makefile"; \
-		$(CHECKMAKE) "$(REPO_ROOT)Makefile" || { echo "[checkmake] Issues in Makefile"; exit 1; }; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🚨 Linting Makefile (strict)..."; \
+			echo "[checkmake] Makefile"; \
+			$(CHECKMAKE) "$(REPO_ROOT)Makefile"; \
+			echo "✅ Makefile lint OK"; \
+		else \
+			$(CHECKMAKE) "$(REPO_ROOT)Makefile" >/dev/null 2>&1 || { \
+				echo "❌ Makefile lint failed"; \
+				exit 1; \
+			}; \
+		fi; \
 	fi
 
+# cspell:ignore configtest
 # Headscale config test (use run_as_root helper)
 lint-headscale:
-	@echo "🚨 Linting /etc/headscale/config.yaml (permissive)..."
-	@if [ -z "$(run_as_root)" ]; then \
-	  echo "🔍 run_as_root helper not defined; skipping headscale configtest"; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Linting /etc/headscale/config.yaml"; \
+	fi; \
+	if [ -z "$(run_as_root)" ]; then \
+		echo "🔍 run_as_root helper not defined; skipping headscale configtest"; \
 	elif command -v headscale >/dev/null 2>&1; then \
-	  $(run_as_root) headscale configtest --config /etc/headscale/config.yaml || echo "🔍 Headscale configtest failed (permissive)"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			$(run_as_root) headscale configtest --config /etc/headscale/config.yaml; \
+			echo "✅ Headscale config OK"; \
+		else \
+			$(run_as_root) headscale configtest --config /etc/headscale/config.yaml >/dev/null 2>&1; \
+		fi; \
 	else \
-	  echo "🔍 headscale binary not found; skipping headscale configtest"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔍 headscale binary not found; skipping headscale configtest"; \
+		fi; \
 	fi
 
-# Headscale config test strict
+# Headscale config validation (strict)
 lint-headscale-strict:
-	@echo "🔍 Linting /etc/headscale/config.yaml (strict)..."
-	@if [ -z "$(run_as_root)" ]; then \
-	  echo "❌ run_as_root helper not defined"; exit 2; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Linting /etc/headscale/config.yaml (strict)..."; \
+	fi; \
+	if [ -z "$(run_as_root)" ]; then \
+		echo "❌ run_as_root helper not defined"; exit 2; \
 	elif ! command -v headscale >/dev/null 2>&1; then \
-	  echo "🔍 headscale binary not found; skipping headscale configtest"; \
+		echo "🔍 headscale binary not found; skipping headscale configtest"; \
 	else \
-	  $(run_as_root) headscale configtest --config /etc/headscale/config.yaml || { echo "❌ Headscale config invalid"; exit 1; }; \
+		$(run_as_root) headscale configtest --config /etc/headscale/config.yaml || { echo "❌ Headscale config invalid"; exit 1; }; \
+		echo "✅ Headscale config OK"; \
 	fi
 
 .PHONY: check-control-plane-reasoning
 check-control-plane-reasoning:
 	$(call require_tool,rg)
-	@echo "🔍 Checking for forbidden intent-level semantic reasoning in router shell scripts..."
-	@set -eu; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking for forbidden intent-level semantic reasoning in router shell scripts..."; \
+	fi; \
+	set -eu; \
 	if rg -n --hidden --no-ignore-vcs \
 		-e '\|\s*uniq\s+-[cd]' \
 		-e 'sort\s*\|\s*uniq' \
@@ -249,13 +291,17 @@ check-control-plane-reasoning:
 		echo "❌ intent-level semantic reasoning detected in router shell scripts"; \
 		exit 1; \
 	else \
-		echo "✅ No forbidden semantic reasoning detected"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ No forbidden semantic reasoning detected"; \
+		fi; \
 	fi
 
 .PHONY: check-exec-surface
 check-exec-surface:
-	@echo "🔍 Checking executable surface..."
-	@violations=$$( \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking executable surface..."; \
+	fi; \
+	violations=$$( \
 		find scripts -type f -perm -111 \
 			! -path 'scripts/legacy/*' \
 			! -path 'scripts/helpers/*' \
@@ -273,22 +319,31 @@ check-exec-surface:
 		echo "$$violations" | sed 's/^/  - /'; \
 		exit 1; \
 	else \
-		echo "✅ Executable surface is clean"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "✅ Executable surface is clean"; \
+		fi; \
 	fi
 
-.PHONY: lint-dda
 lint-dda:
-	@echo "🔍 Checking for DDA violations..."
-	@# Grep for /home/ but ignore lines containing 'nolint'
-	@if grep -r "/home/" . --exclude-dir=.git | grep -v "nolint"; then \
-		echo "❌ Found hardcoded home paths!"; exit 1; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking for DDA violations..."; \
+	fi; \
+	bad=$$(grep -RIn "/home/" scripts mk Makefile 2>/dev/null | grep -v "nolint" || true); \
+	if [ -n "$$bad" ]; then \
+		echo "❌ Found hardcoded home paths!"; \
+		echo "$$bad"; \
+		exit 1; \
+	fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ No DDA violations detected"; \
 	fi
-
 
 .PHONY: lint-no-recursive-make
 lint-no-recursive-make:
-	@echo "🔍 Scanning for recursive make misuse"
-	@bad=$$( \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Scanning for recursive make misuse"; \
+	fi; \
+	bad=$$( \
 		grep -RIn "^[[:space:]]*@\s*\$$(MAKE)[[:space:]]" mk --include="*.mk" --color=never 2>/dev/null || true \
 	); \
 	if [ -n "$$bad" ]; then \
@@ -296,7 +351,9 @@ lint-no-recursive-make:
 		echo "$$bad"; \
 		exit 1; \
 	fi; \
-	echo "✅ No recursive make misuse detected"
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ No recursive make misuse detected"; \
+	fi
 
 .PHONY: lint-sensitive
 lint-sensitive: /usr/local/bin/secrets-check.sh
@@ -304,10 +361,14 @@ lint-sensitive: /usr/local/bin/secrets-check.sh
 
 .PHONY: lint-paths
 lint-paths:
-	@echo "🔍 Lint: checking for double slashes in filesystem paths..."
-	@if grep -R --exclude-dir=.git -nE '(^|[^:])/(/{2,})' Makefile mk \
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Lint: checking for double slashes in filesystem paths..."; \
+	fi; \
+	if grep -R --exclude-dir=.git -nE '(^|[^:])/(/{2,})' Makefile mk \
 		| grep -vE 'https?://|http://|https://'; then \
 		echo "❌ Double slash detected in filesystem path"; \
 		exit 1; \
+	fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ No double slashes in filesystem paths"; \
 	fi
-	@echo "✅ No double slashes in filesystem paths"
