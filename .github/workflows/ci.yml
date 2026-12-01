@@ -37,3 +37,11 @@ jobs:
 
       - name: Run strict lint suite
         run: make lint-ci
+
+      - name: Run strict lint suite
+        run: make lint-ci
+
+      - name: Repository remains clean
+        run: |
+          git diff --exit-code
+          git diff --cached --exit-code
