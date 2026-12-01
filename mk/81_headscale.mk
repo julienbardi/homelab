@@ -9,8 +9,12 @@
 # --------------------------------------------------------------------
 
 HEADSCALE_BIN := $(INSTALL_PATH)/headscale
-HEADSCALE_URL := https://github.com/juanfont/headscale/releases/download/v0.29.3/headscale_0.29.3_linux_amd64
-HEADSCALE_SHA256 := 8dc183758024ed7095cf610fedea0790233613c71353bc8be2715d82ba29b92c
+
+HEADSCALE_VERSION := 0.29.8
+
+HEADSCALE_URL := https://github.com/juanfont/headscale/releases/download/v$(HEADSCALE_VERSION)/headscale_$(HEADSCALE_VERSION)_linux_amd64
+
+HEADSCALE_SHA256 := 4f55dc066924bdc234a4b300c7330df4fbd89d42ba180176b6335d4a3c19759b
 
 HEADSCALE_STAMP := $(STAMP_DIR_ROOT)/headscale.installed
 # Headscale stamp directory order-only dependencies (root scope)
@@ -28,8 +32,6 @@ HEADSCALE_ACL_DST := /etc/headscale/acl.json
 HEADSCALE_METRICS_ADDR := $(NAS_LAN_IP):9091
 HEADSCALE_METRICS_URL := http://$(HEADSCALE_METRICS_ADDR)/metrics
 HEADSCALE_HEALTH_URL := http://127.0.0.1:8910/health
-
-HEADSCALE_CACHE := $(REPO_ROOT).cache/headscale_0.29.3-beta.1_$(shell uname -m)
 
 # Fast-Path Shadow Targets & Change Flags
 HEADSCALE_CHANGED_STAMP := $(STAMP_DIR_USER)/headscale_state_changed.stamp
