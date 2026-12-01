@@ -363,8 +363,8 @@ lint-no-recursive-make:
 	fi
 
 .PHONY: lint-sensitive
-lint-sensitive: /usr/local/bin/secrets-check.sh
-	@/usr/local/bin/secrets-check.sh
+lint-sensitive:
+	@bash "$(REPO_ROOT)/scripts/secrets-check.sh"
 
 .PHONY: lint-paths
 lint-paths:
