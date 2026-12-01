@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# shellcheck disable=SC2034
 SCRIPT_NAME="deploy_iscsi"
 
+# shellcheck disable=SC1091
 source /usr/local/bin/common.sh
 
 ZVOL="tank/game-lun"

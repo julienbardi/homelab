@@ -10,7 +10,10 @@ set -euo pipefail
 
 VERBOSE="${VERBOSE:-1}"
 
+# shellcheck disable=SC2034
 SCRIPT_NAME="homelab-nft-confirm"
+
+# shellcheck disable=SC1091
 source /usr/local/bin/common.sh
 
 if [ ! -f "$HOMELAB_NFT_RULESET" ]; then
