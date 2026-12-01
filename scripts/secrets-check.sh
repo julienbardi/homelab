@@ -16,6 +16,7 @@ set -euo pipefail
 # ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VERBOSE="${VERBOSE:-0}"
 
 # Load shared stamp primitives
 COMMON="$SCRIPT_DIR/stamps.sh"
@@ -23,7 +24,9 @@ COMMON="$SCRIPT_DIR/stamps.sh"
 # shellcheck disable=SC1090
 source "$COMMON"
 
-echo "🔍 Scanning git-tracked files for secret material..."
+if [ "$VERBOSE" -ge 1 ]; then
+	echo "🔍 Scanning git-tracked files for secret material..."
+fi
 
 errors=0
 
@@ -176,5 +179,7 @@ if [ "$errors" -ne 0 ]; then
     exit 1
 fi
 
-echo "🟢 No secret material found"
+if [ "$VERBOSE" -ge 1 ]; then
+	echo "✅ No secret material found"
+fi
 exit 0
