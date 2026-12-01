@@ -44,7 +44,7 @@ $(1): $(REPO_ROOT)/scripts/$(notdir $(1)) | $(run_as_root)
 	@$(call install_file,$(REPO_ROOT)/scripts/$(notdir $(1)),$(1),$(ROOT_UID),$(ROOT_GID),0755)
 endef
 
-.PHONY: $(BIN_FILES)
+#.PHONY: $(BIN_FILES) are real files targets and should not be phony
 $(foreach f,$(BIN_FILES),$(eval $(call INSTALL_BIN_TEMPLATE,$(f))))
 
 define INSTALL_SBIN_TEMPLATE
@@ -52,7 +52,7 @@ $(1): $(REPO_ROOT)/scripts/$(notdir $(1)) | $(run_as_root)
 	@$(call install_file,$(REPO_ROOT)/scripts/$(notdir $(1)),$(1),$(ROOT_UID),$(ROOT_GID),0755)
 endef
 
-.PHONY: $(OTHER_SBIN_FILES)
+#.PHONY: $(OTHER_SBIN_FILES) are real files targets and should not be phony
 $(foreach f,$(OTHER_SBIN_FILES),$(eval $(call INSTALL_SBIN_TEMPLATE,$(f))))
 
 
