@@ -96,6 +96,7 @@ apply_backoff_and_restart() {
 # -----------------------------
 
 detect_dnsmasq_race() {
+    # shellcheck disable=SC2009
     COUNT="$(ps | grep -c '[d]nsmasq')"
     if [ "$COUNT" -ne 1 ]; then
         log "RACE: Multiple dnsmasq processes detected (count=$COUNT)"
@@ -104,7 +105,7 @@ detect_dnsmasq_race() {
     if ! netstat -ln 2>/dev/null | grep -q ":${DNSMASQ_PORT} "; then
         log "RACE: dnsmasq not bound to port 53"
     fi
-
+    # shellcheck disable=SC2009
     PPID="$(ps | grep '[d]nsmasq' | awk '{print $2}')"
     if [ "$PPID" != "1" ]; then
         log "RACE: dnsmasq PPID=$PPID (expected 1)"

@@ -58,6 +58,7 @@ pass "simple command preserve"
 
 log "=== Test 7: command with spaces in args (preserve) ==="
 FOO="hello world"
+# shellcheck disable=SC2016
 output=$(FOO="$FOO" run_as_root --preserve-env bash -c 'echo "$FOO"')
 [[ "$output" == "hello world" ]] || fail "spaces in args preserve"
 pass "spaces in args preserve"

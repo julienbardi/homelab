@@ -29,6 +29,7 @@ logger -t "$LOGTAG" "Starting watchdog (repo: $REPO_ROOT)"
 ENV_FILE="/etc/homelab/homelab-prefix.env"
 
 if [ -f "$ENV_FILE" ]; then
+    # shellcheck disable=SC1090
     . "$ENV_FILE"
 fi
 
