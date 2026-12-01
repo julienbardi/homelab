@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 set -eu
 # gitignore-stamp.sh
 # Depends on:
