@@ -29,8 +29,7 @@ HEADSCALE_DERP_CONFIG_DST := /etc/headscale/derp.yaml
 HEADSCALE_ACL_SRC := config/headscale/acl.json
 HEADSCALE_ACL_DST := /etc/headscale/acl.json
 
-HEADSCALE_METRICS_ADDR := $(NAS_LAN_IP):9091
-HEADSCALE_METRICS_URL := http://$(HEADSCALE_METRICS_ADDR)/metrics
+HEADSCALE_METRICS_URL := http://$(LAN_NAS):9091/metrics
 HEADSCALE_HEALTH_URL := http://127.0.0.1:8910/health
 
 # Fast-Path Shadow Targets & Change Flags
@@ -66,7 +65,8 @@ $(HEADSCALE_OVERRIDE_SHADOW):    | $(STAMP_DIR_USER)
 	rotate-noise-key-dangerous \
 	rotate-noise-key \
 	headscale-user \
-	headscale-dirs
+	headscale-dirs \
+	headscale-debug
 
 # --------------------------------------------------------------------
 # Ensure /etc/headscale directory and files have correct ownership

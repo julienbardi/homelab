@@ -34,7 +34,16 @@
     "editor.renderWhitespace": "boundary",
     "files.trimTrailingWhitespace": true,
     "cSpell.words": [
+        "configtest",
+        "derp",
+        "esac",
+        "headscale",
         "homelab",
-        "jffs"
+        "jffs",
+        "journalctl",
+        "nologin",
+        "nvram",
+        "PPTP",
+        "pptpd"
     ]
 }
