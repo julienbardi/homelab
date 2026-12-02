@@ -13,10 +13,14 @@
 ACL_SRC ?= $(REPO_ROOT)/config/headscale/acl.json
 ACL_DST ?= /etc/headscale/acl.json
 
+HEADSCALE_ACL_SHADOW ?= $(STAMP_DIR_USER)/headscale_acl.shadow
+$(HEADSCALE_ACL_SHADOW): | $(STAMP_DIR_USER)
+
 .PHONY: headscale-acls
 
-headscale-acls: headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
+headscale-acls: $(HEADSCALE_ACL_SHADOW)
 
+$(HEADSCALE_ACL_SHADOW): headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🛡️ Ensuring Headscale daemon is running and socket is ready..."; \
 	fi; \
@@ -24,9 +28,9 @@ headscale-acls: headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTAL
 	\
 	if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🛡️ Validating Headscale ACL policy..."; \
-		$(run_as_root) headscale policy check --file "$(ACL_SRC)"; \
+		$(run_as_root) $(HEADSCALE_BIN) policy check --file "$(ACL_SRC)"; \
 	else \
-		$(run_as_root) headscale policy check --file "$(ACL_SRC)" >/dev/null; \
+		$(run_as_root) $(HEADSCALE_BIN) policy check --file "$(ACL_SRC)" >/dev/null; \
 	fi || { \
 		echo "❌ ACL validation failed"; \
 		exit 1; \
@@ -51,6 +55,7 @@ headscale-acls: headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTAL
 		;; \
 	esac; \
 	\
+	touch "$@"; \
 	if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "✅ Headscale ACL policy processed and validated"; \
 	fi
