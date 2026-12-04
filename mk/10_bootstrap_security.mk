@@ -5,7 +5,7 @@
 # ------------------------------------------------------------
 
 .PHONY: security-bootstrap
-security-bootstrap: install-pkg-age
+security-bootstrap: install-pkg-age $(run_as_root)
 	@set -euo pipefail; \
 	if $(run_as_root) test -f "$(SOPS_AGE_KEY_FILE)"; then \
 		echo "------------------------------------------------------------"; \
@@ -42,7 +42,7 @@ security-bootstrap: install-pkg-age
 # AGE Identity Recovery (Default Mode)
 # ------------------------------------------------------------
 .PHONY: age-key-restore
-age-key-restore:
+age-key-restore: $(run_as_root)
 	@set -e; \
 	echo "🔐 Checking homelab Age identity at $(SOPS_AGE_KEY_FILE)"; \
 	if [ -f "$(SOPS_AGE_KEY_FILE)" ]; then \
@@ -80,21 +80,23 @@ age-key-restore:
 # AGE Identity Verification
 # ------------------------------------------------------------
 .PHONY: age-key-verify
-age-key-verify:
+age-key-verify: $(run_as_root)
 	@set -e; \
-	echo "🔍 Verifying Age private key $(SOPS_AGE_KEY_FILE)..."; \
-	pub="$$(age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
+	[ "$${VERBOSE:-0}" -ge 1 ] && \
+		echo "🔍 Verifying Age private key $(SOPS_AGE_KEY_FILE)..."; \
+	pub="$$($(run_as_root) age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
 	if [ "$$pub" = "UNKNOWN" ]; then \
 		echo "❌ Invalid Age private key — please paste the correct key into $(SOPS_AGE_KEY_FILE)"; \
 		exit 1; \
 	fi; \
-	echo "🟢 $(SOPS_AGE_KEY_FILE) is valid and has public key $$pub"
+	[ "$${VERBOSE:-0}" -ge 1 ] && \
+		echo "🟢 $(SOPS_AGE_KEY_FILE) is valid and has public key $$pub" || true
 
 # ------------------------------------------------------------
 # NEW KEYPAIR GENERATION (Explicit Operator Action)
 # ------------------------------------------------------------
 .PHONY: security-bootstrap-new-key
-security-bootstrap-new-key:
+security-bootstrap-new-key: $(run_as_root)
 	@set -e; \
 	if [ -f "$(SOPS_AGE_KEY_FILE)" ]; then \
 		echo "❌ Refusing to overwrite existing Age identity."; \
@@ -117,9 +119,11 @@ export SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)"
 endef
 export HOMELAB_SOPS_ENV_CONTENT
 
+.PHONY: bootstrap-sops-env
 bootstrap-sops-env: $(run_as_root)
 	@tmp="$$(mktemp)"; \
 	$(file >$$tmp,$(value HOMELAB_SOPS_ENV_CONTENT)) \
-	install -D -o "$(ROOT_UID)" -g "$(ROOT_GID)" -m 0644 "$$tmp" "/etc/profile.d/homelab-sops.sh"; \
+	$(run_as_root) install -D -o "$(ROOT_UID)" -g "$(ROOT_GID)" -m 0644 "$$tmp" "/etc/profile.d/homelab-sops.sh"; \
 	rm -f "$$tmp"; \
-	echo "🔐 installed /etc/profile.d/homelab-sops.sh"
+	[ "$${VERBOSE:-0}" -ge 1 ] && \
+		echo "🔐 installed /etc/profile.d/homelab-sops.sh" || true
