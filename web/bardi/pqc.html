@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<title>PQC Checklist - bardi.ch</title>
+
+	<style>
+	:root {
+		--bg: #0f172a;
+		--surface: #1e293b;
+		--border: #334155;
+		--text: #f1f5f9;
+		--muted: #94a3b8;
+		--accent: #38bdf8;
+		--success: #22c55e;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		margin: 0;
+		font-family: system-ui, sans-serif;
+		background: var(--bg);
+		color: var(--text);
+		line-height: 1.6;
+		padding: 2rem;
+	}
+
+	.container {
+		max-width: 900px;
+		margin: 0 auto;
+	}
+
+	a {
+		color: var(--accent);
+	}
+
+	h1 {
+		margin-top: 0;
+	}
+
+	.step {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+	}
+
+	.step.done {
+		border-color: var(--success);
+	}
+
+	code {
+		background: #000;
+		padding: 0.2rem 0.4rem;
+		border-radius: 4px;
+	}
+
+	pre {
+		overflow-x: auto;
+		padding: 1rem;
+		background: #000;
+		border-radius: 6px;
+	}
+
+	label {
+		cursor: pointer;
+		display: block;
+		font-weight: 700;
+	}
+	</style>
+</head>
+
+<body>
+
+<div class="container">
+
+	<p>
+		<a href="/">← Back to bardi.ch</a>
+	</p>
+
+	<h1>Post‑Quantum Cryptography Checklist</h1>
+
+	<p>
+		Hybrid ML‑KEM deployment checklist for Windows,
+		OpenSSH, OpenSSL, Caddy and Proxmox VE.
+	</p>
+
+	<div class="step" data-id="1">
+		<label>
+			<input type="checkbox">
+			Verify OpenSSH PQC support on Proxmox
+		</label>
+
+		<pre><code>ssh -V
+sudo /usr/sbin/sshd -T | tr ',' '\n' | grep -E 'mlkem|sntrup'</code></pre>
+	</div>
+
+	<div class="step" data-id="2">
+		<label>
+			<input type="checkbox">
+			Install OpenSSH Preview on Windows
+		</label>
+
+		<pre><code>winget install Microsoft.OpenSSH.Preview</code></pre>
+	</div>
+
+	<div class="step" data-id="3">
+		<label>
+			<input type="checkbox">
+			Verify ML-KEM negotiation
+		</label>
+
+		<pre><code>ssh -v julie@pve</code></pre>
+	</div>
+
+	<div class="step" data-id="4">
+		<label>
+			<input type="checkbox">
+			Install OpenSSL 3.5+
+		</label>
+
+		<pre><code>winget install ShiningLight.OpenSSL</code></pre>
+	</div>
+
+	<div class="step" data-id="5">
+		<label>
+			<input type="checkbox">
+			Verify hybrid TLS group
+		</label>
+
+		<pre><code>openssl s_client -connect bardi.ch:443 -brief</code></pre>
+	</div>
+
+</div>
+
+<script>
+const KEY = 'bardi_pqc_checklist';
+
+function save() {
+	const data = {};
+
+	document.querySelectorAll('.step').forEach(step => {
+		const cb = step.querySelector('input');
+		data[step.dataset.id] = cb.checked;
+
+		if (cb.checked) {
+			step.classList.add('done');
+		} else {
+			step.classList.remove('done');
+		}
+	});
+
+	localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+
+document.querySelectorAll('.step').forEach(step => {
+	const cb = step.querySelector('input');
+
+	if (saved[step.dataset.id]) {
+		cb.checked = true;
+		step.classList.add('done');
+	}
+
+	cb.addEventListener('change', save);
+});
+</script>
+
+</body>
+</html>

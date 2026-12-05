@@ -83,7 +83,7 @@ include $(REPO_ROOT)/mk/40_code-server.mk
 include $(REPO_ROOT)/mk/40_iscsi-game-drive.mk
 include $(REPO_ROOT)/mk/40_nas-caddy.mk
 #include $(REPO_ROOT)/mk/40_nas-traefik.mk
-#include $(REPO_ROOT)/mk/42_bardi-web.mk
+include $(REPO_ROOT)/mk/42_bardi-web.mk
 include $(REPO_ROOT)/mk/85_netbird.mk
 include $(REPO_ROOT)/mk/85_authentik.mk
 include $(REPO_ROOT)/mk/85_librespeed.mk
@@ -157,7 +157,6 @@ headscale-stack: \
 	@echo "🔧 Headscale control plane ready"
 
 .PHONY: tailscaled
-
 tailscaled: \
 	headscale-stack \
 	tailscaled-lan \
@@ -167,6 +166,11 @@ tailscaled: \
 	@COMMIT_HASH=$$(git -C $(REPO_ROOT) rev-parse --short HEAD); \
 		echo "🔧 Completed tailscaled orchestration at commit $$COMMIT_HASH"
 
+
+.PHONY: housekeeping
+housekeeping: \
+	docker-prune-images-all \
+	vscode-server-prune
 
 # The root of the DAG
 .PHONY: homelab-all
