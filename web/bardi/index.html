@@ -71,6 +71,26 @@
 	.card-description {
 		color: var(--muted);
 	}
+
+    @media (max-width: 768px) {
+        body {
+            padding: 1rem;
+            align-items: flex-start;
+        }
+
+        .container {
+            max-width: 100%;
+        }
+
+        h1 {
+            font-size: 2rem;
+        }
+
+        .card {
+            padding: 1rem;
+        }
+    }
+
 	</style>
 </head>
 
@@ -86,15 +106,40 @@
 		<a class="card" href="/pqc.html">
 
 			<div class="card-title">
-				Post‑Quantum Cryptography Checklist →
+				Post‑Quantum Cryptography Checklist (client)→
 			</div>
 
 			<div class="card-description">
-				Interactive checklist for OpenSSH, OpenSSL,
-				Caddy and Proxmox VE hybrid-PQC deployment.
+				Client-side verification checklist for OpenSSH, OpenSSL and hybrid-PQC SSH/TLS.
 			</div>
 
 		</a>
+
+        <a class="card" href="/pqc-server.html">
+
+			<div class="card-title">
+				Post‑Quantum Cryptography Checklist (server) →
+			</div>
+
+			<div class="card-description">
+				Server-side verification checklist for OpenSSH, ML-KEM, host keys, ciphers and SSH service health.
+			</div>
+
+		</a>
+
+        <a class="card" href="/privacy.html">
+            <div class="card-title">Privacy Policy →</div>
+            <div class="card-description">
+                Data handling and authentication information.
+            </div>
+        </a>
+
+        <a class="card" href="/terms.html">
+            <div class="card-title">Terms of Service →</div>
+            <div class="card-description">
+                Service access, usage and liability information.
+            </div>
+        </a>
 
 	</div>
 </body>

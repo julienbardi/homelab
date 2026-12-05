@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<title>PVE Server PQC Checklist - bardi.ch</title>
+
+	<style>
+	:root {
+		--bg: #0f172a;
+		--surface: #1e293b;
+		--border: #334155;
+		--text: #f1f5f9;
+		--muted: #94a3b8;
+		--accent: #38bdf8;
+		--success: #22c55e;
+	}
+
+	* { box-sizing: border-box; }
+
+	body {
+		margin: 0;
+		font-family: system-ui, sans-serif;
+		background: var(--bg);
+		color: var(--text);
+		line-height: 1.6;
+		padding: 2rem;
+	}
+
+	.container {
+		max-width: 900px;
+		margin: 0 auto;
+	}
+
+	a {
+		color: var(--accent);
+	}
+
+	h1 {
+		margin-top: 0;
+	}
+
+	#progress {
+		color: var(--muted);
+		font-weight: 600;
+		margin-bottom: 1.5rem;
+	}
+
+	.step {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+	}
+
+	.step.done {
+		border-color: var(--success);
+	}
+
+	label {
+		cursor: pointer;
+		display: block;
+		font-weight: 700;
+		margin-bottom: 1rem;
+	}
+
+	code {
+		font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	}
+
+	.code-block {
+		position: relative;
+	}
+
+	pre {
+		overflow-x: auto;
+		padding: 1rem;
+		background: #000;
+		border-radius: 6px;
+		margin: 0;
+	}
+
+	.copy-btn {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+
+		display: flex;
+		align-items: center;
+		justify-content: center;
+
+		width: 32px;
+		height: 32px;
+
+		border: 1px solid var(--border);
+		border-radius: 6px;
+
+		background: rgba(30, 41, 59, 0.9);
+		color: var(--muted);
+
+		cursor: pointer;
+
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			border-color 0.15s ease;
+	}
+
+	.copy-btn:hover {
+		color: var(--accent);
+		border-color: var(--accent);
+		background: #0f172a;
+	}
+
+	.copy-btn.copied {
+		color: var(--success);
+		border-color: var(--success);
+	}
+
+	.copy-btn svg {
+		width: 16px;
+		height: 16px;
+		fill: currentColor;
+	}
+
+	.note {
+		color: var(--muted);
+		font-size: 0.95rem;
+		margin-top: 0.75rem;
+	}
+
+	.note code {
+		color: var(--text);
+	}
+    @media (max-width: 768px) {
+        body {
+            padding: 1rem;
+        }
+
+        .container {
+            max-width: 100%;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+        }
+
+        .step {
+            padding: 0.75rem;
+        }
+    }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+	<p>
+		<a href="/">← Back to bardi.ch</a>
+	</p>
+
+	<h1>PVE Server PQC Checklist</h1>
+
+	<p>
+		Server-side verification checklist for OpenSSH, ML‑KEM support,
+		host key algorithms, ciphers and running SSH services.
+	</p>
+
+	<p id="progress">0 / 6 completed</p>
+
+	<div class="step" data-id="1">
+
+		<label>
+			<input type="checkbox">
+			Verify OpenSSH version
+		</label>
+
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/></svg>
+			</button>
+			<pre><code>ssh -V 2>&1</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>OpenSSH_10</code>
+		</div>
+
+	</div>
+
+	<div class="step" data-id="2">
+
+		<label>
+			<input type="checkbox">
+			Verify PQC KEX algorithms
+		</label>
+
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/></svg>
+			</button>
+			<pre><code>sudo sshd -T | grep ^kexalgorithms</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>mlkem768x25519-sha256</code>
+			<br><code>sntrup761x25519-sha512</code>
+		</div>
+
+	</div>
+
+	<div class="step" data-id="3">
+
+		<label>
+			<input type="checkbox">
+			Verify host key algorithms
+		</label>
+
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/></svg>
+			</button>
+			<pre><code>sudo sshd -T | grep ^hostkeyalgorithms</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>ssh-ed25519</code>
+		</div>
+
+	</div>
+
+    <div class="step" data-id="4">
+
+	<label>
+		<input type="checkbox">
+		Verify ED25519 host key is installed
+	</label>
+
+	<div class="code-block">
+		<button class="copy-btn" title="Copy">
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+			</svg>
+		</button>
+
+		<pre><code>sudo sshd -T | grep ^hostkey</code></pre>
+	</div>
+
+	<div class="note">
+		Expected output contains:
+		<br><code>/etc/ssh/ssh_host_ed25519_key</code>
+	</div>
+
+</div>
+
+	<div class="step" data-id="5">
+
+		<label>
+			<input type="checkbox">
+			Verify cipher configuration
+		</label>
+
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/></svg>
+			</button>
+			<pre><code>sudo sshd -T | grep ^ciphers</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>chacha20-poly1305@openssh.com</code>
+		</div>
+
+	</div>
+
+	<div class="step" data-id="6">
+
+		<label>
+			<input type="checkbox">
+			Verify SSH service is running
+		</label>
+
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/></svg>
+			</button>
+			<pre><code>sudo systemctl status ssh</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>active (running)</code>
+		</div>
+
+	</div>
+
+</div>
+
+<script>
+const KEY = 'bardi_pve_pqc_checklist';
+
+function updateProgress() {
+	const total = document.querySelectorAll('.step').length;
+	const done = document.querySelectorAll('.step input:checked').length;
+	document.getElementById('progress').textContent =
+		`${done} / ${total} completed`;
+}
+
+function save() {
+	const data = {};
+
+	document.querySelectorAll('.step').forEach(step => {
+		const cb = step.querySelector('input');
+
+		data[step.dataset.id] = cb.checked;
+
+		if (cb.checked) {
+			step.classList.add('done');
+		} else {
+			step.classList.remove('done');
+		}
+	});
+
+	localStorage.setItem(KEY, JSON.stringify(data));
+	updateProgress();
+}
+
+const saved =
+	JSON.parse(localStorage.getItem(KEY) || '{}');
+
+document.querySelectorAll('.step').forEach(step => {
+	const cb = step.querySelector('input');
+
+	if (saved[step.dataset.id]) {
+		cb.checked = true;
+		step.classList.add('done');
+	}
+
+	cb.addEventListener('change', save);
+});
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+	btn.addEventListener('click', async () => {
+		const code =
+			btn.parentElement.querySelector('code').innerText;
+
+		await navigator.clipboard.writeText(code);
+
+		btn.classList.add('copied');
+
+		setTimeout(() => {
+			btn.classList.remove('copied');
+		}, 1500);
+	});
+});
+
+updateProgress();
+</script>
+
+</body>
+</html>
