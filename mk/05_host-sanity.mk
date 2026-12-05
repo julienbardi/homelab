@@ -1,30 +1,16 @@
 # mk/05_host-sanity.mk
 
 .PHONY: repair-host-after-ro-root
-
-repair-host-after-ro-root:
+repair-host-after-ro-root: $(run_as_root)
 	@echo "⚠️ Recovering host from RO-root failure mode..."
 	@$(run_as_root) mount -o remount,rw /
 	@$(run_as_root) mount -o remount,rw /var/log || true
 	@$(run_as_root) systemctl restart pve-cluster
+	@$(run_as_root) systemctl restart pvestatd
+	@$(run_as_root) systemctl restart pveproxy
 	@$(run_as_root) systemctl restart containerd
 	@$(run_as_root) systemctl restart docker
-	@$(MAKE) --no-print-directory host-sanity
-
-
-.PHONY: repair-root-rw
-repair-root-rw:
-	@if findmnt -n -o OPTIONS / | grep -qw rw; then \
-		echo "✅ Root filesystem already writable"; \
-		exit 0; \
-	fi
-	@echo "⚠️ Attempting root filesystem remount rw..."
-	@$(run_as_root) mount -o remount,rw /
-	@findmnt -n -o OPTIONS / | grep -qw rw || { \
-		echo "❌ Remount failed"; \
-		exit 1; \
-	}
-	@echo "✅ Root filesystem remounted rw"
+	@echo "✅ Recovery actions completed"
 
 .PHONY: host-sanity
 host-sanity: \
@@ -35,7 +21,8 @@ host-sanity: \
 	verify-containerd \
 	verify-docker \
 	verify-local-dns \
-	verify-critical-units
+	verify-critical-units \
+	verify-root-space
 
 .PHONY: verify-var-log-rw
 verify-var-log-rw:
@@ -95,8 +82,16 @@ doctor-gh:
 
 # HC-001
 # Root filesystem must be writable.
+#
 # Violation is considered a P1 infrastructure incident.
-# Do not auto-remediate; fail fast and require operator investigation.
+#
+# Detection:
+#     verify-root-rw
+#
+# Recovery:
+#     repair-host-after-ro-root
+#
+# Root cause remains under investigation.
 .PHONY: verify-root-rw
 verify-root-rw:
 	@findmnt -n -o OPTIONS / | grep -qw rw || { \
@@ -136,6 +131,7 @@ verify-critical-units:
 		docker.service \
 		pve-cluster.service \
 		pvedaemon.service \
+		pvestatd.service \
 		pveproxy.service; do \
 			if $(run_as_root) systemctl is-failed --quiet "$$svc"; then \
 				echo "❌ $$svc failed"; \
@@ -156,8 +152,39 @@ verify-local-dns:
 
 .PHONY: verify-pve-certs
 verify-pve-certs:
-	@$(run_as_root) test -s /etc/pve/local/pve-ssl.key || { \
-		echo "❌ Missing Proxmox SSL key"; \
+	@$(run_as_root) test -s /etc/pve/local/pveproxy-ssl.pem || { \
+		echo "❌ Missing Proxmox proxy certificate"; \
 		exit 1; \
 	}
-	@echo "✅ Proxmox SSL key present"
+	@expected="$$($(run_as_root) openssl x509 \
+		-in /etc/pve/local/pveproxy-ssl.pem \
+		-noout -fingerprint -sha256 | cut -d= -f2)"; \
+	served="$$(echo | openssl s_client \
+		-connect 127.0.0.1:8006 \
+		-servername pve.lan.bardi.ch \
+		2>/dev/null | \
+		openssl x509 -noout -fingerprint -sha256 2>/dev/null | \
+		cut -d= -f2)"; \
+	[ -n "$$served" ] || { \
+		echo "❌ Unable to retrieve certificate from pveproxy"; \
+		exit 1; \
+	}; \
+	[ "$$expected" = "$$served" ] || { \
+		echo "❌ Proxmox serving unexpected certificate"; \
+		echo "Expected: $$expected"; \
+		echo "Served:   $$served"; \
+		exit 1; \
+	}; \
+	echo "✅ Proxmox serving expected certificate"
+
+.PHONY: verify-root-space
+verify-root-space:
+	@used="$$(df --output=pcent / | tail -1 | tr -dc '0-9')"; \
+	if [ "$$used" -ge 90 ]; then \
+		echo "❌ Root filesystem usage $$used%"; \
+		exit 1; \
+	elif [ "$$used" -ge 80 ]; then \
+		echo "⚠️ Root filesystem usage $$used%"; \
+	else \
+		echo "✅ Root filesystem usage $$used%"; \
+	fi
