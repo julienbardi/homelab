@@ -43,6 +43,12 @@
 		margin-top: 0;
 	}
 
+	#progress {
+		color: var(--muted);
+		font-weight: 600;
+		margin-bottom: 1.5rem;
+	}
+
 	.step {
 		background: var(--surface);
 		border: 1px solid var(--border);
@@ -55,10 +61,19 @@
 		border-color: var(--success);
 	}
 
+	label {
+		cursor: pointer;
+		display: block;
+		font-weight: 700;
+		margin-bottom: 1rem;
+	}
+
 	code {
-		background: #000;
-		padding: 0.2rem 0.4rem;
-		border-radius: 4px;
+		font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	}
+
+	.code-block {
+		position: relative;
 	}
 
 	pre {
@@ -66,12 +81,60 @@
 		padding: 1rem;
 		background: #000;
 		border-radius: 6px;
+		margin: 0;
 	}
 
-	label {
+	.copy-btn {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+
+		display: flex;
+		align-items: center;
+		justify-content: center;
+
+		width: 32px;
+		height: 32px;
+
+		border: 1px solid var(--border);
+		border-radius: 6px;
+
+		background: rgba(30, 41, 59, 0.9);
+		color: var(--muted);
+
 		cursor: pointer;
-		display: block;
-		font-weight: 700;
+
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			border-color 0.15s ease;
+	}
+
+	.copy-btn:hover {
+		color: var(--accent);
+		border-color: var(--accent);
+		background: #0f172a;
+	}
+
+	.copy-btn.copied {
+		color: var(--success);
+		border-color: var(--success);
+	}
+
+	.copy-btn svg {
+		width: 16px;
+		height: 16px;
+		fill: currentColor;
+	}
+
+	.note {
+		color: var(--muted);
+		font-size: 0.95rem;
+		margin-top: 0.75rem;
+	}
+
+	.note code {
+		color: var(--text);
 	}
 	</style>
 </head>
@@ -87,54 +150,156 @@
 	<h1>Post‑Quantum Cryptography Checklist</h1>
 
 	<p>
-		Hybrid ML‑KEM deployment checklist for Windows,
-		OpenSSH, OpenSSL, Caddy and Proxmox VE.
+		End‑to‑end verification checklist for OpenSSH, ML‑KEM hybrid SSH,
+		OpenSSL and TLS deployments.
 	</p>
 
+	<p id="progress">0 / 6 completed</p>
+
 	<div class="step" data-id="1">
+
 		<label>
 			<input type="checkbox">
-			Verify OpenSSH PQC support on Proxmox
+			Verify OpenSSH version on Windows
 		</label>
 
-		<pre><code>ssh -V
-sudo /usr/sbin/sshd -T | tr ',' '\n' | grep -E 'mlkem|sntrup'</code></pre>
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+				</svg>
+			</button>
+			<pre><code>ssh -V</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>OpenSSH_for_Windows and 10, e.g. OpenSSH_for_Windows_10.4p1 Win32-OpenSSH-GitHub, LibreSSL 4.3.3.</code>
+		</div>
+
 	</div>
 
 	<div class="step" data-id="2">
+
 		<label>
 			<input type="checkbox">
-			Install OpenSSH Preview on Windows
+			Verify client advertises PQC algorithms
 		</label>
 
-		<pre><code>winget install Microsoft.OpenSSH.Preview</code></pre>
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+				</svg>
+			</button>
+			<pre><code>ssh -G pve | findstr /i kexalgorithms</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>mlkem768x25519-sha256</code>
+		</div>
+
 	</div>
 
 	<div class="step" data-id="3">
+
 		<label>
 			<input type="checkbox">
-			Verify ML-KEM negotiation
+			Verify server supports PQC algorithms
 		</label>
 
-		<pre><code>ssh -v julie@pve</code></pre>
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+				</svg>
+			</button>
+			<pre><code>sshd -T | tr ',' '\n' | grep -E 'mlkem|sntrup'</code></pre>
+		</div>
+
+		<div class="note">
+			Run on the SSH server.
+			<br>
+			Expected output contains:
+			<br><code>mlkem768x25519-sha256</code>
+		</div>
+
 	</div>
 
 	<div class="step" data-id="4">
+
 		<label>
 			<input type="checkbox">
-			Install OpenSSL 3.5+
+			Verify SSH negotiation
 		</label>
 
-		<pre><code>winget install ShiningLight.OpenSSL</code></pre>
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+				</svg>
+			</button>
+			<pre><code>ssh -vvv pve</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>debug1: kex: algorithm: mlkem768x25519-sha256</code>
+			<br><code>debug1: kex: host key algorithm: ssh-ed25519</code>
+			<br><code>debug1: kex: server-&gt;client cipher: chacha20-poly1305@openssh.com</code>
+		</div>
+
 	</div>
 
 	<div class="step" data-id="5">
+
 		<label>
 			<input type="checkbox">
-			Verify hybrid TLS group
+			Install and verify OpenSSL
 		</label>
 
-		<pre><code>openssl s_client -connect bardi.ch:443 -brief</code></pre>
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+				</svg>
+			</button>
+			<pre><code>winget install ShiningLight.OpenSSL.Light
+
+& "C:\Program Files\OpenSSL-Win64\bin\openssl.exe" version</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>OpenSSL 4.</code>
+		</div>
+
+	</div>
+
+	<div class="step" data-id="6">
+
+		<label>
+			<input type="checkbox">
+			Verify PQC TLS negotiation
+		</label>
+
+		<div class="code-block">
+			<button class="copy-btn" title="Copy">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/>
+				</svg>
+			</button>
+			<pre><code>echo Q | & "C:\Program Files\OpenSSL-Win64\bin\openssl.exe" s_client -connect bardi.ch:443 -brief</code></pre>
+		</div>
+
+		<div class="note">
+			Expected output contains:
+			<br><code>Protocol version: TLSv1.3</code>
+			<br><code>Negotiated TLS1.3 group: X25519MLKEM768</code>
+            <br><code>DONE</code>
+		</div>
+
 	</div>
 
 </div>
@@ -142,11 +307,23 @@ sudo /usr/sbin/sshd -T | tr ',' '\n' | grep -E 'mlkem|sntrup'</code></pre>
 <script>
 const KEY = 'bardi_pqc_checklist';
 
+function updateProgress() {
+	const total =
+		document.querySelectorAll('.step').length;
+
+	const done =
+		document.querySelectorAll('.step input:checked').length;
+
+	document.getElementById('progress').textContent =
+		`${done} / ${total} completed`;
+}
+
 function save() {
 	const data = {};
 
 	document.querySelectorAll('.step').forEach(step => {
 		const cb = step.querySelector('input');
+
 		data[step.dataset.id] = cb.checked;
 
 		if (cb.checked) {
@@ -157,9 +334,11 @@ function save() {
 	});
 
 	localStorage.setItem(KEY, JSON.stringify(data));
+	updateProgress();
 }
 
-const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+const saved =
+	JSON.parse(localStorage.getItem(KEY) || '{}');
 
 document.querySelectorAll('.step').forEach(step => {
 	const cb = step.querySelector('input');
@@ -171,6 +350,27 @@ document.querySelectorAll('.step').forEach(step => {
 
 	cb.addEventListener('change', save);
 });
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+	btn.addEventListener('click', async () => {
+		const code =
+			btn.parentElement.querySelector('code').innerText;
+
+		try {
+			await navigator.clipboard.writeText(code);
+
+			btn.classList.add('copied');
+
+			setTimeout(() => {
+				btn.classList.remove('copied');
+			}, 1500);
+		} catch (err) {
+			console.error(err);
+		}
+	});
+});
+
+updateProgress();
 </script>
 
 </body>
