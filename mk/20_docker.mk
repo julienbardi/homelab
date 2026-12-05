@@ -1,3 +1,4 @@
+# mk/20_docker.mk
 DOCKER_DAEMON_JSON := /etc/docker/daemon.json
 DOCKER_DAEMON_STAMP := $(STAMP_DIR_ROOT)/docker-daemon.stamp
 
@@ -31,3 +32,11 @@ docker-daemon: ensure-state-dirs
 		0|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
 		*) exit "$$rc" ;; \
 	esac
+
+.PHONY: docker-prune-images
+docker-prune-images:
+	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
+		echo "🧹 Removing dangling Docker images..."; \
+	fi
+	@docker image prune -f
+	@[ "$${VERBOSE:-0}" -ge 1 ] && docker system df || true
