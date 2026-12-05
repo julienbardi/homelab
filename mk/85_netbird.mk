@@ -205,6 +205,16 @@ netbird-upgrade: docker-daemon
 		dashboard \
 		crowdsec
 
+.PHONY: netbird-version
+
+netbird-version:
+	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
+	@echo "📦 Configured images:"
+	@$(COMPOSE_NETBIRD) config --images
+	@echo
+	@echo "📦 Running images:"
+	@$(COMPOSE_NETBIRD) images
+
 .PHONY: netbird-pve-install
 netbird-pve-install: | $(run_as_root)
 	curl -fsSL https://pkgs.netbird.io/install.sh | $(run_as_root) bash

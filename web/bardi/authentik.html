@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+	<title>Authentik Access Checklist - bardi.ch</title>
+
+	<style>
+	:root {
+		--bg: #0f172a;
+		--surface: #1e293b;
+		--border: #334155;
+		--text: #f1f5f9;
+		--muted: #94a3b8;
+		--accent: #38bdf8;
+		--success: #22c55e;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		margin: 0;
+		font-family: system-ui, sans-serif;
+		background: var(--bg);
+		color: var(--text);
+		line-height: 1.6;
+		padding: 2rem;
+	}
+
+	.container {
+		max-width: 900px;
+		margin: 0 auto;
+	}
+
+	a {
+		color: var(--accent);
+	}
+
+	h1 {
+		margin-top: 0;
+	}
+
+	#progress {
+		color: var(--muted);
+		font-weight: 600;
+		margin-bottom: 1.5rem;
+	}
+
+	.step {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+	}
+
+	.step.done {
+		border-color: var(--success);
+	}
+
+	label {
+		cursor: pointer;
+		display: block;
+		font-weight: 700;
+		margin-bottom: 1rem;
+	}
+
+	.note {
+		color: var(--muted);
+		font-size: 0.95rem;
+		margin-top: 0.75rem;
+	}
+
+	.code-block {
+		position: relative;
+	}
+
+	pre {
+		overflow-x: auto;
+		padding: 1rem;
+		background: #000;
+		border-radius: 6px;
+		margin: 0;
+		font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	}
+
+	.copy-btn {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+
+		display: flex;
+		align-items: center;
+		justify-content: center;
+
+		width: 32px;
+		height: 32px;
+
+		border: 1px solid var(--border);
+		border-radius: 6px;
+
+		background: rgba(30, 41, 59, 0.9);
+		color: var(--muted);
+
+		cursor: pointer;
+
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			border-color 0.15s ease;
+	}
+
+	.copy-btn:hover {
+		color: var(--accent);
+		border-color: var(--accent);
+		background: #0f172a;
+	}
+
+	.copy-btn.copied {
+		color: var(--success);
+		border-color: var(--success);
+	}
+
+	.copy-btn svg {
+		width: 16px;
+		height: 16px;
+		fill: currentColor;
+	}
+
+	@media (max-width: 768px) {
+		body {
+			padding: 1rem;
+		}
+
+		.container {
+			max-width: 100%;
+		}
+
+		h1 {
+			font-size: 1.75rem;
+		}
+
+		.step {
+			padding: 0.75rem;
+		}
+
+		pre {
+			font-size: 0.9rem;
+			padding: 0.75rem;
+			white-space: pre-wrap;
+			word-break: break-word;
+		}
+
+		.copy-btn {
+			width: 28px;
+			height: 28px;
+			top: 6px;
+			right: 6px;
+		}
+
+		.copy-btn svg {
+			width: 14px;
+			height: 14px;
+		}
+	}
+	</style>
+</head>
+
+<body>
+
+<div class="container">
+
+	<p>
+		<a href="/">← Back to bardi.ch</a>
+	</p>
+
+	<h1>Authentik Access Checklist</h1>
+
+	<p>
+		User onboarding and verification checklist for Authentik,
+		MFA, SSO and application access.
+	</p>
+
+	<p id="progress">0 / 9 completed</p>
+
+	<div class="step" data-id="1">
+		<label>
+			<input type="checkbox">
+			Open Authentik
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			Authentik login page loads successfully.
+		</div>
+	</div>
+
+	<div class="step" data-id="2">
+		<label>
+			<input type="checkbox">
+			Sign in
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			User can authenticate successfully.
+		</div>
+	</div>
+
+	<div class="step" data-id="3">
+		<label>
+			<input type="checkbox">
+			Register MFA
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			At least one TOTP authenticator is enrolled.
+		</div>
+	</div>
+
+	<div class="step" data-id="4">
+		<label>
+			<input type="checkbox">
+			Verify MFA challenge
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			Login requires MFA verification.
+		</div>
+	</div>
+
+	<div class="step" data-id="5">
+		<label>
+			<input type="checkbox">
+			Verify account details
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			Username, email address and assigned groups are correct.
+		</div>
+	</div>
+
+	<div class="step" data-id="6">
+		<label>
+			<input type="checkbox">
+			Verify NetBird SSO
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			NetBird login succeeds using Authentik without a separate password.
+		</div>
+	</div>
+
+	<div class="step" data-id="7">
+		<label>
+			<input type="checkbox">
+			Verify protected application access
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			Applications protected by Authentik open successfully.
+		</div>
+	</div>
+
+	<div class="step" data-id="8">
+		<label>
+			<input type="checkbox">
+			Verify logout
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			Session ends and access requires authentication again.
+		</div>
+	</div>
+
+	<div class="step" data-id="9">
+		<label>
+			<input type="checkbox">
+			Verify recovery information
+		</label>
+
+		<div class="note">
+			Expected result:
+			<br>
+			Account recovery procedure is documented and understood.
+		</div>
+	</div>
+
+</div>
+
+<script>
+const KEY = 'bardi_authentik_checklist';
+
+function updateProgress() {
+	const total =
+		document.querySelectorAll('.step').length;
+
+	const done =
+		document.querySelectorAll('.step input:checked').length;
+
+	document.getElementById('progress').textContent =
+		`${done} / ${total} completed`;
+}
+
+function save() {
+	const data = {};
+
+	document.querySelectorAll('.step').forEach(step => {
+		const cb = step.querySelector('input');
+
+		data[step.dataset.id] = cb.checked;
+
+		if (cb.checked) {
+			step.classList.add('done');
+		} else {
+			step.classList.remove('done');
+		}
+	});
+
+	localStorage.setItem(KEY, JSON.stringify(data));
+	updateProgress();
+}
+
+const saved =
+	JSON.parse(localStorage.getItem(KEY) || '{}');
+
+document.querySelectorAll('.step').forEach(step => {
+	const cb = step.querySelector('input');
+
+	if (saved[step.dataset.id]) {
+		cb.checked = true;
+		step.classList.add('done');
+	}
+
+	cb.addEventListener('change', save);
+});
+
+updateProgress();
+</script>
+
+</body>
+</html>

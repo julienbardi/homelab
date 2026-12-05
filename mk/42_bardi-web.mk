@@ -7,6 +7,8 @@ BARDI_LOGO := $(BARDI_WEB_SRC)/logo.png
 
 BARDI_WEB_HTML := \
 	index.html \
+	authentik.html \
+	netbird.html \
 	pqc.html \
 	pqc-server.html \
 	privacy.html \
