@@ -50,7 +50,7 @@ services:
       - authentik
 
   worker:
-    image: ghcr.io/goauthentik/server:2026.8.5
+    image: ghcr.io/goauthentik/server:2026.8.7
     container_name: authentik-worker
     restart: unless-stopped
     command: worker
