@@ -274,9 +274,19 @@ bardi.ch:8384 {
 
 	reverse_proxy @fast 10.89.12.4:8080
 
+	@melina {
+		host melina.bardi.ch
+	}
+
+	handle @melina {
+		root * /var/www/melina
+		file_server
+	}
+
 	# Unknown host fallback
 	@unknown not host \
  bardi.ch \
+ melina.bardi.ch \
  router.bardi.ch \
  dns.bardi.ch \
  vpn.bardi.ch \
