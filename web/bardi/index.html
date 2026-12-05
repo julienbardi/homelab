@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>bardi.ch</title>
+
+	<style>
+	:root {
+		--bg: #0f172a;
+		--card: #1e293b;
+		--border: #334155;
+		--text: #f1f5f9;
+		--muted: #94a3b8;
+		--accent: #38bdf8;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		margin: 0;
+		font-family: system-ui, sans-serif;
+		background: var(--bg);
+		color: var(--text);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 100vh;
+		padding: 2rem;
+	}
+
+	.container {
+		width: 100%;
+		max-width: 800px;
+	}
+
+	h1 {
+		margin-top: 0;
+	}
+
+	.subtitle {
+		color: var(--muted);
+		margin-bottom: 2rem;
+	}
+
+	.card {
+		display: block;
+		text-decoration: none;
+		color: inherit;
+		background: var(--card);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1.25rem;
+		margin-bottom: 1rem;
+		transition: 0.15s ease;
+	}
+
+	.card:hover {
+		border-color: var(--accent);
+		transform: translateY(-2px);
+	}
+
+	.card-title {
+		color: var(--accent);
+		font-weight: 700;
+		margin-bottom: 0.5rem;
+	}
+
+	.card-description {
+		color: var(--muted);
+	}
+	</style>
+</head>
+
+<body>
+	<div class="container">
+
+		<h1>bardi.ch</h1>
+
+		<p class="subtitle">
+			Self-hosted infrastructure, networking and security notes.
+		</p>
+
+		<a class="card" href="/pqc.html">
+
+			<div class="card-title">
+				Post‑Quantum Cryptography Checklist →
+			</div>
+
+			<div class="card-description">
+				Interactive checklist for OpenSSH, OpenSSL,
+				Caddy and Proxmox VE hybrid-PQC deployment.
+			</div>
+
+		</a>
+
+	</div>
+</body>
+</html>
