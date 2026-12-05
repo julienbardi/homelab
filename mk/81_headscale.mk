@@ -85,12 +85,12 @@ headscale-key-perms: headscale-dirs
 headscale: \
 	headscale-user \
 	headscale-dirs \
-	headscale-key-perms \
 	headscale-bin \
 	$(HEADSCALE_UNIT_SHADOW) \
 	$(HEADSCALE_OVERRIDE_SHADOW) \
 	$(HEADSCALE_CONFIG_SHADOW) \
 	$(HEADSCALE_DERP_SHADOW) \
+	headscale-key-perms \
 	headscale-acls \
 	headscale-restart \
 	headscale-verify
