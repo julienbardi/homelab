@@ -1,5 +1,9 @@
 # mk/40_code-server.mk
 # --------------------------------------------------------------------
+
+VSCODE_SERVER_USER_DIR := $(HOME)/.vscode-server
+VSCODE_SERVER_ROOT_DIR := /root/.vscode-server
+
 .PHONY: \
 	code-server-install \
 	code-server-enable \
@@ -131,3 +135,57 @@ code-server: \
 	$(CODE_SERVER_SYSTEMD_OVERRIDE) \
 	code-server-enable \
 	code-server-ensure-running
+
+
+.PHONY: vscode-server-usage
+
+vscode-server-usage:
+	@echo "👤 User VS Code Server:"
+	@du -sh "$(VSCODE_SERVER_USER_DIR)" 2>/dev/null || true
+	@echo
+	@echo "👑 Root VS Code Server:"
+	@if [ -d "$(VSCODE_SERVER_ROOT_DIR)" ]; then \
+		$(run_as_root) du -sh "$(VSCODE_SERVER_ROOT_DIR)"; \
+	else \
+		echo "not present"; \
+	fi
+
+
+.PHONY: vscode-server-list
+
+vscode-server-list:
+	@echo "👤 User VS Code Server versions:"
+	@ls -1dt "$(VSCODE_SERVER_USER_DIR)"/cli/servers/Stable-* 2>/dev/null || true
+	@echo
+	@echo "👑 Root VS Code Server versions:"
+	@if [ -d "$(VSCODE_SERVER_ROOT_DIR)/cli/servers" ]; then \
+		$(run_as_root) ls -1dt "$(VSCODE_SERVER_ROOT_DIR)"/cli/servers/Stable-*; \
+	else \
+		echo "none"; \
+	fi
+
+
+.PHONY: vscode-server-prune
+
+vscode-server-prune:
+	@sh -eu -c '\
+	[ -d "$(VSCODE_SERVER_USER_DIR)/cli/servers" ] || exit 0; \
+	ls -1dt "$(VSCODE_SERVER_USER_DIR)"/cli/servers/Stable-* 2>/dev/null | \
+	tail -n +3 | xargs -r rm -rf'
+	@$(run_as_root) sh -eu -c '\
+	[ -d "$(VSCODE_SERVER_ROOT_DIR)/cli/servers" ] || exit 0; \
+	ls -1dt "$(VSCODE_SERVER_ROOT_DIR)"/cli/servers/Stable-* 2>/dev/null | \
+	tail -n +3 | xargs -r rm -rf'
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🧹 Pruning old VS Code Server versions (keep newest 2)"; \
+		echo; \
+		echo "👤 User VS Code Server:"; \
+		du -sh "$(VSCODE_SERVER_USER_DIR)" 2>/dev/null || true; \
+		echo; \
+		echo "👑 Root VS Code Server:"; \
+		if [ -d "$(VSCODE_SERVER_ROOT_DIR)" ]; then \
+			$(run_as_root) du -sh "$(VSCODE_SERVER_ROOT_DIR)"; \
+		else \
+			echo "not present"; \
+		fi; \
+	fi
