@@ -84,6 +84,7 @@ include $(REPO_ROOT)/mk/40_iscsi-game-drive.mk
 include $(REPO_ROOT)/mk/40_nas-caddy.mk
 #include $(REPO_ROOT)/mk/40_nas-traefik.mk
 include $(REPO_ROOT)/mk/42_bardi-web.mk
+include $(REPO_ROOT)/mk/43_melina-web.mk
 include $(REPO_ROOT)/mk/85_netbird.mk
 include $(REPO_ROOT)/mk/85_authentik.mk
 include $(REPO_ROOT)/mk/85_librespeed.mk
@@ -219,7 +220,7 @@ service-phase: install-systemd enable-systemd deploy-unbound-config monitoring \
 			router-certs-prepare \
 			router-certs-deploy \
 			nas-caddy \
-			bardi-web \
+			websites \
 			netbird-deploy \
 			immich-deploy \
 			iscsi-game-drive
