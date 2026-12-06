@@ -24,20 +24,24 @@
 		font-family: system-ui, sans-serif;
 		background: var(--bg);
 		color: var(--text);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 100vh;
 		padding: 2rem;
 	}
 
 	.container {
-		width: 100%;
-		max-width: 800px;
+		max-width: 900px;
+		margin: 0 auto;
 	}
 
 	h1 {
 		margin-top: 0;
+		margin-bottom: 0.5rem;
+	}
+
+	h2 {
+		margin-top: 2rem;
+		margin-bottom: 1rem;
+		color: var(--accent);
+		font-size: 1.25rem;
 	}
 
 	.subtitle {
@@ -72,25 +76,26 @@
 		color: var(--muted);
 	}
 
-    @media (max-width: 768px) {
-        body {
-            padding: 1rem;
-            align-items: flex-start;
-        }
+	.footer {
+		margin-top: 3rem;
+		color: var(--muted);
+		text-align: center;
+		font-size: 0.9rem;
+	}
 
-        .container {
-            max-width: 100%;
-        }
+	@media (max-width: 768px) {
+		body {
+			padding: 1rem;
+		}
 
-        h1 {
-            font-size: 2rem;
-        }
+		h1 {
+			font-size: 2rem;
+		}
 
-        .card {
-            padding: 1rem;
-        }
-    }
-
+		.card {
+			padding: 1rem;
+		}
+	}
 	</style>
 </head>
 
@@ -100,46 +105,108 @@
 		<h1>bardi.ch</h1>
 
 		<p class="subtitle">
-			Self-hosted infrastructure, networking and security notes.
+			Swiss self-hosted infrastructure, networking, VPN and security resources.
 		</p>
 
+		<h2>Infrastructure</h2>
+
+		<a class="card" href="https://auth.bardi.ch">
+			<div class="card-title">Authentik →</div>
+			<div class="card-description">
+				Identity provider, authentication and single sign-on portal.
+			</div>
+		</a>
+
+		<a class="card" href="https://netbird.bardi.ch">
+			<div class="card-title">NetBird →</div>
+			<div class="card-description">
+				Secure VPN mesh management and device administration.
+			</div>
+		</a>
+
+		<a class="card" href="https://fast.bardi.ch">
+			<div class="card-title">LibreSpeed →</div>
+			<div class="card-description">
+				Measure network latency, download and upload performance.
+			</div>
+		</a>
+
+		<h2>Security Guides</h2>
+
 		<a class="card" href="/pqc.html">
-
-			<div class="card-title">
-				Post‑Quantum Cryptography Checklist (client)→
-			</div>
-
+			<div class="card-title">Post-Quantum Cryptography Checklist (Client) →</div>
 			<div class="card-description">
-				Client-side verification checklist for OpenSSH, OpenSSL and hybrid-PQC SSH/TLS.
+				Client-side validation of OpenSSH, OpenSSL and hybrid post-quantum deployments.
 			</div>
-
 		</a>
 
-        <a class="card" href="/pqc-server.html">
-
-			<div class="card-title">
-				Post‑Quantum Cryptography Checklist (server) →
-			</div>
-
+		<a class="card" href="/pqc-server.html">
+			<div class="card-title">Post-Quantum Cryptography Checklist (Server) →</div>
 			<div class="card-description">
-				Server-side verification checklist for OpenSSH, ML-KEM, host keys, ciphers and SSH service health.
+				Server-side validation of ML-KEM, host keys, ciphers and SSH service configuration.
 			</div>
-
 		</a>
 
-        <a class="card" href="/privacy.html">
-            <div class="card-title">Privacy Policy →</div>
-            <div class="card-description">
-                Data handling and authentication information.
-            </div>
-        </a>
+		<a class="card" href="/authentik.html">
+			<div class="card-title">Authentik Checklist →</div>
+			<div class="card-description">
+				Identity provider deployment, SSO configuration and validation guidance.
+			</div>
+		</a>
 
-        <a class="card" href="/terms.html">
-            <div class="card-title">Terms of Service →</div>
-            <div class="card-description">
-                Service access, usage and liability information.
-            </div>
-        </a>
+		<a class="card" href="/netbird.html">
+			<div class="card-title">NetBird Checklist →</div>
+			<div class="card-description">
+				Deployment, routing, peer validation and operational checks.
+			</div>
+		</a>
+
+
+		<h2>Administration (LAN or NetBird)</h2>
+        <p class="subtitle">
+			Accessible only from the local network or over NetBird.
+		</p>
+
+		<a class="card" href="https://pve.lan.bardi.ch:8006/">
+			<div class="card-title">Proxmox VE →</div>
+			<div class="card-description">
+				Virtualization platform and infrastructure management.
+			</div>
+		</a>
+
+		<a class="card" href="https://router.lan.bardi.ch:8443/">
+			<div class="card-title">Router →</div>
+			<div class="card-description">
+				Asus RT-AX86U network administration.
+			</div>
+		</a>
+
+		<a class="card" href="https://qnap.lan.bardi.ch">
+			<div class="card-title">QNAP TS-210 →</div>
+			<div class="card-description">
+				Legacy NAS administration and storage services.
+			</div>
+		</a>
+
+		<h2>Site Information</h2>
+
+		<a class="card" href="/privacy.html">
+			<div class="card-title">Privacy Policy →</div>
+			<div class="card-description">
+				Data handling, authentication and privacy information.
+			</div>
+		</a>
+
+		<a class="card" href="/terms.html">
+			<div class="card-title">Terms of Service →</div>
+			<div class="card-description">
+				Service usage, access policy and liability information.
+			</div>
+		</a>
+
+		<div class="footer">
+			bardi.ch • Self-hosted infrastructure, networking and security
+		</div>
 
 	</div>
 </body>
