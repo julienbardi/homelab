@@ -12,6 +12,10 @@
 	admin 127.0.0.1:2019
 }
 
+:80 {
+	redir https://{host}{uri} 308
+}
+
 # Syncthing GUI
 bardi.ch:8384 {
 	reverse_proxy 10.89.12.2:8384
@@ -27,6 +31,8 @@ bardi.ch:8384 {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
 	}
 
 	# --- NetBird Robust Rate Limiting ---
@@ -87,12 +93,6 @@ bardi.ch:8384 {
 			tls
 			tls_insecure_skip_verify
 		}
-
-		# --- DoH health checks ---
-		health_uri /dns-query?name=example.com&type=A
-		health_interval 10s
-		health_timeout 2s
-		fail_duration 30s
 	}
 
 	# Public website
@@ -106,14 +106,15 @@ bardi.ch:8384 {
 		host bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
-		remote_ip 10.0.0.0/8
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
 		remote_ip fd89:7a3b:42c0::/48
 		remote_ip 100.64.0.0/10
 	}
 	reverse_proxy @syno5001_internal https://10.89.12.2:5001 {
 		header_up Host bardi.ch
 		transport http {
-			tls_insecure_skip_verify
+			tls_server_name bardi.ch
 		}
 	}
 
@@ -122,7 +123,8 @@ bardi.ch:8384 {
 		host bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
-		remote_ip 10.0.0.0/8
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
 		remote_ip fd89:7a3b:42c0::/48
 		remote_ip 100.64.0.0/10
 	}
@@ -138,7 +140,8 @@ bardi.ch:8384 {
 		host bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
-		remote_ip 10.0.0.0/8
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
 		remote_ip fd89:7a3b:42c0::/48
 		remote_ip 100.64.0.0/10
 	}
@@ -167,6 +170,10 @@ bardi.ch:8384 {
 		host qnap.bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 100.64.0.0/10
 	}
 	reverse_proxy @qnap_internal 10.89.12.3:8080
 
@@ -175,6 +182,10 @@ bardi.ch:8384 {
 		host router.bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 100.64.0.0/10
 	}
 	reverse_proxy @router_internal 10.89.12.1:8080
 
@@ -183,14 +194,15 @@ bardi.ch:8384 {
 		host pve.bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
-		remote_ip 10.0.0.0/8
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
 		remote_ip fd89:7a3b:42c0::/48
 		remote_ip 100.64.0.0/10
 	}
 	reverse_proxy @pve_internal https://10.89.12.4:8006 {
 		header_up Host pve.bardi.ch
 		transport http {
-			tls_insecure_skip_verify
+			tls_server_name pve.bardi.ch
 		}
 	}
 
@@ -199,7 +211,8 @@ bardi.ch:8384 {
 		host immich.bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
-		remote_ip 10.0.0.0/8
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
 		remote_ip fd89:7a3b:42c0::/48
 		remote_ip 100.64.0.0/10
 	}
@@ -214,7 +227,8 @@ bardi.ch:8384 {
 		host immich.bardi.ch
 		not remote_ip 10.89.12.0/24
 		not remote_ip fd89:7a3b:42c0::/64
-		not remote_ip 10.0.0.0/8
+		not remote_ip 10.7.0.0/24
+		not remote_ip 10.101.0.0/24
 		not remote_ip fd89:7a3b:42c0::/48
 		not remote_ip 100.64.0.0/10
 	}
@@ -227,7 +241,8 @@ bardi.ch:8384 {
 		host apt.bardi.ch
 		remote_ip 10.89.12.0/24
 		remote_ip fd89:7a3b:42c0::/64
-		remote_ip 10.0.0.0/8
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
 		remote_ip fd89:7a3b:42c0::/48
 		remote_ip 100.64.0.0/10
 	}
@@ -240,7 +255,6 @@ bardi.ch:8384 {
 			health_timeout 2s
 			fail_duration 30s
 		}
-		respond "APT cache temporarily unavailable" 503
 	}
 
 	# Authentik
@@ -292,7 +306,6 @@ bardi.ch:8384 {
  vpn.bardi.ch \
  derp.bardi.ch \
  qnap.bardi.ch \
- nas.bardi.ch \
  apt.bardi.ch \
  pve.bardi.ch \
  netbird.bardi.ch \
