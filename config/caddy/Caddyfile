@@ -255,7 +255,6 @@ bardi.ch:8384 {
 			health_timeout 2s
 			fail_duration 30s
 		}
-		respond "APT cache temporarily unavailable" 503
 	}
 
 	# Authentik
@@ -307,7 +306,6 @@ bardi.ch:8384 {
  vpn.bardi.ch \
  derp.bardi.ch \
  qnap.bardi.ch \
- nas.bardi.ch \
  apt.bardi.ch \
  pve.bardi.ch \
  netbird.bardi.ch \
