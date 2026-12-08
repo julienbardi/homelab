@@ -11,9 +11,7 @@ endif
 # ------------------------------------------------------------
 # $(call STAMP_PATH_FROM_KEY,KEY_STRING)
 define STAMP_PATH_FROM_KEY
-$(if $(strip $(STAMP_DIR_ROOT)),,$(error STAMP_DIR_ROOT is not set when evaluating stamp key '$(1)'))\
-$(if $(strip $(1)),,$(error Stamp key cannot be empty))\
-$(STAMP_DIR_ROOT)/$(1).stamp
+$(strip $(STAMP_DIR_ROOT)/$(1).stamp)
 endef
 
 # Backward compatibility alias
