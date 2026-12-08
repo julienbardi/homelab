@@ -1,213 +1,136 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>bardi.ch</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Swiss self-hosted infrastructure, networking, VPN, security and homelab resources with Authentik, NetBird, LibreSpeed and post-quantum cryptography guides.">
 
-	<style>
-	:root {
-		--bg: #0f172a;
-		--card: #1e293b;
-		--border: #334155;
-		--text: #f1f5f9;
-		--muted: #94a3b8;
-		--accent: #38bdf8;
-	}
+<meta property="og:title" content="bardi.ch">
+<meta property="og:description" content="Swiss self-hosted infrastructure, networking, VPN, security and homelab resources.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bardi.ch/">
+<meta property="og:image" content="https://bardi.ch/assets/unterlunnern.jpg">
 
-	* {
-		box-sizing: border-box;
-	}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="bardi.ch">
+<meta name="twitter:description" content="Swiss self-hosted infrastructure, networking, VPN, security and homelab resources.">
+<meta name="twitter:image" content="https://bardi.ch/assets/unterlunnern.jpg">
+<title>bardi.ch | Self-Hosted Infrastructure, VPN & Security</title>
 
-	body {
-		margin: 0;
-		font-family: system-ui, sans-serif;
-		background: var(--bg);
-		color: var(--text);
-		padding: 2rem;
-	}
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
 
-	.container {
-		max-width: 900px;
-		margin: 0 auto;
-	}
+    html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: Arial, Helvetica, sans-serif;
+    }
 
-	h1 {
-		margin-top: 0;
-		margin-bottom: 0.5rem;
-	}
+    body {
+        position: relative;
+        background-color: #000;
+    }
 
-	h2 {
-		margin-top: 2rem;
-		margin-bottom: 1rem;
-		color: var(--accent);
-		font-size: 1.25rem;
-	}
+    /* Full-screen background image */
+    .background {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
 
-	.subtitle {
-		color: var(--muted);
-		margin-bottom: 2rem;
-	}
+    /* Dark overlay for better text readability */
+    .overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.25);
+    }
 
-	.card {
-		display: block;
-		text-decoration: none;
-		color: inherit;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 1.25rem;
-		margin-bottom: 1rem;
-		transition: 0.15s ease;
-	}
+    /* Centered welcome text */
+    .welcome {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: #ffffff;
+        font-size: 5rem;
+        font-weight: 700;
+        text-align: center;
+        text-shadow:
+            0 0 10px rgba(0,0,0,0.8),
+            0 0 20px rgba(0,0,0,0.6);
+        z-index: 2;
+    }
 
-	.card:hover {
-		border-color: var(--accent);
-		transform: translateY(-2px);
-	}
+    /* Bottom-right µ logo */
+    .logo {
+        position: absolute;
+        right: 25px;
+        bottom: 25px;
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.15);
+        backdrop-filter: blur(4px);
+        color: white;
+        text-decoration: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 3rem;
+        font-weight: bold;
+        border: 1px solid rgba(255,255,255,0.3);
+        transition: all 0.3s ease;
+        z-index: 3;
+    }
 
-	.card-title {
-		color: var(--accent);
-		font-weight: 700;
-		margin-bottom: 0.5rem;
-	}
+    .logo:hover {
+        background: rgba(255,255,255,0.9);
+        color: #000;
+        transform: scale(1.1);
+    }
 
-	.card-description {
-		color: var(--muted);
-	}
+    /* Mobile support */
+    @media (max-width: 768px) {
+        .welcome {
+            font-size: 2.5rem;
+            width: 90%;
+        }
 
-	.footer {
-		margin-top: 3rem;
-		color: var(--muted);
-		text-align: center;
-		font-size: 0.9rem;
-	}
-
-	@media (max-width: 768px) {
-		body {
-			padding: 1rem;
-		}
-
-		h1 {
-			font-size: 2rem;
-		}
-
-		.card {
-			padding: 1rem;
-		}
-	}
-	</style>
+        .logo {
+            width: 60px;
+            height: 60px;
+            font-size: 2.5rem;
+            right: 15px;
+            bottom: 15px;
+        }
+    }
+</style>
 </head>
-
 <body>
-	<div class="container">
 
-		<h1>bardi.ch</h1>
+    <img src="./assets/unterlunnern.jpg" alt="Background Photo" class="background">
 
-		<p class="subtitle">
-			Swiss self-hosted infrastructure, networking, VPN and security resources.
-		</p>
+    <div class="overlay"></div>
 
-		<h2>Infrastructure</h2>
+    <div class="welcome">
+        Welcome to bardi.ch
+    </div>
 
-		<a class="card" href="https://auth.bardi.ch">
-			<div class="card-title">Authentik →</div>
-			<div class="card-description">
-				Identity provider, authentication and single sign-on portal.
-			</div>
-		</a>
+    <a
+        href="/index2.html"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="logo"
+        title="Visit bardi.ch">
+        µ
+    </a>
 
-		<a class="card" href="https://netbird.bardi.ch">
-			<div class="card-title">NetBird →</div>
-			<div class="card-description">
-				Secure VPN mesh management and device administration.
-			</div>
-		</a>
-
-		<a class="card" href="https://fast.bardi.ch">
-			<div class="card-title">LibreSpeed →</div>
-			<div class="card-description">
-				Measure network latency, download and upload performance.
-			</div>
-		</a>
-
-		<h2>Security Guides</h2>
-
-		<a class="card" href="/pqc.html">
-			<div class="card-title">Post-Quantum Cryptography Checklist (Client) →</div>
-			<div class="card-description">
-				Client-side validation of OpenSSH, OpenSSL and hybrid post-quantum deployments.
-			</div>
-		</a>
-
-		<a class="card" href="/pqc-server.html">
-			<div class="card-title">Post-Quantum Cryptography Checklist (Server) →</div>
-			<div class="card-description">
-				Server-side validation of ML-KEM, host keys, ciphers and SSH service configuration.
-			</div>
-		</a>
-
-		<a class="card" href="/authentik.html">
-			<div class="card-title">Authentik Checklist →</div>
-			<div class="card-description">
-				Identity provider deployment, SSO configuration and validation guidance.
-			</div>
-		</a>
-
-		<a class="card" href="/netbird.html">
-			<div class="card-title">NetBird Checklist →</div>
-			<div class="card-description">
-				Deployment, routing, peer validation and operational checks.
-			</div>
-		</a>
-
-
-		<h2>Administration (LAN or NetBird)</h2>
-        <p class="subtitle">
-			Accessible only from the local network or over NetBird.
-		</p>
-
-		<a class="card" href="https://pve.lan.bardi.ch:8006/">
-			<div class="card-title">Proxmox VE →</div>
-			<div class="card-description">
-				Virtualization platform and infrastructure management.
-			</div>
-		</a>
-
-		<a class="card" href="https://router.lan.bardi.ch:8443/">
-			<div class="card-title">Router →</div>
-			<div class="card-description">
-				Asus RT-AX86U network administration.
-			</div>
-		</a>
-
-		<a class="card" href="https://qnap.lan.bardi.ch">
-			<div class="card-title">QNAP TS-210 →</div>
-			<div class="card-description">
-				Legacy NAS administration and storage services.
-			</div>
-		</a>
-
-		<h2>Site Information</h2>
-
-		<a class="card" href="/privacy.html">
-			<div class="card-title">Privacy Policy →</div>
-			<div class="card-description">
-				Data handling, authentication and privacy information.
-			</div>
-		</a>
-
-		<a class="card" href="/terms.html">
-			<div class="card-title">Terms of Service →</div>
-			<div class="card-description">
-				Service usage, access policy and liability information.
-			</div>
-		</a>
-
-		<div class="footer">
-			bardi.ch • Self-hosted infrastructure, networking and security
-		</div>
-
-	</div>
 </body>
 </html>
