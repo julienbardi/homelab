@@ -100,8 +100,20 @@ bardi.ch:8384 {
 		host bardi.ch
 	}
 
+	@bardi_assets {
+		host bardi.ch
+		path /assets/*
+	}
+
 	handle @bardi_internal {
 		root * /var/www/bardi
+
+		encode zstd gzip
+
+		header @bardi_assets {
+			Cache-Control "public, max-age=86400"
+		}
+
 		file_server
 	}
 
