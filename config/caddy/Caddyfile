@@ -99,7 +99,11 @@ bardi.ch:8384 {
 	@bardi_internal {
 		host bardi.ch
 	}
-	reverse_proxy @bardi_internal 127.0.0.1:8081
+
+	handle @bardi_internal {
+		root * /var/www/bardi
+		file_server
+	}
 
 	# DSM management (LAN + NetBird + WireGuard allowed)
 	@syno5001_internal {
