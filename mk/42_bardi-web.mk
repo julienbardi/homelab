@@ -3,23 +3,38 @@
 BARDI_WEB_SRC  := $(REPO_ROOT)/web/bardi
 BARDI_WEB_DEST := /var/www/bardi
 
-BARDI_LOGO := $(BARDI_WEB_SRC)/logo.png
+BARDI_WEB_ASSETS_DIR := assets
+BARDI_LOGO := $(BARDI_WEB_SRC)/$(BARDI_WEB_ASSETS_DIR)/logo.png
+
+BARDI_FAVICON_PNG := \
+	$(BARDI_WEB_SRC)/$(BARDI_WEB_ASSETS_DIR)/favicon.png
+
+BARDI_FAVICON_ICO := \
+	$(BARDI_WEB_SRC)/$(BARDI_WEB_ASSETS_DIR)/favicon.ico
 
 BARDI_WEB_HTML := \
 	index.html \
+	index2.html \
 	pqc.html \
 	pqc-server.html \
 	privacy.html \
 	terms.html
 
-BARDI_WEB_ASSETS := \
-	logo.png \
-	favicon.png \
-	favicon.ico
+BARDI_WEB_ASSETS := $(shell \
+	cd "$(BARDI_WEB_SRC)" && \
+	find $(BARDI_WEB_ASSETS_DIR) -type f | sort \
+)
 
 BARDI_WEB_FILES := \
 	$(BARDI_WEB_HTML) \
 	$(BARDI_WEB_ASSETS)
+
+
+$(BARDI_FAVICON_PNG): $(BARDI_LOGO)
+	@magick "$<" -resize 192x192 "$@"
+
+$(BARDI_FAVICON_ICO): $(BARDI_LOGO)
+	@magick "$<" -define icon:auto-resize=16,32,48 "$@"
 
 .PHONY: bardi-web-assets-lint
 
@@ -36,17 +51,11 @@ bardi-web-assets-lint:
 		exit 1; \
 	}
 
-$(BARDI_WEB_SRC)/favicon.png: $(BARDI_LOGO)
-	@magick "$<" -resize 192x192 "$@"
-
-$(BARDI_WEB_SRC)/favicon.ico: $(BARDI_LOGO)
-	@magick "$<" -define icon:auto-resize=16,32,48 "$@"
-
 .PHONY: bardi-web-assets
 bardi-web-assets: \
 	bardi-web-assets-lint \
-	$(BARDI_WEB_SRC)/favicon.png \
-	$(BARDI_WEB_SRC)/favicon.ico
+	$(BARDI_FAVICON_PNG) \
+	$(BARDI_FAVICON_ICO)
 
 .PHONY: bardi-web
 
