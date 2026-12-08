@@ -1,21 +1,7 @@
 # mk/20_deps.mk
 
-# --------------------------------------------------------------------
-# Package installation and build helpers
-# --------------------------------------------------------------------
-STAMP_DNS_OK        := $(call STAMP_PATH_FROM_KEY,dns-ok)
-STAMP_TS_OK         := $(call STAMP_PATH_FROM_KEY,tailscale-hygiene-ok)
-STAMP_WATCHDOG_OK   := $(call STAMP_PATH_FROM_KEY,watchdog-ok)
-STAMP_VNSTAT_OK     := $(call STAMP_PATH_FROM_KEY,vnstat-ok)
-PROBES_STAMP        := $(call STAMP_PATH_FROM_KEY,deps-probes)
-STAMP_PREREQS_OK    := $(call STAMP_PATH_FROM_KEY,prereqs-ok)
-STAMP_INSTALLERS_OK := $(call STAMP_PATH_FROM_KEY,installers-ok)
-STAMP_DEPS_OK       := $(call STAMP_PATH_FROM_KEY,deps-ok)
-STAMP_HOST_ROUTE_OK := $(call STAMP_PATH_FROM_KEY,host-route-ok)
-STAMP_GO            := $(call STAMP_PATH_FROM_KEY,go-$(GO_MODERN_VERSION))
-
-GO_MODERN_VERSION := 1.27.0
-GO_SHA256         := 675c26c449cbb18fc24b74650de1eabbae6e16f64326fd85a283fb3b58280685
+GO_MODERN_VERSION := 1.27.4
+GO_SHA256         := 7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 export GO_SHA256
 GO_MODERN_PREFIX  := /usr/local/go
 GO_MODERN_BIN     := $(GO_MODERN_PREFIX)/bin/go
@@ -55,15 +41,29 @@ STAMP_PANDOC   := $(STAMP_DIR_ROOT)/pandoc.installed
 INSTALLERS := go pandoc checkmake strace age rclone kopia sops yq dnsdist
 HYGIENE    := dns-ok tailscale-hygiene-ok watchdog-ok vnstat-ok prereqs-ok
 
+# --------------------------------------------------------------------
+# Package installation and build helpers
+# --------------------------------------------------------------------
+STAMP_DNS_OK        := $(call STAMP_PATH_FROM_KEY,dns-ok)
+STAMP_TS_OK         := $(call STAMP_PATH_FROM_KEY,tailscale-hygiene-ok)
+STAMP_WATCHDOG_OK   := $(call STAMP_PATH_FROM_KEY,watchdog-ok)
+STAMP_VNSTAT_OK     := $(call STAMP_PATH_FROM_KEY,vnstat-ok)
+PROBES_STAMP        := $(call STAMP_PATH_FROM_KEY,deps-probes)
+STAMP_PREREQS_OK    := $(call STAMP_PATH_FROM_KEY,prereqs-ok)
+STAMP_INSTALLERS_OK := $(call STAMP_PATH_FROM_KEY,installers-ok)
+STAMP_DEPS_OK       := $(call STAMP_PATH_FROM_KEY,deps-ok)
+STAMP_HOST_ROUTE_OK := $(call STAMP_PATH_FROM_KEY,host-route-ok)
+STAMP_GO            := $(call STAMP_PATH_FROM_KEY,go-$(GO_MODERN_VERSION))
+
 # Stamp directory order-only dependencies (root scope)
-$(STAMP_TS_OK):        ensure-state-dirs
-$(STAMP_WATCHDOG_OK):  ensure-state-dirs
-$(PROBES_STAMP):       ensure-state-dirs
-$(STAMP_PREREQS_OK):    ensure-state-dirs
-$(STAMP_INSTALLERS_OK): ensure-state-dirs
-$(STAMP_DEPS_OK):       ensure-state-dirs
-$(STAMP_HOST_ROUTE_OK): ensure-state-dirs
-$(STAMP_GO):            ensure-state-dirs
+$(STAMP_TS_OK): | ensure-state-dirs
+$(STAMP_WATCHDOG_OK): | ensure-state-dirs
+$(PROBES_STAMP): | ensure-state-dirs
+$(STAMP_PREREQS_OK): | ensure-state-dirs
+$(STAMP_INSTALLERS_OK): | ensure-state-dirs
+$(STAMP_DEPS_OK): | ensure-state-dirs
+$(STAMP_HOST_ROUTE_OK): | ensure-state-dirs
+$(STAMP_GO): | ensure-state-dirs
 
 # ------------------------------------------------------------
 # Generic helpers and macros
@@ -74,7 +74,8 @@ define write_stamp
 	STAMP_PATH="$(1)"; \
 	VERSION_VAL="$(2)"; \
 	BIN_PATH="$(3)"; \
-	$(run_as_root) mkdir -p "$$$(dirname "$$STAMP_PATH")"; \
+	STAMP_DIR="$$(dirname "$$STAMP_PATH")"; \
+	$(run_as_root) mkdir -p "$$STAMP_DIR"; \
 	_EX_SHA="$$([ -f "$$BIN_PATH" ] && sha256sum "$$BIN_PATH" 2>/dev/null | awk '{print $$1}' || echo "")"; \
 	{ \
 		echo "version=$$VERSION_VAL"; \
@@ -211,7 +212,7 @@ define remove_file_or_link_if_exists
 		set -eu; \
 		for item in $(1); do \
 			[ -z "$$item" ] && continue; \
-			if [ ! -e "$$item" ]; then \
+			if [ ! -e "$$item" ] && [ ! -h "$$item" ]; then \
 				continue; \
 			fi; \
 			if [ -d "$$item" ]; then \
@@ -226,28 +227,6 @@ define remove_file_or_link_if_exists
 			echo "❌ ERROR: '\''$$item'\'' is an unsupported type (not a file or symlink)." >&2; \
 			exit 1; \
 		done; \
-	'
-endef
-
-# $(call fetch_tarball,URL,TARBALL_PATH)
-define fetch_tarball
-	RET=0; \
-	OUT="$$( $(run_as_root) "$(INSTALL_URL_FILE_IF_CHANGED)" \
-		"$(1)" "$(2)" "$(ROOT_UID)" "$(ROOT_GID)" "0644" 2>&1 )" || RET=$$?; \
-	if [ $$RET -ne 0 ]; then \
-		echo "$$OUT" >&2; \
-		exit $$RET; \
-	fi
-endef
-
-# $(call extract_tarball,TARBALL,DESTDIR)
-define extract_tarball
-	$(run_as_root) sh -e -c '\
-		TMPDIR=$$(mktemp -p /run -d homelab.XXXXXX); \
-		rm -rf "$(2)"; \
-		tar -C "$$TMPDIR" -xzf "$(1)"; \
-		mv "$$TMPDIR"/* "$(2)"; \
-		rm -rf "$$TMPDIR"; \
 	'
 endef
 
@@ -276,7 +255,7 @@ endef
     remove-pkg-headscale \
     deps-probes \
     dns-ok tailscale-hygiene-ok watchdog-ok vnstat-ok \
-    install-pkg-go install-pkg-age install-pkg-sops install-pkg-yq \
+    install-pkg-age install-pkg-sops install-pkg-yq \
     install-pkg-kopia install-pkg-pandoc install-pkg-checkmake
 
 # ------------------------------------------------------------
@@ -403,33 +382,61 @@ verify-pkg-tailscale: ensure-host-default-route
 # Go (Modern Binary Distribution)
 # ------------------------------------------------------------
 
-STAMP_GO := $(call STAMP_PATH_FROM_KEY,go)
+$(STAMP_GO): install-pkg-go
 
-.PHONY: install-pkg-go remove-pkg-go
-install-pkg-go: ensure-state-dirs
+.PHONY: install-pkg-go
+install-pkg-go: | ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 go $(GO_MODERN_VERSION)); \
-	if [ -f "$(STAMP_GO)" ] && grep -q "version=$(GO_MODERN_VERSION)" "$(STAMP_GO)" 2>/dev/null && [ -f "$(GO_MODERN_BIN)" ]; then \
-		$(call verbose_echo,⏩ go $(GO_MODERN_VERSION) unchanged (hash+stamp OK)); \
+	if $(call fastpath_binary_with_stamp,$(STAMP_GO),$(GO_MODERN_BIN),go); then \
+		GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
+		echo "✅ /usr/local/bin/go → $$GO_VER (cached)"; \
 		exit 0; \
 	fi; \
-	if [ -f "$(STAMP_DIR_ROOT)/legacy-go.detected" ]; then \
-		$(call verbose_echo,🗑️ Removing legacy apt Go version...); \
-		$(run_as_root) sh -c 'apt-get purge -y golang-go golang-1.19-go && apt-get autoremove -y'; \
-	fi; \
 	$(call verbose_echo,🚀 installing go $(GO_MODERN_VERSION)); \
-	CHANGED_EXIT_CODE=$(INSTALL_IF_CHANGED_EXIT_CHANGED) \
-		$(call fetch_tarball,$(GO_DIST_URL),$(GO_TARBALL),$(GO_SHA256)) \
-		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
-	$(call extract_tarball,$(GO_TARBALL),$(GO_MODERN_PREFIX)) \
-		|| { echo "❌ go extract failed"; exit 1; }; \
-	$(call install_symlink,$(GO_MODERN_BIN),/usr/local/bin/go) \
-		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
+	RC=0; \
+	$(run_as_root) "$(INSTALL_URL_FILE_IF_CHANGED)" \
+		"$(GO_DIST_URL)" \
+		"$(GO_TARBALL)" \
+		"$(ROOT_UID)" \
+		"$(ROOT_GID)" \
+		"0644" || RC=$$?; \
+	if [ "$$RC" -ne "$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)" ] && \
+	   [ "$$RC" -ne "$(INSTALL_IF_CHANGED_EXIT_CHANGED)" ]; then \
+		echo "❌ go download failed (exit $$RC)"; \
+		exit "$$RC"; \
+	fi; \
+	\
+	TMPDIR=$$(mktemp -d); \
+	cleanup() { $(run_as_root) rm -rf "$$TMPDIR"; }; \
+	trap cleanup EXIT INT TERM; \
+	\
+	$(run_as_root) tar -C "$$TMPDIR" -xzf "$(GO_TARBALL)" || { \
+		echo "❌ go extract failed"; \
+		exit 1; \
+	}; \
+	\
+	$(run_as_root) test -d "$$TMPDIR/go" || { \
+		echo "❌ expected $$TMPDIR/go after extraction"; \
+		exit 1; \
+	}; \
+	\
+	$(run_as_root) rm -rf "$(GO_MODERN_PREFIX)"; \
+	$(run_as_root) mv "$$TMPDIR/go" "$(GO_MODERN_PREFIX)" || { \
+		echo "❌ go install failed"; \
+		exit 1; \
+	}; \
+	\
+	$(call install_symlink,$(GO_MODERN_BIN),/usr/local/bin/go); \
 	$(call write_stamp,$(STAMP_GO),$(GO_MODERN_VERSION),$(GO_MODERN_BIN)); \
-	$(call verbose_echo,✅ go $(GO_MODERN_VERSION) ready)
+	GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
+	echo "✅ /usr/local/bin/go → $$GO_VER";
 
+.PHONY: remove-pkg-go
 remove-pkg-go:
 	@set -euo pipefail; \
+	$(run_as_root) apt-get purge -y golang-go 'golang-[0-9]*-go' 2>/dev/null || true; \
+	$(run_as_root) apt-get autoremove -y || true; \
 	$(call remove_binary_with_stamp,$(GO_MODERN_BIN),$(STAMP_GO),Go $(GO_MODERN_VERSION),$(INSTALL_PATH)/go); \
 	$(call remove_directory_if_exists,$(GO_MODERN_PREFIX),Go installation directory)
 
@@ -502,7 +509,7 @@ remove-pkg-caddy:
 # ------------------------------------------------------------
 
 .PHONY: install-pkg-age
-install-pkg-age: install-pkg-go ensure-state-dirs
+install-pkg-age: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 age $(AGE_VERSION)); \
 	if $(call fastpath_binary_with_stamp,$(STAMP_AGE),$(AGE_BIN),age); then \
@@ -525,8 +532,10 @@ remove-pkg-age:
 # SOPS (Secrets Operations - Source build via Go)
 # ------------------------------------------------------------
 
-.PHONY: install-pkg-sops remove-pkg-sops
-install-pkg-sops: install-pkg-go ensure-state-dirs
+$(STAMP_SOPS): install-pkg-sops
+
+.PHONY: install-pkg-sops
+install-pkg-sops: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 sops $(SOPS_VERSION)); \
 	if [ -f "$(STAMP_SOPS)" ] && grep -q "version=$(SOPS_VERSION)" "$(STAMP_SOPS)" 2>/dev/null && [ -f "$(SOPS_BIN)" ]; then \
@@ -541,12 +550,15 @@ install-pkg-sops: install-pkg-go ensure-state-dirs
 	$(call write_stamp,$(STAMP_SOPS),$(SOPS_VERSION),$(SOPS_BIN)); \
 	$(call verbose_echo,✅ sops ready)
 
+.PHONY: remove-pkg-sops
 remove-pkg-sops:
 	@$(call remove_binary_with_stamp,$(SOPS_BIN),$(STAMP_SOPS),sops)
 
 # ------------------------------------------------------------
 # yq
 # ------------------------------------------------------------
+
+$(YQ_STAMP): install-pkg-yq
 
 .PHONY: install-pkg-yq remove-pkg-yq
 install-pkg-yq: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
@@ -560,6 +572,7 @@ install-pkg-yq: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
 		echo "🟢 yq $(YQ_VERSION) installed and stamped successfully"; \
 	fi
 
+.PHONY: remove-pkg-yq
 remove-pkg-yq:
 	@$(call remove_binary_with_stamp,$(INSTALL_PATH)/yq,$(YQ_STAMP),yq)
 
@@ -608,7 +621,7 @@ enable-ndppd:
 STAMP_CHECKMAKE := $(call STAMP_PATH_FROM_KEY,checkmake)
 
 .PHONY: install-pkg-checkmake
-install-pkg-checkmake: install-pkg-go ensure-state-dirs
+install-pkg-checkmake: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 checkmake $(CHECKMAKE_VERSION)); \
 	if [ -f "$(STAMP_CHECKMAKE)" ] && grep -q "version=$(CHECKMAKE_VERSION)" "$(STAMP_CHECKMAKE)" 2>/dev/null && [ -f "$(CHECKMAKE_BIN)" ]; then \
@@ -644,7 +657,7 @@ remove-pkg-strace:
 # ------------------------------------------------------------
 
 .PHONY: headscale-build remove-pkg-headscale
-headscale-build: install-pkg-go ensure-host-default-route ensure-state-dirs
+headscale-build: $(STAMP_GO) ensure-host-default-route ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 headscale $(HEADSCALE_VERSION)); \
 	if [ -f "$(STAMP_HEADSCALE)" ] && grep -q "version=$(HEADSCALE_VERSION)" "$(STAMP_HEADSCALE)" 2>/dev/null && [ -f "$(INSTALL_PATH)/headscale" ]; then \
@@ -690,23 +703,21 @@ remove-pkg-pandoc:
 
 deps-probes: ensure-state-dirs
 	@if [ -f "$(PROBES_STAMP)" ]; then \
-		echo "⏩ deps-probes (fast-path OK)"; \
+		$(call verbose_echo,⏩ deps-probes unchanged (fast-path OK)); \
 		exit 0; \
 	fi
-	@echo "🔍 Running full dependency probes (parallel)..."
+
+	@$(call verbose_echo,🔍 Running full dependency probes (parallel)...)
+
 	@bash -c '$(call check_bootstrap_dns)' & \
 	bash -c '$(call verify_tailscale_repo)' & \
 	bash -c '$(call ensure_service,router-prefix-watchdog)' & \
 	bash -c '$(call ensure_service,vnstat)' & \
-	bash -c 'dpkg -s golang-go >/dev/null 2>&1 && touch "$(STAMP_DIR_ROOT)/legacy-go.golang-go" || true' & \
-	bash -c 'dpkg -s golang-1.19-go >/dev/null 2>&1 && touch "$(STAMP_DIR_ROOT)/legacy-go.golang-1.19-go" || true' & \
 	wait || { echo "❌ deps-probes failed"; exit 1; }
-	@if ls "$(STAMP_DIR_ROOT)"/legacy-go.* >/dev/null 2>&1; then \
-		echo "legacy" > "$(STAMP_DIR_ROOT)/legacy-go.detected"; \
-	fi
+
 	@echo "ok" | $(run_as_root) tee "$(PROBES_STAMP)" >/dev/null
-	@$(run_as_root) rm -f "$(STAMP_DIR_ROOT)/legacy-go.golang-go" "$(STAMP_DIR_ROOT)/legacy-go.golang-1.19-go"
-	@echo "✅ deps-probes complete (parallel)"
+
+	@$(call verbose_echo,✅ deps-probes complete (parallel))
 
 $(eval $(call STAMPED_PROBE,dns-ok,\
 	echo "🔍 Running probe dns-ok..." && \
