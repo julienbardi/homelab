@@ -63,6 +63,7 @@ include $(REPO_ROOT)/mk/pve/network.mk
 include $(REPO_ROOT)/mk/05_bootstrap_time.mk
 include $(REPO_ROOT)/mk/05_bootstrap_acme.mk
 include $(REPO_ROOT)/mk/05_host-sanity.mk
+include $(REPO_ROOT)/mk/06_security.mk
 include $(REPO_ROOT)/mk/10_bootstrap_security.mk
 include $(REPO_ROOT)/mk/10_groups.mk
 include $(REPO_ROOT)/mk/10_local-tools.mk
