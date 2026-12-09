@@ -160,3 +160,5 @@ netbird/config.yaml
 /librespeed/config/
 
 /netbird/librespeed-config-backup/
+
+security/gitleaks-*.json

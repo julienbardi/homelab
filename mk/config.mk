@@ -482,6 +482,15 @@ YQ_URL := https://github.com/$(YQ_GITHUB_REPO)/releases/download/$(YQ_VERSION)/$
 # Expected SHA256 for pinned version (ignored when using latest)
 YQ_SHA256 ?= sha256:c5f056448f973ae7d39b5401949648a78f2dc1947d6a8eb65be60d5c504b9385
 
+GITLEAKS_VERSION := 8.29.1
+
+GITLEAKS_BIN := $(INSTALL_PATH)/gitleaks
+export GITLEAKS_BIN
+
+GITLEAKS_URL := https://github.com/gitleaks/gitleaks/releases/download/v$(GITLEAKS_VERSION)/gitleaks_$(GITLEAKS_VERSION)_linux_x64.tar.gz
+
+GITLEAKS_SHA256 := sha256:e4eb209d04e20339d77122a3bdf9cd41351255cfb27ebcb75e85325e04f88924
+
 XCADDY := $(INSTALL_PATH)/xcaddy
 export XCADDY
 
