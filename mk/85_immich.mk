@@ -44,17 +44,17 @@ deploy-immich-config: ensure-state-dirs
 	changed=0; \
 	\
 	if ! cmp -s "$$tmp_compose" "$(IMMICH_COMPOSE_SHADOW)" 2>/dev/null; then \
-		echo "🔄 docker-compose.yml changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 docker-compose.yml changed"; \
 		changed=1; \
 	fi; \
 	\
 	if ! cmp -s "$$tmp_env" "$(IMMICH_ENV_SHADOW)" 2>/dev/null; then \
-		echo "🔄 .env changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 .env changed"; \
 		changed=1; \
 	fi; \
 	\
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 Immich configuration changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 Immich configuration changed"; \
 		\
 		$(run_as_root) pct exec $(IMMICH_CT) -- \
 			install -d -m 0755 "$(IMMICH_REMOTE_DIR)"; \
@@ -80,19 +80,41 @@ deploy-immich-config: ensure-state-dirs
 		touch "$(IMMICH_RESTART_STAMP)"; \
 	fi
 
+.PHONY: configure-immich-ct
+
+configure-immich-ct:
+	@if ! $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
+		[ "$(VERBOSE)" -lt "1" ] || \
+			echo "🔧 Enabling Immich LXC auto-start..."; \
+		$(run_as_root) pct set $(IMMICH_CT) --onboot 1; \
+	fi
 
 .PHONY: immich-deploy
 
-immich-deploy: deploy-immich-config
-
+immich-deploy: configure-immich-ct deploy-immich-config
 	@if [ -f "$(IMMICH_RESTART_STAMP)" ]; then \
 		echo "🚀 Applying Immich stack..."; \
-		$(run_as_root) pct exec $(IMMICH_CT) -- sh -c '\
+		if $(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
 			cd "$(IMMICH_REMOTE_DIR)" && \
-			docker compose up -d'; \
-		rm -f $(IMMICH_RESTART_STAMP); \
+			docker compose up -d'; then \
+			rm -f "$(IMMICH_RESTART_STAMP)"; \
+		else \
+			echo "❌ Immich stack apply failed; keeping restart stamp"; \
+			exit 1; \
+		fi; \
 	else \
 		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Immich already up-to-date"; \
+	fi
+
+.PHONY: immich-verify
+
+immich-verify:
+	@if $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
+		echo "✅ Immich auto-start enabled"; \
+	else \
+		echo "❌ Immich auto-start disabled"; \
+		echo "💡 Fix: make immich-deploy"; \
+		exit 1; \
 	fi
 
 .PHONY: immich-status
@@ -128,15 +150,16 @@ immich-gpu-verify:
 	@echo "🎮 Verifying Immich GPU access..."
 
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
-		OK=0; \
-		TOTAL=2; \
-		for c in immich_server immich_machine_learning; do \
-			if docker exec "$$c" head -c 0 /dev/dri/renderD128 >/dev/null 2>&1; then \
-				echo "✅ $$c: renderD128 accessible"; \
-				OK=$$((OK+1)); \
-			else \
-				echo "⚠️ $$c: cannot access /dev/dri/renderD128"; \
-				echo "⚠️ Check /dev/dri mapping and render group membership"; \
-			fi; \
-		done; \
-		echo "✅ Immich GPU verification completed ($$OK/$$TOTAL containers healthy)"'
+	OK=0; \
+	TOTAL=2; \
+	for c in immich_server immich_machine_learning; do \
+		if docker exec "$$c" head -c 0 /dev/dri/renderD128 >/dev/null 2>&1; then \
+			echo "✅ $$c: renderD128 accessible"; \
+			OK=$$((OK+1)); \
+		else \
+			echo "❌ $$c: cannot access /dev/dri/renderD128"; \
+			echo "💡 Check /dev/dri mapping and render group membership"; \
+		fi; \
+	done; \
+	echo "🎮 Immich GPU verification: $$OK/$$TOTAL containers ready"; \
+	[ "$$OK" -eq "$$TOTAL" ]'
