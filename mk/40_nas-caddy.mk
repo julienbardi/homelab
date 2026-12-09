@@ -81,6 +81,7 @@ deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 
 .PHONY: nas-caddy
 nas-caddy: \
+	caddy-build-verify \
 	gitcheck \
 	nas-assert-caddy-ports-free \
 	acme-issue \
