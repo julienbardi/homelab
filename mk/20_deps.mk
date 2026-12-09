@@ -38,7 +38,7 @@ PANDOC_DEB_URL := https://github.com/jgm/pandoc/releases/download/$(PANDOC_VERSI
 PANDOC_SHA256  := sha256:6c06b69b49ae95087573631a6fcafb233ab7ab51e5cfa73f7539d6c964a2640d
 STAMP_PANDOC   := $(STAMP_DIR_ROOT)/pandoc.installed
 
-INSTALLERS := go pandoc checkmake strace age rclone kopia sops yq dnsdist
+INSTALLERS := go pandoc checkmake strace age rclone kopia sops yq dnsdist gitleaks
 HYGIENE    := dns-ok tailscale-hygiene-ok watchdog-ok vnstat-ok prereqs-ok
 
 # --------------------------------------------------------------------
@@ -54,6 +54,7 @@ STAMP_INSTALLERS_OK := $(call STAMP_PATH_FROM_KEY,installers-ok)
 STAMP_DEPS_OK       := $(call STAMP_PATH_FROM_KEY,deps-ok)
 STAMP_HOST_ROUTE_OK := $(call STAMP_PATH_FROM_KEY,host-route-ok)
 STAMP_GO            := $(call STAMP_PATH_FROM_KEY,go-$(GO_MODERN_VERSION))
+STAMP_GITLEAKS      := $(call STAMP_PATH_FROM_KEY,gitleaks)
 
 # Stamp directory order-only dependencies (root scope)
 $(STAMP_TS_OK): | ensure-state-dirs
@@ -740,3 +741,28 @@ $(eval $(call STAMPED_PROBE,vnstat-ok,\
 		$(call ensure_service,vnstat); \
 	fi,\
 	1))
+
+$(STAMP_GITLEAKS): install-pkg-gitleaks
+
+.PHONY: install-pkg-gitleaks remove-pkg-gitleaks
+
+install-pkg-gitleaks: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
+	@$(call verbose_echo,📦 gitleaks $(GITLEAKS_VERSION))
+	@if [ -f "$(STAMP_GITLEAKS)" ] && \
+	     grep -q "version=$(GITLEAKS_VERSION)" "$(STAMP_GITLEAKS)" 2>/dev/null; then \
+		$(call verbose_echo,⏩ gitleaks $(GITLEAKS_VERSION) unchanged (hash+stamp OK)); \
+	else \
+		$(call verbose_echo,🚀 installing gitleaks $(GITLEAKS_VERSION)); \
+		RC=0; \
+		$(call install_github_asset,$(GITLEAKS_URL),$(GITLEAKS_BIN),$(GITLEAKS_SHA256),$(STAMP_GITLEAKS)) \
+		|| RC=$$?; \
+		case "$$RC" in \
+		$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
+		*) exit "$$RC" ;; \
+		esac; \
+		$(call write_stamp,$(STAMP_GITLEAKS),$(GITLEAKS_VERSION),$(GITLEAKS_BIN)); \
+		$(call verbose_echo,✅ gitleaks ready); \
+	fi
+
+remove-pkg-gitleaks:
+	@$(call remove_binary_with_stamp,$(GITLEAKS_BIN),$(STAMP_GITLEAKS),gitleaks)
