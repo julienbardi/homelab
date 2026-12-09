@@ -28,6 +28,7 @@ host-sanity: \
 verify-var-log-rw:
 	@findmnt -n -o OPTIONS /var/log | grep -qw rw || { \
 		echo "❌ /var/log is mounted read-only"; \
+		echo "Recovery: make repair-host-after-ro-root"; \
 		findmnt /var/log; \
 		exit 1; \
 	}
