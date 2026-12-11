@@ -14,17 +14,24 @@ MELINA_WEB_HTML := \
 MELINA_WEB_ASSETS := \
 	favicon.png \
 	favicon.ico \
-	artwork/self-portrait.jpg
+	artwork/self-portrait.jpg \
+	artwork/self-portrait.webp
 
 MELINA_WEB_FILES := \
 	$(MELINA_WEB_HTML) \
 	$(MELINA_WEB_ASSETS)
 
-$(MELINA_WEB_SRC)/favicon.png: $(MELINA_LOGO)
+$(MELINA_WEB_SRC)/favicon.png: $(MELINA_LOGO) mk/43_melina-web.mk
 	@magick "$<" -resize 192x192 "$@"
 
 $(MELINA_WEB_SRC)/favicon.ico: $(MELINA_LOGO)
 	@magick "$<" -define icon:auto-resize=16,32,48 "$@"
+
+MELINA_PORTRAIT_JPG  := $(MELINA_WEB_SRC)/artwork/self-portrait.jpg
+MELINA_PORTRAIT_WEBP := $(MELINA_WEB_SRC)/artwork/self-portrait.webp
+
+$(MELINA_PORTRAIT_WEBP): $(MELINA_PORTRAIT_JPG) mk/43_melina-web.mk
+	@magick "$<" -strip -quality 80 "$@"
 
 .PHONY: melina-web-assets-lint
 
@@ -48,9 +55,11 @@ melina-web-assets-lint:
 .PHONY: melina-web-assets
 
 melina-web-assets: \
+	prereqs-ok \
 	melina-web-assets-lint \
 	$(MELINA_WEB_SRC)/favicon.png \
-	$(MELINA_WEB_SRC)/favicon.ico
+	$(MELINA_WEB_SRC)/favicon.ico \
+	$(MELINA_PORTRAIT_WEBP)
 
 .PHONY: melina-web-lint
 
