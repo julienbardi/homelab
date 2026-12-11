@@ -1,0 +1,16 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+
+    ports:
+      - "8096:8096"
+
+    volumes:
+      - /srv/jellyfin/config:/config
+      - /srv/jellyfin/cache:/cache
+
+      - /media/Movies:/media/Movies:ro
+      - /media/JAM:/media/JAM:ro
+      - /media/MP3s:/media/MP3s:ro
