@@ -18,7 +18,8 @@ PREREQS_PACKAGES := \
 	qrencode \
 	ldnsutils \
 	coreutils \
-	util-linux
+	util-linux \
+	imagemagick
 
 PREREQS_SOURCES := \
 	mk/00_prereqs.mk \
