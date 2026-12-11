@@ -43,6 +43,22 @@ export JELLYFIN_TAGS := media,jellyfin
 
 export JELLYFIN_ADMIN_GROUP := admins
 
+export JELLYFIN_CONTAINER := jellyfin
+export JELLYFIN_IMAGE := jellyfin/jellyfin:latest
+
+export JELLYFIN_COMPOSE_DIR := /srv/jellyfin
+export JELLYFIN_COMPOSE_FILE := $(JELLYFIN_COMPOSE_DIR)/docker-compose.yml
+export JELLYFIN_CONFIG_DIR := /srv/jellyfin/config
+export JELLYFIN_CACHE_DIR := /srv/jellyfin/cache
+
+export JELLYFIN_HTTP_PORT := 8096
+
+export JELLYFIN_DIR := jellyfin
+
+export JELLYFIN_COMPOSE_TEMPLATE := $(JELLYFIN_DIR)/docker-compose.yml.in
+
+export JELLYFIN_COMPOSE_SHADOW := $(STAMP_DIR_USER)/jellyfin_compose.shadow
+
 .PHONY: jellyfin-bootstrap
 jellyfin-bootstrap: jellyfin-verify
 
@@ -154,9 +170,7 @@ jellyfin-ct-verify:
 	@echo "✅ CT $(JELLYFIN_CT) exists"
 
 .PHONY: jellyfin-deploy
-jellyfin-deploy:
-	@echo "❌ Jellyfin deployment not implemented yet" >&2
-	@exit 1
+jellyfin-deploy: jellyfin-service-verify
 
 .PHONY: jellyfin-status
 jellyfin-status:
@@ -266,3 +280,93 @@ jellyfin-mounts-configure: jellyfin-ct-create
 	echo "$$cfg" | grep -Fqx "mp3: $(JELLYFIN_MP3)" || \
 		$(run_as_root) pct set $(JELLYFIN_CT) -mp3 "$(JELLYFIN_MP3)"
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin mounts configured"
+
+.PHONY: jellyfin-docker-install
+jellyfin-docker-install: jellyfin-bootstrap
+	@[ "$(VERBOSE)" -lt "1" ] || echo "🐳 Installing Docker in Jellyfin CT..."
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+		if ! command -v docker >/dev/null 2>&1 || \
+		   ! command -v docker-compose >/dev/null 2>&1; then \
+			apt-get update; \
+			apt-get install -y docker.io docker-compose; \
+			systemctl enable docker; \
+			systemctl start docker; \
+		fi'
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Docker available"
+
+
+.PHONY: jellyfin-compose-render
+jellyfin-compose-render: jellyfin-docker-install ensure-state-dirs
+	@$(call require_file,$(JELLYFIN_COMPOSE_TEMPLATE))
+	@tmp_compose="$$(mktemp)"; \
+	trap 'rm -f "$$tmp_compose"' EXIT; \
+	cp "$(JELLYFIN_COMPOSE_TEMPLATE)" "$$tmp_compose"; \
+	changed=0; \
+	if ! cmp -s "$$tmp_compose" "$(JELLYFIN_COMPOSE_SHADOW)" 2>/dev/null; then \
+		[ "$(VERBOSE)" -lt "1" ] || \
+			echo "🔄 docker-compose.yml changed"; \
+		changed=1; \
+	fi; \
+	if [ $$changed -eq 1 ]; then \
+		[ "$(VERBOSE)" -lt "1" ] || \
+			echo "🔄 Jellyfin configuration changed"; \
+		$(run_as_root) pct push $(JELLYFIN_CT) \
+			"$$tmp_compose" \
+			"$(JELLYFIN_COMPOSE_DIR)/.docker-compose.yml.new"; \
+		$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+			cd "$(JELLYFIN_COMPOSE_DIR)" && \
+			mv .docker-compose.yml.new docker-compose.yml'; \
+		cp "$$tmp_compose" "$(JELLYFIN_COMPOSE_SHADOW).new"; \
+		mv "$(JELLYFIN_COMPOSE_SHADOW).new" "$(JELLYFIN_COMPOSE_SHADOW)"; \
+	fi
+
+
+.PHONY: jellyfin-compose-up
+jellyfin-compose-up: jellyfin-compose-render
+	@[ "$(VERBOSE)" -lt "1" ] || echo "🚀 Starting Jellyfin..."
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+		cd "$(JELLYFIN_COMPOSE_DIR)" && \
+		docker-compose config -q && \
+		docker-compose up -d'
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin running"
+
+
+.PHONY: jellyfin-service-verify
+jellyfin-service-verify: jellyfin-compose-up
+	@[ "$(VERBOSE)" -lt "1" ] || \
+		echo "🔍 Verifying Jellyfin service..."
+
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+		command -v docker >/dev/null 2>&1 || { \
+			echo "❌ Docker not installed"; \
+			exit 1; \
+		}; \
+		command -v docker-compose >/dev/null 2>&1 || { \
+			echo "❌ docker-compose not installed"; \
+			exit 1; \
+		}; \
+		systemctl is-active --quiet docker || { \
+			echo "❌ Docker daemon not running"; \
+			exit 1; \
+		}; \
+		test -f "$(JELLYFIN_COMPOSE_FILE)" || { \
+			echo "❌ Missing $(JELLYFIN_COMPOSE_FILE)"; \
+			exit 1; \
+		}; \
+		docker inspect \
+			--format '{{.State.Running}}' \
+			$(JELLYFIN_CONTAINER) | \
+		grep -qx true || { \
+			echo "❌ Jellyfin container not running"; \
+			exit 1; \
+		}'
+
+	@curl -fsSI \
+		"http://$(JELLYFIN_IPV4:%/24=%):$(JELLYFIN_HTTP_PORT)" \
+		>/dev/null || { \
+		echo "❌ Jellyfin HTTP endpoint unavailable"; \
+		exit 1; \
+	}
+
+	@[ "$(VERBOSE)" -lt "1" ] || \
+		echo "✅ Jellyfin service verified"
