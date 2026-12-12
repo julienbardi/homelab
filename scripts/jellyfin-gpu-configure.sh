@@ -74,11 +74,207 @@ EOF
         '
 }
 
+configure_gpu() {
+    ct=$1
+
+    [ "$(id -u)" -eq 0 ] || {
+        echo "❌ GPU configuration requires root" >&2
+        return 2
+    }
+
+    for mapping in \
+        'root:44:1' \
+        'root:993:1' \
+        'root:100000:65536'
+    do
+        grep -Fqx "$mapping" /etc/subgid || {
+            echo "❌ Missing subordinate GID: $mapping" >&2
+            return 2
+        }
+    done
+
+    for device in /dev/dri/card0 /dev/dri/renderD128
+    do
+        [ -c "$device" ] || {
+            echo "❌ Missing GPU device: $device" >&2
+            return 2
+        }
+    done
+
+    [ "$(stat -c '%u:%g' /dev/dri/card0)" = '0:44' ] || return 2
+    [ "$(stat -c '%u:%g' /dev/dri/renderD128)" = '0:993' ] || return 2
+
+    result=$(perl -MPVE::LXC::Config -e '
+        use strict;
+        use warnings;
+
+        my $vmid = shift @ARGV;
+
+        my @required = (
+            ["lxc.cgroup2.devices.allow", "c 226:* rwm"],
+            ["lxc.mount.entry", "/dev/dri dev/dri none bind,optional,create=dir"],
+            ["lxc.mount.entry", "/dev/dri/card0 dev/dri/card0 none bind,optional,create=file"],
+            ["lxc.mount.entry", "/dev/dri/renderD128 dev/dri/renderD128 none bind,optional,create=file"],
+            ["lxc.idmap", "u 0 100000 65536"],
+            ["lxc.idmap", "g 0 100000 44"],
+            ["lxc.idmap", "g 44 44 1"],
+            ["lxc.idmap", "g 45 100045 948"],
+            ["lxc.idmap", "g 993 993 1"],
+            ["lxc.idmap", "g 994 100994 64542"],
+        );
+
+        PVE::LXC::Config->lock_config($vmid, sub {
+            my $conf = PVE::LXC::Config->load_config($vmid);
+
+            die "Missing CT configuration\n"
+                unless $conf && ref($conf) eq "HASH";
+
+            die "CT must be unprivileged\n"
+                unless ($conf->{unprivileged} // 0) eq "1";
+
+            my %required = map {
+                ($_->[0] . ": " . $_->[1]) => 1
+            } @required;
+
+            my %existing;
+
+            for my $entry (@{$conf->{lxc} // []}) {
+                my ($key, $value) = @$entry;
+                my $line = "$key: $value";
+
+                $existing{$line}++;
+
+                next unless
+                    $key eq "lxc.idmap"
+                    || $key eq "lxc.cgroup2.devices.allow"
+                    || (
+                        $key eq "lxc.mount.entry"
+                        && $value =~ m{(?:^|/dev/)dri(?:/| )}
+                    );
+
+                die "Conflicting GPU directive: $line\n"
+                    unless $required{$line};
+
+                die "Duplicate GPU directive: $line\n"
+                    if $existing{$line} > 1;
+            }
+
+            my @missing = grep {
+                !$existing{$_->[0] . ": " . $_->[1]}
+            } @required;
+
+            if (!@missing) {
+                print "GPU_CONFIG_UNCHANGED\n";
+                return;
+            }
+
+            my @existing_idmaps = grep {
+                $_->[0] eq "lxc.idmap"
+            } @{$conf->{lxc} // []};
+
+            my @missing_idmaps = grep {
+                $_->[0] eq "lxc.idmap"
+            } @missing;
+
+            die "Incomplete GPU ID mapping; refusing modification\n"
+                if @existing_idmaps && @missing_idmaps;
+
+            push @{$conf->{lxc}}, @missing;
+
+            my $serialized =
+                PVE::LXC::Config::write_pct_config(
+                    "/lxc/$vmid.conf", $conf
+                );
+
+            my $validated =
+                PVE::LXC::Config::parse_pct_config(
+                    "/lxc/$vmid.conf", $serialized, 1
+                );
+
+            die "GPU configuration validation failed\n"
+                unless $validated && ref($validated) eq "HASH";
+
+            PVE::LXC::Config->write_config($vmid, $validated);
+
+            my $persisted = PVE::LXC::Config->load_config($vmid);
+
+            my %persisted_entries = map {
+                ($_->[0] . ": " . $_->[1]) => 1
+            } @{$persisted->{lxc} // []};
+
+            for my $entry (@required) {
+                my $line = $entry->[0] . ": " . $entry->[1];
+
+                die "GPU persistence failed: $line\n"
+                    unless $persisted_entries{$line};
+            }
+
+            print "GPU_CONFIG_UPDATED\n";
+        });
+    ' "$ct") || return 3
+
+    case "$result" in
+        GPU_CONFIG_UNCHANGED)
+            printf '%s\n' "$result"
+            return 0
+            ;;
+        GPU_CONFIG_UPDATED)
+            printf '%s\n' "$result"
+            ;;
+        *)
+            echo "❌ Unexpected GPU configuration result: $result" >&2
+            return 3
+            ;;
+    esac
+
+    if pct status "$ct" | grep -q '^status: running$'; then
+        echo "🔄 Rebooting Jellyfin CT $ct"
+
+        pct reboot "$ct" || return 3
+
+        attempts=0
+
+        while [ "$attempts" -lt 30 ]; do
+            if pct exec "$ct" -- true >/dev/null 2>&1; then
+                break
+            fi
+
+            sleep 2
+            attempts=$((attempts + 1))
+        done
+
+        [ "$attempts" -lt 30 ] || {
+            echo "❌ CT $ct did not become ready" >&2
+            return 3
+        }
+
+        expected_uid='0 100000 65536'
+
+        pct exec "$ct" -- cat /proc/self/uid_map |
+            awk '{$1=$1; print}' |
+            grep -Fqx "$expected_uid" || return 3
+
+        for mapping in \
+            '0 100000 44' \
+            '44 44 1' \
+            '45 100045 948' \
+            '993 993 1' \
+            '994 100994 64542'
+        do
+            pct exec "$ct" -- cat /proc/self/gid_map |
+                awk '{$1=$1; print}' |
+                grep -Fqx "$mapping" || return 3
+        done
+    fi
+
+    echo "✅ Jellyfin GPU configuration converged"
+}
+
 MODE=${1:-}
 CT=${2:-}
 
 case "$MODE" in
-    verify|plan) ;;
+    verify|plan|configure) ;;
     *)
         echo "Usage: $0 verify CTID" >&2
         exit 2
@@ -91,6 +287,11 @@ case "$CT" in
         exit 2
         ;;
 esac
+
+if [ "$MODE" = configure ]; then
+    configure_gpu "$CT"
+    exit $?
+fi
 
 CONF="/etc/pve/lxc/$CT.conf"
 
