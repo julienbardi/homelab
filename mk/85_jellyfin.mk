@@ -373,60 +373,9 @@ jellyfin-service-verify: jellyfin-compose-up
 
 .PHONY: jellyfin-gpu-configure
 jellyfin-gpu-configure: jellyfin-ct-create $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || \
-		echo "🎮 Configuring Jellyfin GPU passthrough..."
-
-	@grep -q '^root:44:1$$' /etc/subgid || { \
-		echo "❌ Missing root:44:1 in /etc/subgid"; \
-		exit 1; \
-	}
-
-	@grep -q '^root:993:1$$' /etc/subgid || { \
-		echo "❌ Missing root:993:1 in /etc/subgid"; \
-		exit 1; \
-	}
-
-	@conf="$(JELLYFIN_LXC_CONF)"; \
-		if $(run_as_root) grep -q '^lxc.idmap:' "$$conf" && \
-		! $(run_as_root) grep -Fqx 'lxc.idmap: u 0 100000 65536' "$$conf"; then \
-			[ "$(VERBOSE)" -lt "1" ] || \
-				echo "🔧 Repairing incomplete idmap configuration"; \
-			echo 'lxc.idmap: u 0 100000 65536' | \
-				$(run_as_root) tee -a "$$conf" >/dev/null; \
-		fi
-
-	@tmp="$$(mktemp)"; \
-	trap 'rm -f "$$tmp"' EXIT; \
-	printf '%s\n' \
-	'lxc.cgroup2.devices.allow: c 226:* rwm' \
-	'lxc.mount.entry: /dev/dri dev/dri none bind,optional,create=dir' \
-	'lxc.mount.entry: /dev/dri/card0 dev/dri/card0 none bind,optional,create=file' \
-	'lxc.mount.entry: /dev/dri/renderD128 dev/dri/renderD128 none bind,optional,create=file' \
-	'lxc.idmap: u 0 100000 65536' \
-	'lxc.idmap: g 0 100000 44' \
-	'lxc.idmap: g 44 44 1' \
-	'lxc.idmap: g 45 100045 948' \
-	'lxc.idmap: g 993 993 1' \
-	'lxc.idmap: g 994 100994 64542' \
-	> "$$tmp"; \
-	\
-	conf="$(JELLYFIN_LXC_CONF)"; \
-	changed=0; \
-	while IFS= read -r line; do \
-		$(run_as_root) grep -Fqx "$$line" "$$conf" || { \
-			echo "$$line" | $(run_as_root) tee -a "$$conf" >/dev/null; \
-			changed=1; \
-		}; \
-	done < "$$tmp"; \
-	\
-	if [ "$$changed" -eq 1 ]; then \
-		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "🔄 Rebooting CT $(JELLYFIN_CT)"; \
-		$(run_as_root) pct reboot $(JELLYFIN_CT); \
-	fi
-
-	@[ "$(VERBOSE)" -lt "1" ] || \
-		echo "✅ Jellyfin GPU configured"
+	@[ "$(VERBOSE)" -lt "1" ] || echo "🎮 Configuring Jellyfin GPU passthrough..."
+	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-configure.sh configure $(JELLYFIN_CT)
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin GPU configured"
 
 
 .PHONY: jellyfin-gpu-verify
