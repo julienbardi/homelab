@@ -285,10 +285,11 @@ jellyfin-mounts-configure: jellyfin-gpu-configure
 jellyfin-docker-install: jellyfin-bootstrap
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🐳 Installing Docker in Jellyfin CT..."
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
-		if ! command -v docker >/dev/null 2>&1 || \
-		   ! command -v docker-compose >/dev/null 2>&1; then \
+			if ! command -v docker >/dev/null 2>&1 || \
+				! command -v docker-compose >/dev/null 2>&1 || \
+				! command -v curl >/dev/null 2>&1; then \
 			apt-get update; \
-			apt-get install -y docker.io docker-compose; \
+			apt-get install -y docker.io docker-compose curl; \
 			systemctl enable docker; \
 			systemctl start docker; \
 		fi'
