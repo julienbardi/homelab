@@ -40,7 +40,7 @@ jobs:
             bash
 
           curl -fsSL \
-            https://github.com/mrtazz/checkmake/releases/latest/download/checkmake_linux_amd64 \
+            https://github.com/checkmake/checkmake/releases/download/v0.3.2/checkmake-v0.3.2.linux.amd64 \
             -o checkmake
 
           sudo install -m 0755 checkmake /usr/local/bin/checkmake
