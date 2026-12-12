@@ -34,6 +34,7 @@ errors=0
 # 1. Fixed-string signatures (private keys, PGP, AGE)
 # ------------------------------------------------------------
 tmp_sig="$(mktemp)"
+trap 'rm -f "$tmp_sig"' EXIT
 cat <<'EOF' > "$tmp_sig"
 -----BEGIN RSA PRIVATE KEY-----
 -----BEGIN OPENSSH PRIVATE KEY-----
@@ -169,7 +170,6 @@ done <<EOF
 $(git ls-files)
 EOF
 
-rm -f "$tmp_sig"
 
 # ------------------------------------------------------------
 # Final result

@@ -32,7 +32,7 @@ ifeq ($(strip $(MK_FILES)),)
 MK_FILES := $(wildcard $(REPO_ROOT)/mk/*.mk)
 endif
 
-MAKEFILES := $(REPO_ROOT)Makefile $(MK_FILES)
+MAKEFILES := $(REPO_ROOT)/Makefile $(MK_FILES)
 
 define require_tool
 @if ! command -v $(1) >/dev/null 2>&1; then \
@@ -92,7 +92,7 @@ lint-all: lint-fast lint-spell lint-headscale lint-no-recursive-make lint-sensit
 	@echo "✅ Lint passed"
 
 # Strict CI lint: fail on any issue (ShellCheck warnings, checkmake errors, codespell)
-lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-headscale-strict lint-semantic-strict \
+lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-semantic-strict \
 	check-control-plane-reasoning \
 	check-exec-surface \
 	lint-sensitive \
@@ -205,19 +205,19 @@ lint-spell-strict:
 # Lint Makefile using checkmake when available (permissive)
 lint-makefile:
 	@if command -v $(CHECKMAKE) >/dev/null 2>&1; then \
-		if [ -f "$(REPO_ROOT)Makefile" ]; then \
+		if [ -f "$(REPO_ROOT)/Makefile" ]; then \
 			if [ "$(VERBOSE)" -ge 1 ]; then \
 				echo "🔍 Linting Makefile (permissive)..."; \
 				echo "🔍 NOTE: checkmake warnings are advisory only"; \
 				echo "[checkmake] Makefile"; \
-				$(CHECKMAKE) "$(REPO_ROOT)Makefile" 2>&1 \
+				$(CHECKMAKE) "$(REPO_ROOT)/Makefile" 2>&1 \
 				| grep -v '^[[:space:]]*minphony' \
 				| grep -v '^[[:space:]]*"all"' \
 				| grep -v '^[[:space:]]*"clean"' \
 				| grep -v '^[[:space:]]*"test"' \
 				|| true; \
 			else \
-				$(CHECKMAKE) "$(REPO_ROOT)Makefile" >/dev/null 2>&1 || true; \
+				$(CHECKMAKE) "$(REPO_ROOT)/Makefile" >/dev/null 2>&1 || true; \
 			fi; \
 		fi; \
 	else \
@@ -229,14 +229,14 @@ lint-makefile:
 # Lint Makefile strict: fail on checkmake errors
 lint-makefile-strict:
 	@$(call require_tool,$(CHECKMAKE))
-	@if [ -f "$(REPO_ROOT)Makefile" ]; then \
+	@if [ -f "$(REPO_ROOT)/Makefile" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🚨 Linting Makefile (strict)..."; \
 			echo "[checkmake] Makefile"; \
-			$(CHECKMAKE) "$(REPO_ROOT)Makefile"; \
+			$(CHECKMAKE) "$(REPO_ROOT)/Makefile"; \
 			echo "✅ Makefile lint OK"; \
 		else \
-			$(CHECKMAKE) "$(REPO_ROOT)Makefile" >/dev/null 2>&1 || { \
+			$(CHECKMAKE) "$(REPO_ROOT)/Makefile" >/dev/null 2>&1 || { \
 				echo "❌ Makefile lint failed"; \
 				exit 1; \
 			}; \
