@@ -46,7 +46,7 @@ jobs:
           sudo install -m 0755 checkmake /usr/local/bin/checkmake
 
       - name: Run strict lint suite
-        run: make lint-ci
+        run: make -j lint-ci
 
       - name: Repository remains clean
         run: |
