@@ -4,6 +4,7 @@
 # ------------------------------------------------------------
 
 PREREQS_PACKAGES := \
+	acl \
 	apt-cacher-ng \
 	aspell \
 	aspell-en \
