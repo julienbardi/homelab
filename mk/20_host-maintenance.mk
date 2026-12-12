@@ -1,32 +1,195 @@
-###############################################################################
-# Host maintenance
-###############################################################################
-
-.PHONY: update-os
+# 20_host-maintenance.mk
 
 define update_ct
-	@was_running=1; \
-	if ! $(run_as_root) pct status $(1) | grep -q '^status: running$$'; then \
-		was_running=0; \
-		[ "$${VERBOSE:-0}" -ge 1 ] && echo "▶️ Starting CT $(1) ($(2))"; \
-		$(run_as_root) pct start $(1); \
-		sleep 5; \
-	fi; \
-	echo "🚀 Updating CT $(1) ($(2))"; \
-	$(run_as_root) pct exec $(1) -- sh -eu -c '\
+	@set -eu; \
+	ctid="$(1)"; \
+	name="$(2)"; \
+	started_by_us=0; \
+	upgrade_active=0; \
+	upgrade_completed=0; \
+	cleanup() { \
+		rc="$$1"; \
+		trap - 0 HUP INT TERM; \
+		if [ "$$started_by_us" -eq 1 ]; then \
+			if [ "$$upgrade_active" -eq 1 ]; then \
+				echo "⚠️ CT $$ctid left running: upgrade interrupted or failed"; \
+			else \
+				echo "⏹️ Restoring stopped state for CT $$ctid"; \
+				if ! $(run_as_root) pct shutdown "$$ctid" --timeout 120; then \
+					echo "❌ CT $$ctid graceful shutdown failed"; \
+					[ "$$rc" -ne 0 ] || rc=1; \
+				fi; \
+				status="$$( $(run_as_root) pct status "$$ctid" )" || { \
+					echo "❌ Cannot verify CT $$ctid status"; \
+					[ "$$rc" -ne 0 ] || rc=1; \
+					status=""; \
+				}; \
+				if [ "$$status" != "status: stopped" ]; then \
+					echo "❌ CT $$ctid is not stopped: $$status"; \
+					[ "$$rc" -ne 0 ] || rc=1; \
+				fi; \
+				if [ "$$rc" -eq 0 ] && [ "$$upgrade_completed" -eq 1 ]; then \
+					echo "✅ CT $$ctid ($$name) updated"; \
+				fi; \
+			fi; \
+		fi; \
+		exit "$$rc"; \
+	}; \
+	trap 'cleanup $$?' 0; \
+	trap 'exit 129' HUP; \
+	trap 'exit 130' INT; \
+	trap 'exit 143' TERM; \
+	status="$$( $(run_as_root) pct status "$$ctid" )" || { \
+		echo "❌ Cannot determine CT $$ctid status"; \
+		exit 1; \
+	}; \
+	case "$$status" in \
+		"status: running") ;; \
+		"status: stopped") \
+			echo "▶️ Starting CT $$ctid ($$name)"; \
+			started_by_us=1; \
+			$(run_as_root) pct start "$$ctid"; \
+			sleep 5; \
+			;; \
+		*) \
+			echo "❌ Unexpected CT $$ctid status: $$status"; \
+			exit 1; \
+			;; \
+	esac; \
+	echo "🚀 Updating CT $$ctid ($$name)"; \
+	upgrade_active=1; \
+	if $(run_as_root) pct exec "$$ctid" -- sh -eu -c '\
 		export DEBIAN_FRONTEND=noninteractive; \
 		apt-get update; \
 		apt-get -y full-upgrade; \
 		apt-get -y autoremove; \
-		apt-get clean'; \
-	if [ "$$was_running" = 0 ]; then \
-		[ "$${VERBOSE:-0}" -ge 1 ] && echo "⏹️ Restoring stopped state for CT $(1)"; \
-		$(run_as_root) pct shutdown $(1); \
+		apt-get clean; \
+		if [ -f /var/run/reboot-required ]; then \
+			echo "⚠️ CT $(1) requires restart"; \
+		fi'; then \
+		upgrade_active=0; \
+		upgrade_completed=1; \
+		if [ "$$started_by_us" -eq 0 ]; then \
+			echo "✅ CT $$ctid ($$name) updated"; \
+		fi; \
+	else \
+		rc="$$?"; \
+		echo "❌ CT $$ctid ($$name) upgrade failed (exit $$rc)"; \
+		exit "$$rc"; \
 	fi
 endef
 
-update-os:
-	@echo "🚀 Updating OS packages"
+.PHONY: update-pve
+update-pve:
+	$(update_pve)
+
+.PHONY: update-ct220
+update-ct220:
+	$(call update_ct,220,netbird-exit)
+
+.PHONY: update-ct224
+update-ct224:
+	$(call update_ct,224,jellyfin)
+
+.PHONY: update-ct225
+update-ct225:
+	$(call update_ct,225,immich)
+
+.PHONY: update-vm106
+update-vm106:
+	@set -eu; \
+	vmid=106; \
+	name="debian"; \
+	started_by_us=0; \
+	upgrade_active=0; \
+	upgrade_completed=0; \
+	cleanup() { \
+		rc="$$1"; \
+		trap - 0 HUP INT TERM; \
+		if [ "$$started_by_us" -eq 1 ]; then \
+			if [ "$$upgrade_active" -eq 1 ]; then \
+				echo "⚠️ VM $$vmid left running: upgrade interrupted or failed"; \
+			else \
+				echo "⏹️ Restoring stopped state for VM $$vmid"; \
+				if ! $(run_as_root) qm shutdown "$$vmid" --timeout 120; then \
+					echo "❌ VM $$vmid graceful shutdown failed"; \
+					[ "$$rc" -ne 0 ] || rc=1; \
+				fi; \
+				status="$$( $(run_as_root) qm status "$$vmid" )" || { \
+					echo "❌ Cannot verify VM $$vmid status"; \
+					[ "$$rc" -ne 0 ] || rc=1; \
+					status=""; \
+				}; \
+				if [ "$$status" != "status: stopped" ]; then \
+					echo "❌ VM $$vmid is not stopped: $$status"; \
+					[ "$$rc" -ne 0 ] || rc=1; \
+				fi; \
+			fi; \
+		fi; \
+		if [ "$$rc" -eq 0 ] && [ "$$upgrade_completed" -eq 1 ]; then \
+			echo "✅ VM $$vmid ($$name) updated"; \
+		fi; \
+		exit "$$rc"; \
+	}; \
+	trap 'cleanup $$?' 0; \
+	trap 'exit 129' HUP; \
+	trap 'exit 130' INT; \
+	trap 'exit 143' TERM; \
+	echo "🚀 Updating VM $$vmid ($$name)"; \
+	status="$$( $(run_as_root) qm status "$$vmid" )" || { \
+		echo "❌ Cannot determine VM $$vmid status"; \
+		exit 1; \
+	}; \
+	case "$$status" in \
+		"status: running") ;; \
+		"status: stopped") \
+			echo "▶️ Starting VM $$vmid"; \
+			started_by_us=1; \
+			$(run_as_root) qm start "$$vmid"; \
+			;; \
+		*) \
+			echo "❌ Unexpected VM $$vmid status: $$status"; \
+			exit 1; \
+			;; \
+	esac; \
+	ready=0; \
+	attempt=0; \
+	while [ "$$attempt" -lt 30 ]; do \
+		attempt=$$((attempt + 1)); \
+		if ssh -o BatchMode=yes -o ConnectTimeout=3 debian \
+			'sudo -n true' >/dev/null 2>&1; then \
+			ready=1; \
+			break; \
+		fi; \
+		sleep 2; \
+	done; \
+	if [ "$$ready" -ne 1 ]; then \
+		echo "❌ VM $$vmid SSH/sudo unavailable"; \
+		exit 1; \
+	fi; \
+	upgrade_active=1; \
+	if ssh -o BatchMode=yes -o ConnectTimeout=10 debian \
+		"sudo -n sh -eu -c ' \
+			export DEBIAN_FRONTEND=noninteractive; \
+			apt-get update; \
+			apt-get -y full-upgrade; \
+			apt-get -y autoremove; \
+			apt-get clean; \
+			if [ -f /var/run/reboot-required ]; then \
+				echo \"⚠️ VM reboot required\"; \
+			else \
+				echo \"✅ No reboot required\"; \
+			fi'"; then \
+		upgrade_active=0; \
+		upgrade_completed=1; \
+	else \
+		rc="$$?"; \
+		echo "❌ VM $$vmid ($$name) upgrade failed (exit $$rc)"; \
+		exit "$$rc"; \
+	fi
+
+define update_pve
+	@echo "🚀 Updating Proxmox OS packages"
 	@$(run_as_root) sh -eu -c '\
 		export DEBIAN_FRONTEND=noninteractive; \
 		apt-get update; \
@@ -34,41 +197,24 @@ update-os:
 		apt-get -y autoremove; \
 		apt-get clean; \
 		if [ -f /var/run/reboot-required ]; then \
-			echo "⚠️ Reboot required"; \
-			echo "  Run: sudo reboot"; \
+			echo "⚠️ Proxmox reboot required"; \
 		else \
 			echo "✅ No reboot required"; \
 		fi'
+endef
 
-.PHONY: update-ct220
-update-ct220:
-	$(call update_ct,220,netbird-exit)
-
-.PHONY: update-ct225
-update-ct225:
-	$(call update_ct,225,immich)
-
-.PHONY: update-vm106
-
-update-vm106:
-	@echo "🚀 Updating VM 106 (debian)"
-	@ssh debian "\
-		sudo sh -eu -c '\
-			export DEBIAN_FRONTEND=noninteractive; \
-			apt-get update; \
-			apt-get -y full-upgrade; \
-			apt-get -y autoremove; \
-			apt-get clean; \
-			if [ -f /var/run/reboot-required ]; then \
-				echo \"⚠️ Reboot required\"; \
-			else \
-				echo \"✅ No reboot required\"; \
-			fi'"
-
-.PHONY: update-linux-fleet
-update-linux-fleet: \
-	update-os \
+.PHONY: update-linux-guests
+update-linux-guests: \
 	update-ct220 \
+	update-ct224 \
 	update-ct225 \
 	update-vm106
+	@echo "✅ Linux guests updated"
+
+.PHONY: update-linux-fleet-pve
+update-linux-fleet-pve: update-linux-guests
+	$(update_pve)
+
+.PHONY: update-linux-fleet
+update-linux-fleet: update-linux-fleet-pve
 	@echo "✅ Linux fleet updated"
