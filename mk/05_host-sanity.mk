@@ -16,6 +16,7 @@ repair-host-after-ro-root: $(run_as_root)
 host-sanity: \
 	verify-root-rw \
 	verify-var-log-rw \
+	verify-journald-persistent \
 	verify-pmxcfs \
 	verify-pve-certs \
 	verify-containerd \
@@ -83,15 +84,11 @@ doctor-gh:
 
 # HC-001
 # Root filesystem must be writable.
-#
 # Violation is considered a P1 infrastructure incident.
-#
 # Detection:
 #     verify-root-rw
-#
 # Recovery:
 #     repair-host-after-ro-root
-#
 # Root cause remains under investigation.
 .PHONY: verify-root-rw
 verify-root-rw:
@@ -189,3 +186,53 @@ verify-root-space:
 	else \
 		echo "✅ Root filesystem usage $$used%"; \
 	fi
+
+# HC-002
+# Persistent journald logging must be configured and verified.
+# Journal storage is limited to 256 MB on the root filesystem.
+
+JOURNALD_CONF := /etc/systemd/journald.conf.d/90-homelab-persistent.conf
+JOURNALD_DIR := /var/log/journal
+
+.PHONY: journald-persistent-configure
+journald-persistent-configure: verify-root-rw verify-var-log-rw
+	@$(run_as_root) sh -eu -c '\
+		conf="$(JOURNALD_CONF)"; \
+		dir="$(JOURNALD_DIR)"; \
+		tmp=""; \
+		trap '\''[ -z "$$tmp" ] || rm -f "$$tmp"'\'' EXIT HUP INT TERM; \
+		install -d -m 0755 /etc/systemd/journald.conf.d; \
+		install -d "$$dir"; \
+		systemd-tmpfiles --create --prefix="$$dir"; \
+		tmp="$$(mktemp /etc/systemd/journald.conf.d/.homelab.XXXXXX)"; \
+		printf "[Journal]\nStorage=persistent\nSystemMaxUse=256M\n" > "$$tmp"; \
+		chmod 0644 "$$tmp"; \
+		if ! cmp -s "$$tmp" "$$conf"; then \
+			mv -f "$$tmp" "$$conf"; \
+			tmp=""; \
+			systemctl restart systemd-journald.service; \
+		else \
+			rm -f "$$tmp"; \
+			tmp=""; \
+		fi; \
+		journalctl --flush; \
+	'
+	@[ "$(VERBOSE)" != "1" ] || echo "✅ Persistent journald configured"
+
+.PHONY: verify-journald-persistent
+verify-journald-persistent: journald-persistent-configure
+	@$(run_as_root) sh -eu -c '\
+		test -d "$(JOURNALD_DIR)" || { \
+			echo "❌ Persistent journal directory missing"; \
+			exit 1; \
+		}; \
+		systemctl is-active --quiet systemd-journald.service || { \
+			echo "❌ systemd-journald is not active"; \
+			exit 1; \
+		}; \
+		find "$(JOURNALD_DIR)" -type f \( -name "*.journal" -o -name "*.journal~" \) -print -quit | grep -q . || { \
+			echo "❌ No persistent journal files found"; \
+			exit 1; \
+		}; \
+	'
+	@echo "✅ Persistent journald healthy"

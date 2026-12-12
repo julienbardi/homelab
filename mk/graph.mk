@@ -215,7 +215,7 @@ wg-network-phase: nft-apply-phase
 # router-caddy \ removed before nas-caddy \
 .PHONY: service-phase
 service-phase: | nft-confirm
-service-phase: install-systemd enable-systemd deploy-unbound-config monitoring \
+service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			install-router-prefix-watchdog install-nas-prefix-watchdog \
 			enable-unbound verify-internal-dns all-remote \
 			router-certs-prepare \
@@ -226,6 +226,10 @@ service-phase: install-systemd enable-systemd deploy-unbound-config monitoring \
 			immich-deploy \
 			iscsi-game-drive
 service-phase: wg-network-phase
+
+# Unbound must be enabled and its configuration applied before DNS verification.
+deploy-unbound: enable-unbound
+verify-internal-dns: deploy-unbound
 
 # Sub-groupings
 tailscaled-dependencies-met: headscale-stack tailscaled
