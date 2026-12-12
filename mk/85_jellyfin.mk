@@ -59,6 +59,11 @@ export JELLYFIN_COMPOSE_TEMPLATE := $(JELLYFIN_DIR)/docker-compose.yml.in
 
 export JELLYFIN_COMPOSE_SHADOW := $(STAMP_DIR_USER)/jellyfin_compose.shadow
 
+export JELLYFIN_VIDEO_GID := 44
+export JELLYFIN_RENDER_GID := 993
+
+export JELLYFIN_LXC_CONF := /etc/pve/lxc/$(JELLYFIN_CT).conf
+
 .PHONY: jellyfin-bootstrap
 jellyfin-bootstrap: jellyfin-verify
 
@@ -191,11 +196,6 @@ jellyfin-follow:
 	@echo "🚧 Jellyfin log follow not implemented yet"; \
 	exit 1;
 
-.PHONY: jellyfin-gpu-verify
-jellyfin-gpu-verify:
-	@echo "❌ Jellyfin GPU verification not implemented yet" >&2
-	@exit 1
-
 .PHONY: jellyfin-verify
 jellyfin-verify: jellyfin-ct-configure
 	@[ "$(VERBOSE)" -lt "1" ] || \
@@ -268,7 +268,7 @@ jellyfin-template-verify:
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Template available"
 
 .PHONY: jellyfin-mounts-configure
-jellyfin-mounts-configure: jellyfin-ct-create
+jellyfin-mounts-configure: jellyfin-gpu-configure
 	@[ "$(VERBOSE)" -lt "1" ] || echo "📎 Configuring Jellyfin mounts..."
 	@cfg="$$($(run_as_root) pct config $(JELLYFIN_CT))"; \
 	echo "$$cfg" | grep -Fqx "mp0: $(JELLYFIN_MP0)" || \
@@ -322,7 +322,7 @@ jellyfin-compose-render: jellyfin-docker-install ensure-state-dirs
 
 
 .PHONY: jellyfin-compose-up
-jellyfin-compose-up: jellyfin-compose-render
+jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🚀 Starting Jellyfin..."
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
 		cd "$(JELLYFIN_COMPOSE_DIR)" && \
@@ -370,3 +370,99 @@ jellyfin-service-verify: jellyfin-compose-up
 
 	@[ "$(VERBOSE)" -lt "1" ] || \
 		echo "✅ Jellyfin service verified"
+
+.PHONY: jellyfin-gpu-configure
+jellyfin-gpu-configure: jellyfin-ct-create $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
+	@[ "$(VERBOSE)" -lt "1" ] || \
+		echo "🎮 Configuring Jellyfin GPU passthrough..."
+
+	@grep -q '^root:44:1$$' /etc/subgid || { \
+		echo "❌ Missing root:44:1 in /etc/subgid"; \
+		exit 1; \
+	}
+
+	@grep -q '^root:993:1$$' /etc/subgid || { \
+		echo "❌ Missing root:993:1 in /etc/subgid"; \
+		exit 1; \
+	}
+
+	@conf="$(JELLYFIN_LXC_CONF)"; \
+		if $(run_as_root) grep -q '^lxc.idmap:' "$$conf" && \
+		! $(run_as_root) grep -Fqx 'lxc.idmap: u 0 100000 65536' "$$conf"; then \
+			[ "$(VERBOSE)" -lt "1" ] || \
+				echo "🔧 Repairing incomplete idmap configuration"; \
+			echo 'lxc.idmap: u 0 100000 65536' | \
+				$(run_as_root) tee -a "$$conf" >/dev/null; \
+		fi
+
+	@tmp="$$(mktemp)"; \
+	trap 'rm -f "$$tmp"' EXIT; \
+	printf '%s\n' \
+	'lxc.cgroup2.devices.allow: c 226:* rwm' \
+	'lxc.mount.entry: /dev/dri dev/dri none bind,optional,create=dir' \
+	'lxc.mount.entry: /dev/dri/card0 dev/dri/card0 none bind,optional,create=file' \
+	'lxc.mount.entry: /dev/dri/renderD128 dev/dri/renderD128 none bind,optional,create=file' \
+	'lxc.idmap: u 0 100000 65536' \
+	'lxc.idmap: g 0 100000 44' \
+	'lxc.idmap: g 44 44 1' \
+	'lxc.idmap: g 45 100045 948' \
+	'lxc.idmap: g 993 993 1' \
+	'lxc.idmap: g 994 100994 64542' \
+	> "$$tmp"; \
+	\
+	conf="$(JELLYFIN_LXC_CONF)"; \
+	changed=0; \
+	while IFS= read -r line; do \
+		$(run_as_root) grep -Fqx "$$line" "$$conf" || { \
+			echo "$$line" | $(run_as_root) tee -a "$$conf" >/dev/null; \
+			changed=1; \
+		}; \
+	done < "$$tmp"; \
+	\
+	if [ "$$changed" -eq 1 ]; then \
+		[ "$(VERBOSE)" -lt "1" ] || \
+			echo "🔄 Rebooting CT $(JELLYFIN_CT)"; \
+		$(run_as_root) pct reboot $(JELLYFIN_CT); \
+	fi
+
+	@[ "$(VERBOSE)" -lt "1" ] || \
+		echo "✅ Jellyfin GPU configured"
+
+
+.PHONY: jellyfin-gpu-verify
+jellyfin-gpu-verify: $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
+	@[ "$(VERBOSE)" -lt "1" ] || echo "🎮 Verifying Jellyfin GPU..."
+	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-configure.sh verify $(JELLYFIN_CT)
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
+		docker exec $(JELLYFIN_CONTAINER) \
+		test -c /dev/dri/renderD128
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin GPU verified"
+
+.PHONY: jellyfin-media-acl-configure
+jellyfin-media-acl-configure: $(INSTALL_PATH)/jellyfin-media-acl.sh | $(run_as_root)
+	@[ "$(VERBOSE)" -lt "1" ] || echo "ℹ️ Configuring Jellyfin media ACLs..."
+	@VERBOSE=$(VERBOSE) $(run_as_root) $(INSTALL_PATH)/jellyfin-media-acl.sh configure \
+		--uid 100000 \
+		--dataset tank/share \
+		--movies "$(JELLYFIN_MP_MOVIES)" \
+		--jam "$(JELLYFIN_MP_JAM)" \
+		--mp3s "$(JELLYFIN_MP_MP3S)"
+
+.PHONY: jellyfin-media-acl-verify
+jellyfin-media-acl-verify: $(INSTALL_PATH)/jellyfin-media-acl.sh | $(run_as_root)
+	@[ "$(VERBOSE)" -lt "1" ] || echo "ℹ️ Verifying Jellyfin media ACLs..."
+	@VERBOSE=$(VERBOSE) $(run_as_root) $(INSTALL_PATH)/jellyfin-media-acl.sh verify \
+		--uid 100000 \
+		--dataset tank/share \
+		--movies "$(JELLYFIN_MP_MOVIES)" \
+		--jam "$(JELLYFIN_MP_JAM)" \
+		--mp3s "$(JELLYFIN_MP_MP3S)"
+
+.PHONY: jellyfin-media-acl-converge
+jellyfin-media-acl-converge: jellyfin-media-acl-configure
+	@VERBOSE=$(VERBOSE) $(run_as_root) $(INSTALL_PATH)/jellyfin-media-acl.sh verify \
+		--uid 100000 \
+		--dataset tank/share \
+		--movies "$(JELLYFIN_MP_MOVIES)" \
+		--jam "$(JELLYFIN_MP_JAM)" \
+		--mp3s "$(JELLYFIN_MP_MP3S)"
