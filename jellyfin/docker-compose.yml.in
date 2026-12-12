@@ -18,7 +18,7 @@ services:
     volumes:
       - /srv/jellyfin/config:/config
       - /srv/jellyfin/cache:/cache
-
+      - /srv/jellyfin/iptv:/iptv:ro
       - /media/Movies:/media/Movies:ro
       - /media/JAM:/media/JAM:ro
       - /media/MP3s:/media/MP3s:ro
