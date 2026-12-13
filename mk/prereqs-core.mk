@@ -3,43 +3,42 @@
 # prereqs-run, prereqs-ok, stamping, apt group install
 # ------------------------------------------------------------
 
-prereqs-run: $(PREREQS_SOURCES) ensure-state-dirs
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Running prereqs checks"; fi; \
-	$(call ensure_host_default_route)
-	@$(call ensure_bootstrap_dns)
-	@$(call prereqs_tailscale_repo_verify)
-	@$(call prereqs_dns_warm)
-	@$(call prereqs_tailscale_install)
-	@$(call prereqs_dns_warm_verify)
-	@$(call prereqs_docs_verify)
-	@$(call prereqs_public_dns_verify)
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📦 Installing prerequisite tools"; fi; \
-	$(call apt_install_group,$(PREREQS_PACKAGES))
-	@sh -c '\
-		NFT_BIN=""; \
-		for candidate in /usr/sbin/nft /sbin/nft $$(command -v nft 2>/dev/null); do \
-			if [ -x "$$candidate" ]; then \
-				NFT_BIN="$$candidate"; \
-				break; \
-			fi; \
-		done; \
-		if [ -n "$$NFT_BIN" ] && "$$NFT_BIN" --version >/dev/null 2>&1; then \
-			if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ nft present ($$("$$NFT_BIN" --version))"; fi; \
-		else \
-			echo "❌ nft missing or invalid version"; \
-			exit 1; \
-		fi \
-	'
+.PHONY: prereqs-run prereqs-ok reset-prereqs
+.PHONY: prereqs-network-deps prereqs-system-deps
 
-prereqs-ok:
-	@if [ -f "$(STAMP_PREREQS_OK)" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "⏩ prereqs-ok fast-path"; \
+# Shared prerequisite execution body.
+# Used by explicit execution and source-aware stamp generation.
+# Each recipe line retains its own shell to preserve exit semantics.
+define PREREQS_RUN_RECIPE
+	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Running prereqs checks"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📦 Installing prerequisite tools"; fi
+	@$(call apt_install_group,$(PREREQS_PACKAGES))
+	@sh -c '\
+	NFT_BIN=""; \
+	for candidate in /usr/sbin/nft /sbin/nft $$(command -v nft 2>/dev/null); do \
+		if [ -x "$$candidate" ]; then \
+			NFT_BIN="$$candidate"; \
+			break; \
 		fi; \
-		exit 0; \
-	fi; \
-	$(call prereqs-run)
-	@echo "ok" | $(run_as_root) tee "$(STAMP_PREREQS_OK)" >/dev/null
+	done; \
+	if [ -n "$$NFT_BIN" ] && "$$NFT_BIN" --version >/dev/null 2>&1; then \
+		if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ nft present ($$("$$NFT_BIN" --version))"; fi; \
+	else \
+		echo "❌ nft missing or invalid version"; \
+		exit 1; \
+	fi \
+	'
+endef
+
+prereqs-run: $(PREREQS_SOURCES) | prereqs-ok
+	$(PREREQS_RUN_RECIPE)
+
+prereqs-ok: $(STAMP_PREREQS_OK)
+
+$(STAMP_PREREQS_OK): $(PREREQS_SOURCES) | ensure-state-dirs
+	@$(run_as_root) rm -f "$@"
+	$(PREREQS_RUN_RECIPE)
+	@printf 'ok\n' | $(run_as_root) tee "$@" >/dev/null
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "✅ prereqs-ok complete"; \
 	fi

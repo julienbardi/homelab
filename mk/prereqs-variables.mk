@@ -26,7 +26,9 @@ PREREQS_PACKAGES := \
 PREREQS_SOURCES := \
 	mk/00_prereqs.mk \
 	mk/20_deps.mk \
-	mk/71_dns-warm.mk
+	mk/71_dns-warm.mk \
+	mk/prereqs-variables.mk \
+	mk/prereqs-core.mk
 
 TAILSCALE_KEYRING := /usr/share/keyrings/tailscale-archive-keyring.gpg
 TAILSCALE_KEY_URL := https://pkgs.tailscale.com/stable/debian/bookworm.noarmor.gpg
@@ -34,3 +36,7 @@ TAILSCALE_REPO_FILE := /etc/apt/sources.list.d/tailscale.list
 TAILSCALE_REPO_LINE := deb [signed-by=$(TAILSCALE_KEYRING)] https://pkgs.tailscale.com/stable/debian bookworm main
 
 PYTHON_MIN ?= 3.11.2
+
+# Prerequisite convergence stamp.
+# Defined before prereqs-core.mk is parsed.
+STAMP_PREREQS_OK := $(STAMP_DIR_ROOT)/prereqs-ok.stamp
