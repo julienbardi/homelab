@@ -12,7 +12,11 @@ die() {
 }
 
 pr="${1:-}"
-[[ "$pr" =~ ^[1-9][0-9]*$ ]] || die "Usage: pr-cleanup.sh <PR-number>"
+
+if [[ -n "$pr" ]]; then
+	[[ "$pr" =~ ^[1-9][0-9]*$ ]] ||
+		die "Invalid PR number: $pr"
+fi
 
 dry_run="${DRY_RUN:-0}"
 [[ "$dry_run" == 0 || "$dry_run" == 1 ]] ||
@@ -45,6 +49,31 @@ case "$origin" in
 		die "Git origin does not match GitHub repository"
 		;;
 esac
+
+# Resolve an omitted PR number from the current feature branch.
+if [[ -z "$pr" ]]; then
+	current=$(git branch --show-current)
+
+	[[ -n "$current" ]] ||
+		die "Detached HEAD: specify PR=<number>"
+
+	[[ "$current" != main && "$current" != master ]] ||
+		die "On $current: specify PR=<number>"
+
+	pr=$(gh pr list \
+		-R "$repo" \
+		--state merged \
+		--head "$current" \
+		--limit 100 \
+		--json number \
+		--jq '.[].number') ||
+		die "Cannot retrieve merged PRs"
+
+	[[ "$pr" =~ ^[1-9][0-9]*$ ]] ||
+		die "No unique merged PR found for $current; specify PR=<number>"
+
+	echo "🔍 Automatically selected PR #$pr"
+fi
 
 state=$(gh pr view "$pr" -R "$repo" --json state --jq '.state') ||
 	die "Cannot retrieve PR"
@@ -87,13 +116,24 @@ echo "🔍 PR #$pr in $repo"
 echo "   Base: $base"
 echo "   Feature: $head"
 
-# Fetching is intentionally skipped in dry-run mode.
-if [[ "$dry_run" == 0 ]]; then
-	git fetch --prune origin
-fi
+# Dry-run verifies the remote base without modifying local Git refs.
+# Normal execution fetches and verifies commit ancestry locally.
+if [[ "$dry_run" == 1 ]]; then
+	remote_base=$(git ls-remote --exit-code origin "refs/heads/$base" | cut -f1) ||
+		die "Cannot resolve remote base branch"
 
-git merge-base --is-ancestor "$merge" "origin/$base" ||
-	die "Merge commit not present on origin/$base"
+	[[ -n "$remote_base" ]] ||
+		die "Remote base branch is missing"
+
+	# GitHub must report the PR as merged into this repository.
+	# The merge commit need not equal the current base tip.
+	echo "🧪 Remote base verified: $base"
+else
+	git fetch --prune origin
+
+	git merge-base --is-ancestor "$merge" "origin/$base" ||
+		die "Merge commit not present on origin/$base"
+fi
 
 local_tip=$(git rev-parse --verify "refs/heads/$head" 2>/dev/null || true)
 remote_tip=$(git ls-remote --heads origin "refs/heads/$head" | cut -f1)
