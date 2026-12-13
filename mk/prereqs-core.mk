@@ -35,6 +35,7 @@ prereqs-run: $(PREREQS_SOURCES) | prereqs-ok
 
 prereqs-ok: $(STAMP_PREREQS_OK)
 
+.DELETE_ON_ERROR: $(STAMP_PREREQS_OK)
 $(STAMP_PREREQS_OK): $(PREREQS_SOURCES) | ensure-state-dirs
 	@$(run_as_root) rm -f "$@"
 	$(PREREQS_RUN_RECIPE)
