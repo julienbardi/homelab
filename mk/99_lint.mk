@@ -96,7 +96,8 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-sema
 	check-control-plane-reasoning \
 	check-exec-surface \
 	lint-sensitive \
-	lint-paths
+	lint-paths \
+	wireguard-exposed-fingerprints-verify
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "✅ All checks passed (strict mode)."; \
 	fi

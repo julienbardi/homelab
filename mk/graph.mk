@@ -111,6 +111,7 @@ include $(REPO_ROOT)/mk/90_dns-health.mk
 include $(REPO_ROOT)/mk/90_help.mk
 include $(REPO_ROOT)/mk/90_converge.mk
 include $(REPO_ROOT)/mk/90_systemd.mk
+include $(REPO_ROOT)/mk/91_security-audit.mk
 include $(REPO_ROOT)/mk/95_status.mk
 include $(REPO_ROOT)/mk/95_watchdog.mk
 include $(REPO_ROOT)/mk/99_lint.mk

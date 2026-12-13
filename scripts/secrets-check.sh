@@ -35,14 +35,13 @@ errors=0
 # ------------------------------------------------------------
 tmp_sig="$(mktemp)"
 trap 'rm -f "$tmp_sig"' EXIT
-cat <<'EOF' > "$tmp_sig"
------BEGIN RSA PRIVATE KEY-----
------BEGIN OPENSSH PRIVATE KEY-----
------BEGIN EC PRIVATE KEY-----
------BEGIN DSA PRIVATE KEY-----
------BEGIN PGP PRIVATE KEY BLOCK-----
-age-secret-key-
-EOF
+{
+	for type in RSA OPENSSH EC DSA; do
+		printf '%s\n' "-----BEGIN ${type} PRIVATE KEY-----"
+	done
+	printf '%s\n' "-----BEGIN PGP PRIVATE KEY BLOCK-----"
+	printf '%s%s\n' 'age-secret-' 'key-'
+} > "$tmp_sig"
 
 # ------------------------------------------------------------
 # 2. Iterate over git-tracked files WITHOUT pipes (BusyBox-safe)
