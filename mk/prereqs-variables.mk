@@ -11,6 +11,7 @@ PREREQS_PACKAGES := \
 	shellcheck \
 	codespell \
 	ripgrep \
+	gh \
 	ethtool \
 	ndppd \
 	wireguard-tools \
