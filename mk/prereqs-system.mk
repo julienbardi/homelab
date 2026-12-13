@@ -42,16 +42,33 @@ install-ssh-config: prereqs-operator-ssh-key
 
 .PHONY: prereqs-python-venv-verify
 prereqs-python-venv-verify:
-	@python3 -c 'import venv' >/dev/null 2>&1 || { \
-		echo "❌ python3-venv missing"; exit 1; }
+	@$(PYTHON) -c 'import sys; required=tuple(map(int, "$(PYTHON_MIN)".split("."))); sys.exit(0 if sys.version_info[:len(required)] >= required else 1)' || { \
+		echo "❌ Python version below $(PYTHON_MIN)"; \
+		exit 1; \
+	}
+	@tmp=$$(mktemp -d); \
+	trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; \
+	$(PYTHON) -m venv "$$tmp/venv" || exit 1; \
+	"$$tmp/venv/bin/python" -m pip --version >/dev/null 2>&1 || { \
+		echo "❌ Python venv pip bootstrap unavailable"; \
+		exit 1; \
+	}
 
 .PHONY: prereqs-python-venv
 prereqs-python-venv:
-	@python3 -c 'import sys,importlib,pkgutil; min_ver=tuple(int(p) for p in "$(PYTHON_MIN)".split(".")); ver=tuple(sys.version_info[:len(min_ver)]); has_venv=(importlib.util.find_spec("venv") is not None); sys.exit(0 if ver>=min_ver and has_venv else 1)' >/dev/null 2>&1 || { \
-	$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv; \
+	@$(PYTHON) -c 'import sys; required=tuple(map(int, "$(PYTHON_MIN)".split("."))); sys.exit(0 if sys.version_info[:len(required)] >= required else 1)' || { \
+		echo "❌ Python version below $(PYTHON_MIN)"; \
+		exit 1; \
+	}
+	@dpkg-query -W -f='$${db:Status-Abbrev}' python3-venv 2>/dev/null | grep -q '^ii' || { \
+		$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv; \
+	}
+	@$(PYTHON) -m venv --help >/dev/null 2>&1 || { \
+		echo "❌ Python venv module unavailable"; \
+		exit 1; \
 	}
 
-:PHONY: prereqs-helper-scripts
+.PHONY: prereqs-helper-scripts
 prereqs-helper-scripts:
 	@$(run_as_root) sh -c '\
 		install -d -m 0755 "$(INSTALL_PATH)"; \
