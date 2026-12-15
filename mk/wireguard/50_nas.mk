@@ -46,11 +46,22 @@ wg-down-nas:
 				$(INSTALL_PATH)/wgctl.sh nas down
 
 wg7-validate:
-		@echo "🔍 [wg7] Step 1/5 — checking wg7 interface on NAS..."; \
+		@echo "🔍 [wg7] Step 1/6 — checking wg7 interface on NAS..."; \
 		$(WG_SUDO) wg show wg7 >/dev/null 2>&1 \
 				&& echo "   ✅ wg7 interface present" \
 				|| { echo "   ❌ wg7 interface missing — run: make wg-install-nas"; exit 1; }; \
-		echo "🔍 [wg7] Step 2/5 — IPv4 connectivity..."; \
+		echo "🔍 [wg7] Step 2/6 — kernel peers match declared config peers..."; \
+		conf_peers="$$(awk '/^\[Peer\]/{p=1} p&&/^PublicKey/{sub(/^PublicKey *= */,""); print; p=0}' "$(WG_OUTPUT_ROUTER)/wg7.conf")"; \
+		live_peers="$$( $(WG_SUDO) wg show wg7 peers )"; \
+		missing=0; \
+		for k in $$conf_peers; do \
+				case " $$live_peers " in *" $$k "*) ;; *) echo "   ❌ config peer missing from kernel: $$k"; missing=1 ;; esac; \
+		done; \
+		for k in $$live_peers; do \
+				case " $$conf_peers " in *" $$k "*) ;; *) echo "   ❌ stale kernel peer not in config: $$k"; missing=1 ;; esac; \
+		done; \
+		[ "$$missing" -eq 0 ] && echo "   ✅ peer set converged ($(echo "$$conf_peers" | wc -w) peers)" || exit 1; \
+		echo "🔍 [wg7] Step 3/6 — IPv4 connectivity..."; \
 		wg7_ip="$$( $(WG_SUDO) wg show wg7 2>/dev/null | awk '/address:/{print $$2}' | cut -d/ -f1 )"; \
 		if [ -n "$$wg7_ip" ]; then \
 				ping -c2 -W2 "$$wg7_ip" >/dev/null 2>&1 \
@@ -59,13 +70,15 @@ wg7-validate:
 		else \
 				echo "   ⚠️  wg7 has no assigned IP address"; \
 		fi; \
-		echo "🔍 [wg7] Step 3/5 — NAS eth0 global IPv6..."; \
+		echo "🔍 [wg7] Step 4/6 — NAS eth0 global IPv6..."; \
 		$(WG_SUDO) ip -6 addr show dev eth0 scope global | grep -q 'inet6' \
 				&& echo "   ✅ NAS eth0 has a global IPv6 address" \
 				|| echo "   ❌ NAS eth0 has NO global IPv6"; \
-		echo "🔍 [wg7] Step 4/5 — nftables NAT66 rule..."; \
+		echo "🔍 [wg7] Step 5/6 — nftables NAT66 rule..."; \
 		$(WG_SUDO) nft list chain ip6 homelab_nat6 postrouting 2>/dev/null | grep -q 'masquerade' \
 				&& echo "   ✅ homelab_nat6 masquerade rule active" \
 				|| echo "   ❌ homelab_nat6 masquerade not loaded"; \
-		echo "🔍 [wg7] Step 5/5 — outbound IPv6 reachability..."; \
-		curl -6 -s --max-time 5 https://ifconfig.io >
+		echo "🔍 [wg7] Step 6/6 — outbound IPv6 reachability..."; \
+		curl -6 -s --max-time 5 https://ifconfig.io >/dev/null 2>&1 ``
+				&& echo "   ✅ NAS has outbound IPv6" ``
+				|| echo "   ⚠️  NAS outbound IPv6 unreachable"; `
