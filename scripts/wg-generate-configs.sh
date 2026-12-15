@@ -360,6 +360,14 @@ AllowedIPs = ${ROUTER_ALLOWEDIPS}"
 
     install_content "$OUTPUT_DIR/peer-map.tsv" "0644" < "$peer_map_tmp"
     [[ -n "${peer_map_tmp:-}" ]] && rm -f "$peer_map_tmp"
+
+    # Guard: the router firewall generator consumes peer-map.tsv; an empty
+    # map would silently emit a firewall that drops all WG ingress.
+    if [[ ! -s "$OUTPUT_DIR/peer-map.tsv" ]] \
+        || [[ "$(wc -l < "$OUTPUT_DIR/peer-map.tsv")" -le 1 ]]; then
+        echo "❌ peer-map.tsv is empty — check clients.tsv and IF_ENABLED" >&2
+        exit 1
+    fi
 }
 
 # --- 4. Firewall Generation -------------------------------------------------
