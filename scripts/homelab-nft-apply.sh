@@ -32,6 +32,17 @@ run_as_root install -d -o root -g root -m 0755 "$HOMELAB_NFT_ETC_DIR"
 log "🔍 Validating nft ruleset..."
 run_as_root nft -c -f "$HOMELAB_NFT_RULESET"
 
+# The ruleset is written additively (no flush statements inside, to spare
+# netbird tables). Without removing our own tables first, every apply would
+# stack a duplicate copy of every sr:* rule. Delete only the homelab-owned
+# tables, then reload — this makes repeated applies idempotent.
+for tbl in "inet homelab_filter" "ip homelab_nat" "ip6 homelab_nat6"; do
+    if run_as_root nft list table $tbl >/dev/null 2>&1; then
+        log "🗑️ Removing stale table: $tbl"
+        run_as_root nft delete table $tbl
+    fi
+done
+
 log "🚀 Applying nft ruleset atomically..."
 run_as_root nft -f "$HOMELAB_NFT_RULESET"
 
