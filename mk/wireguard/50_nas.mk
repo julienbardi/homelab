@@ -60,20 +60,28 @@ wg7-validate:
 		for k in $$live_peers; do \
 				case " $$conf_peers " in *" $$k "*) ;; *) echo "   ❌ stale kernel peer not in config: $$k"; missing=1 ;; esac; \
 		done; \
-		[ "$$missing" -eq 0 ] && echo "   ✅ peer set converged ($(echo "$$conf_peers" | wc -w) peers)" || exit 1; \
+		[ "$$missing" -eq 0 ] && echo "   ✅ peer set converged ($$(printf '%s' "$$conf_peers" | wc -w) peers)" || exit 1; \
 		echo "🔍 [wg7] Step 3/6 — IPv4 connectivity..."; \
-		wg7_ip="$$( $(WG_SUDO) wg show wg7 2>/dev/null | awk '/address:/{print $$2}' | cut -d/ -f1 )"; \
+		wg7_ip="$$( $(WG_SUDO) ip -4 addr show dev wg7 2>/dev/null | awk '/inet /{print $$2}' | cut -d/ -f1 )"; \
 		if [ -n "$$wg7_ip" ]; then \
 				ping -c2 -W2 "$$wg7_ip" >/dev/null 2>&1 \
-						&& echo "   ✅ wg7 IPv4 self-ping OK" \
-						|| echo "   ⚠️  wg7 IPv4 self-ping failed"; \
+						&& echo "   ✅ wg7 IPv4 self-ping OK ($$wg7_ip)" \
+						|| echo "   ⚠️  wg7 IPv4 self-ping failed ($$wg7_ip)"; \
 		else \
-				echo "   ⚠️  wg7 has no assigned IP address"; \
+				echo "   ⚠️  wg7 has no assigned IPv4 address"; \
 		fi; \
-		echo "🔍 [wg7] Step 4/6 — NAS eth0 global IPv6..."; \
-		$(WG_SUDO) ip -6 addr show dev eth0 scope global | grep -q 'inet6' \
-				&& echo "   ✅ NAS eth0 has a global IPv6 address" \
-				|| echo "   ❌ NAS eth0 has NO global IPv6"; \
+		echo "🔍 [wg7] Step 4/6 — NAS primary interface global IPv6..."; \
+		nas_if=""; \
+		for cand in vmbr0 eth0 bond0 nic0; do \
+				if $(WG_SUDO) ip link show dev $$cand >/dev/null 2>&1; then nas_if=$$cand; break; fi; \
+		done; \
+		if [ -n "$$nas_if" ] && $(WG_SUDO) ip -6 addr show dev $$nas_if scope global | grep -q 'inet6'; then \
+				echo "   ✅ NAS $$nas_if has a global IPv6 address"; \
+		elif $(WG_SUDO) ip -6 addr show scope global 2>/dev/null | grep -q 'inet6'; then \
+				echo "   ⚠️  $$nas_if has no global IPv6, but another interface does"; \
+		else \
+				echo "   ❌ NAS has NO global IPv6 on any interface"; \
+		fi; \
 		echo "🔍 [wg7] Step 5/6 — nftables NAT66 rule..."; \
 		$(WG_SUDO) nft list chain ip6 homelab_nat6 postrouting 2>/dev/null | grep -q 'masquerade' \
 				&& echo "   ✅ homelab_nat6 masquerade rule active" \
