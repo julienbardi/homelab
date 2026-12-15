@@ -12,7 +12,10 @@ ExecStartPre=/usr/bin/install -d -m 0750 -o unbound -g unbound /var/lib/unbound
 ExecStart=/usr/sbin/unbound -d -c /etc/unbound/unbound.conf
 
 Restart=on-failure
-RestartSec=2
+# Avoid the pathological 3s crash-loop seen when a bound address is missing
+# at boot (21k+ restarts before ip-freebind); degrade gently instead.
+RestartSec=15
+StartLimitBurst=5
 
 [Install]
 WantedBy=multi-user.target
