@@ -169,7 +169,7 @@ do_up() {
             [[ -e "$f" ]] || continue
             if ip link show "$(basename "$f" .conf)" >/dev/null 2>&1; then
                 # Already up — re-sync with possibly updated config (new peers etc.)
-                sudo bash -c "wg syncconf $(basename "$f" .conf) <(wg-quick strip "$f")" || true
+                sudo bash -c "wg syncconf '$(basename "$f" .conf)' <(wg-quick strip '$f')" || true
             else
                 sudo wg-quick up "$f" 2>/dev/null || true
             fi
