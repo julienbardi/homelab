@@ -307,6 +307,8 @@ DNS = $(
 )
 $( if [[ "$os" == "windows" && "${IF_HOST[$iface]}" == "router" ]]; then
        printf "Table = auto"
+   elif [[ "$os" == "windows" && "${IF_HOST[$iface]}" == "nas" && "$acc" == "full" ]]; then
+       printf "Table = auto"
    elif [[ "$os" == "windows" && "${IF_HOST[$iface]}" == "nas" ]]; then
        printf "Table = off"
    fi )
