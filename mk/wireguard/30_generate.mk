@@ -57,7 +57,7 @@ wg-add-peer: secrets-ready
 	printf '\nwireguard_psk_%s: %s\n' "$$(printf '%s' '$(NAME)' | tr '-' '_')" "$$PSK" >> "$$PLAIN"; \
 	( cd /tmp && $(SOPS_BIN) -e --age "$(SOPS_AGE_PUBKEY_EXPECTED)" --input-type yaml --output-type yaml "$$PLAIN" ) > "$$ENC"; \
 	[ -s "$$ENC" ] || { echo "❌ Encryption produced empty output — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
-	$(SOPS_BIN) -d "$$ENC" >/dev/null || { echo "❌ Encrypted output failed validation — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	$(SOPS_BIN) -d --output-type yaml "$$ENC" >/dev/null || { echo "❌ Encrypted output failed validation — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
 	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
 	mv -f "$$ENC" "$(SECRETS_FILE)"; \
 	printf '%s\t%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(DEV)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
