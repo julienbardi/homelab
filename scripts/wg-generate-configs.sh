@@ -401,10 +401,14 @@ CT_LINE="$(iptables -S FORWARD 2>/dev/null | awk '/ctstate ESTABLISHED,RELATED/ 
 if [ -z "$CT_LINE" ]; then CT_LINE=1; fi
 
 # Insert WG rules immediately after conntrack
-iptables -C FORWARD -i wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD $((CT_LINE+1)) -i wgs1 -j ACCEPT
-iptables -C FORWARD -o wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD $((CT_LINE+2)) -o wgs1 -j ACCEPT
-iptables -C FORWARD -i wgs1 -o br0 -j ACCEPT 2>/dev/null || iptables -I FORWARD $((CT_LINE+3)) -i wgs1 -o br0 -j ACCEPT
-iptables -C FORWARD -i br0 -o wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD $((CT_LINE+4)) -i br0 -o wgs1 -j ACCEPT
+# Zone rules: tunnel egress and LAN->tunnel initiation.
+# NO blanket '-i wgs1 -j ACCEPT' or '-i wgs1 -o br0 -j ACCEPT':
+# iptables evaluates first-match, so a blanket accept would shadow the
+# per-peer access profiles emitted below (e.g. let a dns-only peer reach
+# the whole LAN). Unmatched WG ingress is denied by the terminal DROP
+# emitted after the per-peer rules.
+iptables -C FORWARD -o wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD $((CT_LINE+1)) -o wgs1 -j ACCEPT
+iptables -C FORWARD -i br0 -o wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD $((CT_LINE+2)) -i br0 -o wgs1 -j ACCEPT
 EOF
 )
 
@@ -442,6 +446,11 @@ EOF
             fi
         done < <(grep -vE '^(#|pubkey)' "$peer_map_local" || true)
     done
+
+    # Terminal deny: anything from WG ingress that no per-peer rule matched
+    # is dropped (fail-closed). Counter keeps the chain observable.
+    buffer+=$'\n'"iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null || iptables -A FORWARD -i wgs1 -j DROP"
+    buffer+=$'\n'"ip6tables -C FORWARD -i wgs1 -j DROP 2>/dev/null || ip6tables -A FORWARD -i wgs1 -j DROP"
 
     printf "%s\n" "$buffer" > "$tmp"
 

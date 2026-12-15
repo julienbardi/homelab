@@ -12,9 +12,10 @@ ip link show wgs1 >/dev/null 2>&1 || {
 # Basic State Tracking
 iptables -C FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 ip6tables -C FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || ip6tables -I FORWARD 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-# Allow all traffic in/out of wgs1 (ASUSWRT zone integration)
-iptables -C FORWARD -i wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i wgs1 -j ACCEPT
+# Zone rules: tunnel egress and LAN->tunnel initiation.
+# No blanket -i wgs1 accept (see generator rationale); unmatched WG ingress drops below.
 iptables -C FORWARD -o wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -o wgs1 -j ACCEPT
+iptables -C FORWARD -i br0 -o wgs1 -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i br0 -o wgs1 -j ACCEPT
 # --- wgs1 (Port 51819) ---
 iptables -C INPUT -p udp --dport 51819 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p udp --dport 51819 -j ACCEPT
 ip6tables -C INPUT -p udp --dport 51819 -j ACCEPT 2>/dev/null || ip6tables -I INPUT 1 -p udp --dport 51819 -j ACCEPT
@@ -73,6 +74,10 @@ ip6tables -C FORWARD -i wgs1 -s fd89:7a3b:42c0:101::655f/128 -d fd89:7a3b:42c0::
 iptables -t nat -C POSTROUTING -s 10.89.101.95/32 -j MASQUERADE 2>/dev/null || iptables -t nat -I POSTROUTING -s 10.89.101.95/32 -j MASQUERADE
 iptables -C FORWARD -i wgs1 -s 10.89.101.95/32 ! -d 10.89.12.0/24 -j ACCEPT 2>/dev/null || iptables -I FORWARD 2 -i wgs1 -s 10.89.101.95/32 ! -d 10.89.12.0/24 -j ACCEPT
 ip6tables -C FORWARD -i wgs1 -s fd89:7a3b:42c0:101::655f/128 ! -d fd89:7a3b:42c0::/64 -j ACCEPT 2>/dev/null || ip6tables -I FORWARD 2 -i wgs1 -s fd89:7a3b:42c0:101::655f/128 ! -d fd89:7a3b:42c0::/64 -j ACCEPT
+
+# Terminal deny: unmatched WG ingress drops (fail-closed)
+iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null || iptables -A FORWARD -i wgs1 -j DROP
+ip6tables -C FORWARD -i wgs1 -j DROP 2>/dev/null || ip6tables -A FORWARD -i wgs1 -j DROP
 
 # ------------------------------------------------------------
 # Install IPv6 default route for WireGuard server (wgs1)
