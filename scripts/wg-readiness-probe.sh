@@ -117,6 +117,45 @@ if [ -n "$CONFIG_PUBKEY" ]; then
     fi
 fi
 
+# Step 6: Peer-set assertion — live kernel peers must match the config's
+# declared [Peer] sections. Drift (extra or missing peers) triggers redeploy.
+# Public keys are parsed from the config (safe: client configs contain server
+# pubkeys; the server's own PrivateKey line yields no PublicKey= match).
+LIVE_PEERS=""
+if [ "$TARGET_TYPE" = "router" ]; then
+    LIVE_PEERS=$($CMD_PREFIX "wg show $INTERFACE peers 2>/dev/null" || echo "")
+else
+    LIVE_PEERS=$(wg show "$INTERFACE" peers 2>/dev/null || echo "")
+fi
+# Convert all whitespace to single spaces so substring matching is separator-agnostic.
+LIVE_PEERS=$(printf '%s\n' "$LIVE_PEERS" | tr '\n\r\t' '   ')
+
+# Reuse the parser loop's CONFIG_PUBKEY result when no PrivateKey forced a
+# re-derivation; extract declared peer keys line-by-line to stay POSIX-safe.
+DECLARED_PEERS=""
+while IFS= read -r line; do
+    case "$line" in
+        PublicKey*)
+            key=$(printf '%s' "${line#*=}" | tr -d '[:space:]')
+            DECLARED_PEERS="$DECLARED_PEERS $key"
+            ;;
+    esac
+done < "$CONFIG_FILE"
+
+for key in $DECLARED_PEERS; do
+    case " $LIVE_PEERS " in
+        *" $key "*) ;;
+        *) echo "🔍 Peer drift on $INTERFACE: config peer not present in kernel"; exit 1 ;;
+    esac
+done
+# Detect kernel peers absent from the config (e.g. leftover enrollment).
+for key in $LIVE_PEERS; do
+    case " $DECLARED_PEERS " in
+        *" $key "*) ;;
+        *) echo "🔍 Peer drift on $INTERFACE: kernel peer not present in config"; exit 1 ;;
+    esac
+done
+
 # Step 5: Persist runtime status validation mapping if passing cleanly
 [ -d "$RUNTIME_STAMP_DIR" ] || mkdir -p "$RUNTIME_STAMP_DIR"
 echo "$EXPECTED_GEN" > "$RUNTIME_STAMP_FILE"

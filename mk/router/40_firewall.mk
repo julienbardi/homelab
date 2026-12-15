@@ -219,9 +219,10 @@ router-nat-install: router-install-scripts
 		} \
 	' "$(WG_INTERFACES_TSV)" >> "$(TMP_ROUTER_NAT)"
 
-	# 2b) Append global WG NAT rules (only once)
-	@echo "iptables -t nat -A POSTROUTING -s 10.89.101.0/24 -o eth0 -j MASQUERADE" >> "$(TMP_ROUTER_NAT)"
-	@echo "iptables -A HOMELAB_FWD -i wgs1 -o eth0 -j ACCEPT" >> "$(TMP_ROUTER_NAT)"
+	# 2b) Global WG NAT rules are emitted by the generated wg-firewall.sh
+	# (per-peer MASQUERADE in wg-generate-configs.sh); no static rules here.
+	# Legacy 10.89.101.0/24 MASQUERADE/FORWARD rules were removed — the live
+	# wgs1 subnet is 10.101.0.0/24 and wg-firewall.sh cleans up old rules.
 
 	# 3) Execute synchronization pipeline wrapping cleanup actions into immediate continuation
 	@{ \
