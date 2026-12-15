@@ -34,9 +34,9 @@ router-health: router-ssh-check router-bootstrap-primitives
 			echo "✖  WireGuard    UDP 51819 not listening"; \
 			exit 1; \
 		fi; \
-		if iptables -C FORWARD -i wgs1 -j ACCEPT 2>/dev/null && \
-		   iptables -C FORWARD -o wgs1 -j ACCEPT 2>/dev/null; then \
-			echo "✔  WireGuard    forwarding"; \
+		if iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null && \
+		   ! iptables -S FORWARD | grep -q -e -i.wgs1.-j.ACCEPT; then \
+			echo "✔  WireGuard    forwarding (per-peer model, fail-closed)"; \
 		else \
 			echo "✖  WireGuard    forwarding missing"; \
 			iptables -S FORWARD | grep wgs1 || true; \
