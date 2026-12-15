@@ -3,6 +3,7 @@
 # --------------------------------------------------------------------
 
 WG_OUTPUT_ROUTER := $(WG_ROOT)/output/router
+WG_OUTPUT_SERVER := $(WG_ROOT)/output/server
 WG_FIREWALL      := $(WG_OUTPUT_ROUTER)/wg-firewall.sh
 
 # Runtime-generated artifacts (not stored in git)
