@@ -1,0 +1,66 @@
+# NAS firewall hardening — staged default-deny plan
+
+> Status: **Tier 1 deployed (telemetry only).** Tiers 2–3 are proposals pending
+> telemetry data. Owner: Julien. Related review item: NAS nftables `policy accept`.
+
+## Background
+
+`scripts/homelab.nft` installs the `inet homelab_filter` table at priority 100,
+*i.e. after* NetBird's and Docker's tables. Base chains currently use
+`policy accept`, so any packet that matches no explicit rule is accepted. The
+WireGuard bit-model in `forward` is explicit and fail-closed (that lives in the
+router ruleset); the residual exposure is the NAS **host** input chain, where
+sources not enumerated below (Docker bridges, NetBird, future interfaces) can
+reach every listening port.
+
+## Tier 1 — Telemetry (deployed)
+
+A regular chain `nas_telemetry` is jumped to at the **end** of `input`
+(after every explicit accept, before policy-accept):
+
+- Counts packets that matched **no** explicit rule.
+- Rate-limited kernel log (`nas-unmatched-input:`, ≤10 msg/s) for klog/journal
+  ingestion without flooding.
+
+Nothing is blocked. Runtime telemetry:
+
+```bash
+sudo nft list chain inet homelab_filter nas_telemetry   # counter
+journalctl -k --grep nas-unmatched-input                 # samples
+```
+
+Collect ≥2 weeks across typical usage (Docker builds, NetBird mesh, VM backups,
+DSM/QNAP admin, WG roaming clients).
+
+## Tier 2 — Input default-deny (proposed)
+
+Change `input` policy to `drop`; convert the telemetry set into explicit
+drops/removals. Allowlist skeleton (must be reconciled with Tier-1 logs):
+
+- `iifname lo`, `ct state established,related`, ICMP(v6) incl. PMTUD
+- `eth0` from `10.89.12.0/24`, `fe80::/10`, `fd89:7a3b:42c0::/48`
+- `wg+` per-subnet accepts (already enumerated), `tailscale0` from
+  `100.64.0.0/10` / `fd7a:115c:a1e0::/48`
+- Service ports already enumerated: tcp 22/443/2222/9443/9999/445/3142,
+  udp 53/1900/3702/15335, WG handshake range 51420-51435, tailscale 41641,
+  WS-Discovery 3702
+- **Everything Tier-1 logs reveal** (Docker↔host plane, NetBird stub, DHCP renew,
+  mDNS/SSDP, bacula/proxmox backup traffic, etc.)
+
+`forward` and `output` policies **stay `accept`**:
+- forward is dominated by Docker bridge and NetBird flows that other tables
+  already govern; a drop policy here breaks bridges without adding security
+  (router enforces the fail-closed WG model, host is not an internet transit).
+- output allowlisting risks DNS/DNSSEC/bootstrap breakage for marginal gain.
+
+## Tier 3 — Forward default-deny per-bridge (deferred)
+
+Only after a per-Docker-network and per-bridge traffic inventory
+(`docker network ls`, bridge mapping, published-port audit). Explicitly out of
+scope until Tier 2 has been stable ≥1 month.
+
+## Safety rails (existing)
+
+- `nft -c` validation + `validate-nft.sh` before every apply
+- Atomic reload (homelab tables deleted then re-applied; NetBird/Docker untouched)
+- `homelab-nft-rollback.timer` auto-revert + `make nft-confirm` confirmation gate
