@@ -300,6 +300,20 @@ table inet homelab_filter {
         # UNBOUND → dnsdist replies
         iifname "lo" udp sport 15335 accept comment "sr:output-lo-dns-udp"
         iifname "lo" tcp sport 15335 accept comment "sr:output-lo-dns-tcp"
+
+        # Tier 1 telemetry: traffic that matched NO explicit input rule above
+        # lands here before policy-accept. Builds the allowlist inventory for
+        # the default-deny input policy (Tier 2) in docs/nas-firewall-hardening.md.
+        jump nas_telemetry
+    }
+
+    # Tier 1 telemetry: traffic falling through every input rule reaches
+    # here before policy-accept. Counting + rate-limited logging builds the
+    # inventory for the default-deny input policy (Tier 2) described in
+    # docs/nas-firewall-hardening.md.
+    chain nas_telemetry {
+        limit rate 10/second burst 20 packets counter log prefix "nas-unmatched-input: " flags all level warn
+        counter
     }
 }
 
