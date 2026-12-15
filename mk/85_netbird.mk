@@ -193,7 +193,7 @@ netbird-nuke:
 		$(NETBIRD_RESTART_STAMP)
 
 .PHONY: netbird-upgrade
-netbird-upgrade: docker-daemon
+netbird-upgrade: netbird-backup
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
 
 	@echo "⬇️ Pulling latest NetBird images..."
@@ -222,3 +222,14 @@ netbird-pve-exitnode: | $(run_as_root)
 	@$(run_as_root) sysctl \
 		net.ipv4.ip_forward=1 \
 		net.ipv6.conf.all.forwarding=1 >/dev/null
+
+.PHONY: netbird-backup
+netbird-backup: install-all
+	@docker info >/dev/null 2>&1 || { \
+		echo "❌ Docker daemon unavailable"; \
+		exit 1; \
+	}
+	@$(run_as_root) env \
+		SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)" \
+		SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" \
+		$(INSTALL_PATH)/netbird-backup.sh

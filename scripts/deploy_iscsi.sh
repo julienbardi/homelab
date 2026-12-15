@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# scripts/deploy_iscsi.sh
+# -------------------
+# Deploys and verifies the iSCSI game drive (zvol, backstore, target).
+
 set -euo pipefail
 
 # shellcheck disable=SC2034
@@ -10,7 +14,7 @@ source /usr/local/bin/common.sh
 ZVOL="tank/game-lun"
 BACKSTORE="gamebackend"
 TARGET="iqn.2026-09.ch.bardi:pve.game"
-INITIATOR="iqn.1991-05.com.microsoft:omen30l-20250504"
+INITIATOR="iqn.1991-05.com.microsoft:omen3090"
 
 LAN_NAS="${LAN_NAS:-10.89.12.4}"
 LAN6_NAS="${LAN6_NAS:-fd89:7a3b:42c0::4}"
@@ -229,13 +233,13 @@ fi
 if [ "$RECON_CREATED" -gt 0 ]; then
 
 	echo
-	echo "Next steps for operator (Windows: Omen30l-20250504):"
+	echo "Next steps for operator (Windows: omen30l):"
 	echo "  1. Open 'iSCSI Initiator' on Windows."
 	echo "  2. Go to 'Discovery' -> 'Add Portal' -> enter the PVE host IP address."
 	echo "  3. Go to 'Targets' -> select iqn.2026-09.ch.bardi:pve.game -> Connect."
-	echo "  4. Open 'Disk Management' -> initialize disk (GPT) -> create NTFS volume."
-	echo "  5. (Optional) Add PrimoCache L1/L2 caching."
+	echo " 4. Verify the existing game volume is online and accessible."
+	echo " 5. Do NOT initialize or format the existing disk."
 	echo
-	echo "Drive is now ready for use on Omen30l-20250504."
+	echo "Drive is now ready for use on omen30l."
 
 fi
