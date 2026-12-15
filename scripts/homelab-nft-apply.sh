@@ -37,9 +37,9 @@ run_as_root nft -c -f "$HOMELAB_NFT_RULESET"
 # stack a duplicate copy of every sr:* rule. Delete only the homelab-owned
 # tables, then reload — this makes repeated applies idempotent.
 for tbl in "inet homelab_filter" "ip homelab_nat" "ip6 homelab_nat6"; do
-    if run_as_root nft list table $tbl >/dev/null 2>&1; then
+    if run_as_root nft list table "$tbl" >/dev/null 2>&1; then
         log "🗑️ Removing stale table: $tbl"
-        run_as_root nft delete table $tbl
+        run_as_root nft delete table "$tbl"
     fi
 done
 
