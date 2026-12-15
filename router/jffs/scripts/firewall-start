@@ -99,15 +99,20 @@ if [ -x /jffs/scripts/wg-firewall.sh ]; then
     fi
 
     if ip link show wgs1 >/dev/null 2>&1; then
-        iptables -C FORWARD -i wgs1 -j ACCEPT 2>/dev/null || {
-            log "ERROR: missing FORWARD -i wgs1"
+        # Invariants: blanket -i wgs1 accept must NOT exist (it would shadow
+        # per-peer profiles); terminal DROP must exist (fail-closed).
+        if iptables -S FORWARD | grep -q -- '-i wgs1 -j ACCEPT$'; then
+            log "ERROR: blanket FORWARD -i wgs1 ACCEPT present"
             exit 1
-        }
-
-        iptables -C FORWARD -o wgs1 -j ACCEPT 2>/dev/null || {
-            log "ERROR: missing FORWARD -o wgs1"
+        fi
+        if ! iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null; then
+            log "ERROR: missing terminal FORWARD -i wgs1 DROP"
             exit 1
-        }
+        fi
+        if ! ip6tables -C FORWARD -i wgs1 -j DROP 2>/dev/null; then
+            log "ERROR: missing terminal FORWARD -i wgs1 DROP (IPv6)"
+            exit 1
+        fi
     fi
 fi
 
