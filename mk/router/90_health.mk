@@ -35,7 +35,7 @@ router-health: router-ssh-check router-bootstrap-primitives
 			exit 1; \
 		fi; \
 		if iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null && \
-		   ! iptables -S FORWARD | grep -q -- '-i wgs1 -j ACCEPT'; then \
+		   ! iptables -S FORWARD | grep -q -e -i.wgs1.-j.ACCEPT; then \
 			echo "✔  WireGuard    forwarding (per-peer model, fail-closed)"; \
 		else \
 			echo "✖  WireGuard    forwarding missing"; \
