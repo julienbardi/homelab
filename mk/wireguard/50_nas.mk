@@ -51,7 +51,7 @@ wg7-validate:
 				&& echo "   ✅ wg7 interface present" \
 				|| { echo "   ❌ wg7 interface missing — run: make wg-install-nas"; exit 1; }; \
 		echo "🔍 [wg7] Step 2/6 — kernel peers match declared config peers..."; \
-		conf_peers="$$(awk '/^\[Peer\]/{p=1} p&&/^PublicKey/{sub(/^PublicKey *= */,""); print; p=0}' "$(WG_OUTPUT_ROUTER)/wg7.conf")"; \
+		conf_peers="$$(awk '/^\[Peer\]/{p=1} p&&/^PublicKey/{sub(/^PublicKey *= */,""); print; p=0}' "$(WG_OUTPUT_SERVER)/wg7.conf")"; \
 		live_peers="$$( $(WG_SUDO) wg show wg7 peers )"; \
 		missing=0; \
 		for k in $$conf_peers; do \
