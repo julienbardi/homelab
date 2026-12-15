@@ -1,8 +1,8 @@
+#!/usr/bin/env bash
 # scripts/netbird-backup.sh
 # -------------------
 # Homelab control-plane script. See contracts.md for invariants.
 
-#!/usr/bin/env bash
 # Consistent encrypted NetBird backup. Run as root on pve.
 set -euo pipefail
 
