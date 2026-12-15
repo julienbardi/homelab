@@ -229,10 +229,11 @@ EOF
     # --- CLIENT GENERATION ---
     #
 # shellcheck disable=SC2034
-    while IFS=$'\t' read -r name dev os iface mode acc lan rest; do
+    while IFS=$'\t' read -r name dev os iface mode lan enabled rest; do
         # Trim whitespace
         name="$(echo "$name" | xargs)"
         iface="$(echo "$iface" | xargs)"
+        local acc="$mode"
 
         # Skip header, comments, or empty name/iface
         if [[ -z "$name" ]] || [[ "${name,,}" == "name" ]] || [[ "${iface,,}" == "iface" ]] || [[ "$name" == "#"* ]]; then
