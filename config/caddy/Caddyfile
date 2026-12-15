@@ -252,6 +252,34 @@ bardi.ch:8384 {
 		close
 	}
 
+	# --- 1. Allowed Jellyfin Traffic (LAN / NetBird / WireGuard) ---
+	@jellyfin_authorized {
+		host jellyfin.bardi.ch
+		remote_ip 10.89.12.0/24
+		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 100.64.0.0/10
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 10.7.0.0/24
+	}
+	reverse_proxy @jellyfin_authorized 10.89.12.24:8096 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Scheme https
+	}
+
+	# --- 2. Denied Jellyfin Traffic (Public WAN Fallback) ---
+	@jellyfin_denied {
+		host jellyfin.bardi.ch
+		not remote_ip 10.89.12.0/24
+		not remote_ip fd89:7a3b:42c0::/64
+		not remote_ip 100.64.0.0/10
+		not remote_ip fd89:7a3b:42c0::/48
+		not remote_ip 10.7.0.0/24
+	}
+	respond @jellyfin_denied "Forbidden" 403 {
+		close
+	}
+
 	# apt-cacher-ng (internal only)
 	@apt_internal {
 		host apt.bardi.ch
@@ -327,7 +355,8 @@ bardi.ch:8384 {
  netbird.bardi.ch \
  auth.bardi.ch \
  immich.bardi.ch \
- fast.bardi.ch
+ fast.bardi.ch \
+ jellyfin.bardi.ch
 
 	respond @unknown "Not Found" 404
 }
