@@ -127,7 +127,7 @@ wg-install-router: router-ensure-wg-module \
 		}; \
 		ssh "$(SSH_HOST_ROUTER)" "\
 			iptables -C FORWARD -i wgs1 -j DROP && \
-			! iptables -S FORWARD | grep -q -- '-i wgs1 -j ACCEPT\$' \
+			! iptables -S FORWARD | grep -q -- '-i wgs1 -j ACCEPT' \
 		" || { \
 			echo "❌ WireGuard firewall invariants not present after apply"; \
 			exit 1; \
