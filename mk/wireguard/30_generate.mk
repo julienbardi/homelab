@@ -50,11 +50,16 @@ wg-add-peer: secrets-ready
 	[ -n "$(NAME)" ] || { echo "usage: make wg-add-peer NAME=<peer-name> [DEV=laptop] [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]"; exit 1; }; \
 	grep -q "^$(NAME)$$(printf '\t')" "$(WG_ROOT)/input/clients.tsv" && { echo "❌ Peer $(NAME) already enrolled in clients.tsv"; exit 1; } || true; \
 	PSK="$$(wg genpsk)"; \
-	PLAIN="$$(mktemp /tmp/wg-add-peer.XXXXXX)"; \
-	trap 'shred -u "$$PLAIN"' EXIT; \
+	PLAIN="$$(mktemp /tmp/wg-add-peer.plain.XXXXXX)"; \
+	ENC="$$(mktemp /tmp/wg-add-peer.enc.XXXXXX)"; \
+	trap 'shred -u "$$PLAIN" "$$ENC"' EXIT; \
 	$(call WITH_SECRETS, $(SOPS_BIN) -d $(SECRETS_FILE)) > "$$PLAIN"; \
 	printf '\nwireguard_psk_%s: %s\n' "$$(printf '%s' '$(NAME)' | tr '-' '_')" "$$PSK" >> "$$PLAIN"; \
-	$(SOPS_BIN) -e --input-type yaml --output-type yaml "$$PLAIN" > "$(SECRETS_FILE)"; \
+	$(SOPS_BIN) -e --input-type yaml --output-type yaml "$$PLAIN" > "$$ENC"; \
+	[ -s "$$ENC" ] || { echo "❌ Encryption produced empty output — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	$(SOPS_BIN) -d "$$ENC" >/dev/null || { echo "❌ Encrypted output failed validation — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
+	mv -f "$$ENC" "$(SECRETS_FILE)"; \
 	printf '%s\t%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(DEV)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
 	unset PSK; \
 	echo "✅ Peer $(NAME) enrolled: PSK provisioned in SOPS, row appended to clients.tsv"; \
