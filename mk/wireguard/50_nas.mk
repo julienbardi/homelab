@@ -87,6 +87,6 @@ wg7-validate:
 				&& echo "   ✅ homelab_nat6 masquerade rule active" \
 				|| echo "   ❌ homelab_nat6 masquerade not loaded"; \
 		echo "🔍 [wg7] Step 6/6 — outbound IPv6 reachability..."; \
-		curl -6 -s --max-time 5 https://ifconfig.io >/dev/null 2>&1 ``
-				&& echo "   ✅ NAS has outbound IPv6" ``
-				|| echo "   ⚠️  NAS outbound IPv6 unreachable"; `
+		$(WG_SUDO) curl -6 -s --max-time 5 https://ifconfig.io >/dev/null 2>&1 \
+				&& echo "   ✅ NAS has outbound IPv6" \
+				|| echo "   ⚠️  NAS outbound IPv6 unreachable"; \
