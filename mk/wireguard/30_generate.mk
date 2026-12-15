@@ -52,7 +52,7 @@ wg-add-peer: secrets-ready
 	PSK="$$(wg genpsk)"; \
 	PLAIN="$$(mktemp /tmp/wg-add-peer.plain.XXXXXX)"; \
 	ENC="$$(mktemp /tmp/wg-add-peer.enc.XXXXXX)"; \
-	trap 'shred -u "$$PLAIN" "$$ENC"' EXIT; \
+	trap 'shred -u "$$PLAIN" 2>/dev/null || true; [ -f "$$ENC" ] && shred -u "$$ENC" 2>/dev/null || true' EXIT; \
 	$(call WITH_SECRETS, $(SOPS_BIN) -d $(SECRETS_FILE)) > "$$PLAIN"; \
 	printf '\nwireguard_psk_%s: %s\n' "$$(printf '%s' '$(NAME)' | tr '-' '_')" "$$PSK" >> "$$PLAIN"; \
 	( cd /tmp && $(SOPS_BIN) -e --age "$(SOPS_AGE_PUBKEY_EXPECTED)" --input-type yaml --output-type yaml "$$PLAIN" ) > "$$ENC"; \
