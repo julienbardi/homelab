@@ -40,6 +40,32 @@ wg-psk-check: secrets-ready
 	')
 
 # --------------------------------------------------------------------
+# Enroll a new WireGuard client: provisions PSK in SOPS and appends to clients.tsv
+# Usage: make wg-add-peer NAME=omen-julie-full [DEV=laptop] [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]
+# --------------------------------------------------------------------
+
+.PHONY: wg-add-peer
+wg-add-peer: secrets-ready
+	@set -euo pipefail; \
+	[ -n "$(NAME)" ] || { echo "usage: make wg-add-peer NAME=<peer-name> [DEV=laptop] [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]"; exit 1; }; \
+	grep -q "^$(NAME)$$(printf '\t')" "$(WG_ROOT)/input/clients.tsv" && { echo "❌ Peer $(NAME) already enrolled in clients.tsv"; exit 1; } || true; \
+	PSK="$$(wg genpsk)"; \
+	PLAIN="$$(mktemp /tmp/wg-add-peer.plain.XXXXXX)"; \
+	ENC="$$(mktemp /tmp/wg-add-peer.enc.XXXXXX)"; \
+	trap 'shred -u "$$PLAIN" 2>/dev/null || true; [ -f "$$ENC" ] && shred -u "$$ENC" 2>/dev/null || true' EXIT; \
+	$(call WITH_SECRETS, $(SOPS_BIN) -d $(SECRETS_FILE)) > "$$PLAIN"; \
+	printf '\nwireguard_psk_%s: %s\n' "$$(printf '%s' '$(NAME)' | tr '-' '_')" "$$PSK" >> "$$PLAIN"; \
+	( cd /tmp && $(SOPS_BIN) -e --age "$(SOPS_AGE_PUBKEY_EXPECTED)" --input-type yaml --output-type yaml "$$PLAIN" ) > "$$ENC"; \
+	[ -s "$$ENC" ] || { echo "❌ Encryption produced empty output — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	$(SOPS_BIN) -d --input-type yaml --output-type yaml "$$ENC" >/dev/null || { echo "❌ Encrypted output failed validation — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
+	mv -f "$$ENC" "$(SECRETS_FILE)"; \
+	printf '%s\t%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(DEV)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
+	unset PSK; \
+	echo "✅ Peer $(NAME) enrolled: PSK provisioned in SOPS, row appended to clients.tsv"; \
+	echo "👉 Next: make wg-generate"
+
+# --------------------------------------------------------------------
 # Render WireGuard PSKs from SOPS
 # SOPS is authoritative; /run/homelab/wireguard/psk is a generated runtime cache.
 # --------------------------------------------------------------------
