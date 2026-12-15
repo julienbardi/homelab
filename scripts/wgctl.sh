@@ -110,8 +110,9 @@ do_up() {
             echo '🔧 Applying WireGuard configuration'
             wg setconf wgs1 ${ROUTER_WG_DIR}/wgs1.conf
 
-            # Assign IPv4 server address
-            ip addr add 10.89.101.1/24 dev wgs1 2>/dev/null || true
+            # Assign IPv4 server address (current wgs1 subnet; legacy
+            # 10.89.101.1/24 no longer used — wg-firewall.sh prunes it)
+            ip addr add 10.101.0.1/24 dev wgs1 2>/dev/null || true
 
             /jffs/scripts/dhcp6c-state
 
