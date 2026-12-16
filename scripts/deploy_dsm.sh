@@ -85,6 +85,14 @@ SID=$(
     true
 )
 
+# DSM 7 CSRF token, required for mutating Core API calls (set/default)
+SYNO_TOKEN=$(
+    printf '%s' "$RESP" |
+    grep -o '"synotoken":"[^"]*"' |
+    cut -d'"' -f4 ||
+    true
+)
+
 if [ -z "$SID" ]; then
     warn_or_err "❌ [dsm] Authentication failed"
     exit 1
@@ -110,7 +118,16 @@ if [ ! -s "$COMBINED" ]; then
     exit 1
 fi
 
-# 5. Upload
+# 5. Record current default cert for rollback
+DEFAULT_ID=$(
+    curl -sk -b "$COOKIE_JAR" \
+        "https://${HOST}:5001/webapi/entry.cgi?api=SYNO.Core.Certificate.Cert&version=1&method=list&_sid=${SID}" \
+        | grep -o '"id":"[^"]*","desc":"[^"]*"' |
+        awk -F'"' -v sid="${SID}" 'BEGIN{def_id=""} /is_default":true/ {if (match($0, /"id":"[^"]*"/)) def_id=substr($0, RSTART+7, RLENGTH-8)} END{print def_id}'
+)
+warn_or_err "ℹ️ [dsm] Current default cert ID: ${DEFAULT_ID:-<none>}"
+
+# 6. Upload
 log "📥 [dsm] Uploading combined certificate…"
 
 UPLOAD_LOG="$TMPDIR/dsm_upload.log"
@@ -147,6 +164,61 @@ if [ -z "$NEW_ID" ]; then
 fi
 
 warn_or_err "📦 [dsm] Certificate uploaded (ID: $NEW_ID)"
-warn_or_err "⚠️ [dsm] Default certificate activation not yet implemented"
-warn_or_err "🟢 [dsm] Certificate upload completed"
+
+# 7. Activate as default certificate (what the DSM GUI "Set as default" does)
+log "🔧 [dsm] Activating certificate ${NEW_ID} as default…"
+
+SET_BODY="api=SYNO.Core.Certificate.Cert&version=1&method=set&_sid=${SID}"
+if [ -n "$SYNO_TOKEN" ]; then
+    SET_BODY="${SET_BODY}&SynoToken=${SYNO_TOKEN}"
+fi
+SET_BODY="${SET_BODY}&as_default=true&ids=%5B%22${NEW_ID}%22%5D"
+
+SET_RESP=$(
+    curl -sk -b "$COOKIE_JAR" -X POST \
+        -H 'X-Syno-Token: core' \
+        -d "$SET_BODY" \
+        "https://${HOST}:5001/webapi/entry.cgi"
+)
+
+if ! printf '%s' "$SET_RESP" | grep -q '"success":true'; then
+    warn_or_err "❌ [dsm] Default activation failed:"
+    printf '%s\n' "$SET_RESP"
+    exit 27
+fi
+
+# 8. Validate: the :5001 default must now serve the new fingerprint (SNI-less,
+#    same probe validate-diskstation uses). Retry — DSM reload is asynchronous.
+V_OK=""
+for i in 1 2 3 4 5; do
+    sleep 2
+    V_FP=$(
+        echo | timeout 8 openssl s_client \
+            -connect "${HOST}:5001" \
+            2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null || true
+    )
+    if [ -n "$EXPECTED_FP" ] && [ "$V_FP" = "$EXPECTED_FP" ]; then
+        V_OK=1
+        break
+    fi
+done
+
+if [ -z "$V_OK" ]; then
+    warn_or_err "❌ [dsm] Post-activation fingerprint mismatch (got: ${V_FP:-none})"
+    if [ -n "$DEFAULT_ID" ]; then
+        warn_or_err "↩️  [dsm] Restoring previous default cert (${DEFAULT_ID})…"
+        ROLL_BODY="api=SYNO.Core.Certificate.Cert&version=1&method=set&_sid=${SID}&as_default=true&ids=%5B%22${DEFAULT_ID}%22%5D"
+        if [ -n "$SYNO_TOKEN" ]; then
+            ROLL_BODY="${ROLL_BODY}&SynoToken=${SYNO_TOKEN}"
+        fi
+        curl -sk -b "$COOKIE_JAR" -X POST -H 'X-Syno-Token: core' \
+            -d "$ROLL_BODY" "https://${HOST}:5001/webapi/entry.cgi" > /dev/null || true
+        exit 28
+    fi
+    warn_or_err "⚠️ [dsm] No previous default recorded; leaving state as-is for manual recovery"
+    exit 28
+fi
+
+warn_or_err "✅ [dsm] Default certificate activated and verified"
+warn_or_err "🟢 [dsm] Certificate deployment completed"
 exit 0
