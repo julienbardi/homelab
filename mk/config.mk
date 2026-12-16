@@ -429,12 +429,14 @@ ROUTER_CADDYFILE_DST := /jffs/caddy/Caddyfile
 # Router-side WireGuard firewall script (non-secret, generated)
 ROUTER_WG_FIREWALL_DST := /jffs/scripts/wg-firewall.sh
 
-ROUTER_CADDY_VERSION ?= 2.11.7
+ROUTER_CADDY_VERSION ?= 2.11.9
 ROUTER_CADDY_ARCH    ?= linux_arm64
 ROUTER_CADDY_URL     := https://github.com/caddyserver/caddy/releases/download/v$(ROUTER_CADDY_VERSION)/caddy_$(ROUTER_CADDY_VERSION)_$(ROUTER_CADDY_ARCH).tar.gz
 ROUTER_CADDY_BIN     := /tmp/mnt/sda/router/bin/caddy
 ROUTER_CADDY_STAMP   := /jffs/.stamps/caddy.installed
-ROUTER_CADDY_SHA256  := b9d88bec4254d0a98bd415ad60f97f37e4222dec96235c00b442437f5e303a32
+# sha256 of caddy_2.11.9_linux_arm64.tar.gz (computed locally; the release
+# checksums.txt ships SHA-512 digests, not sha256 — verified via SHA-512 match)
+ROUTER_CADDY_SHA256  := 5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165
 
 COMMON_SH_DST        := $(ROUTER_SCRIPTS)/common.sh
 
