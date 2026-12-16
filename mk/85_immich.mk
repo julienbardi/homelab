@@ -160,7 +160,9 @@ immich-follow:
 # 1. Renders the NEW password from SOPS (authoritative source)
 # 2. Reads the CURRENT password from the live CT .env (pre-rotation)
 # 3. Verifies current cred still connects, then ALTER USER to the new one
-# 4. Triggers config redeploy + stack restart (immich-deploy renders SOPS value)
+# 4. Convergence is NOT triggered here (recursive make is forbidden):
+#    run `make immich-rotate-db-password immich-deploy` so the rotate
+#    recipe finishes before immich-deploy re-renders .env from SOPS.
 # Old password stops working at step 3 commit; rollback = ALTER back.
 immich-rotate-db-password: secrets-ready
 	@echo "🔄 Rotating Immich DB password from SOPS…"
@@ -180,8 +182,9 @@ immich-rotate-db-password: secrets-ready
 		psql -U postgres -c "ALTER USER postgres WITH PASSWORD '$$NEW_PW';" \
 		&& echo "✅ New credential applied and DB password rotated" || { \
 		echo "❌ ALTER USER failed — DB unchanged"; exit 1; }
-	@echo "🔑 DB password rotated; converging stack (renders new .env from SOPS)…"
-	@$(MAKE) --no-print-directory immich-deploy
+	@echo "🔑 DB password rotated"
+	@echo "➡️ Converge next: make immich-rotate-db-password immich-deploy"
+	@echo "   (or make homelab-all; immich-deploy renders the new .env from SOPS)"
 	@echo "✅ Immich DB password rotation complete"
 
 immich-gpu-verify:
