@@ -1,7 +1,12 @@
 # NAS firewall hardening — staged default-deny plan
 
-> Status: **Tier 1 deployed (telemetry only).** Tiers 2–3 are proposals pending
+> Status: **Tier 1 deployed (telemetry only). Tiers 2–3 are proposals pending
 > telemetry data. Owner: Julien. Related review item: NAS nftables `policy accept`.
+>
+> 🔒 Policy decision (2026-12-16, Julien): telemetry-only. Nothing is denied
+> automatically — not now, not after any collection window. Tier 2 default-deny
+> does NOT proceed without Julien's explicit approval; until then this plan is
+> parked and the input/forward/output policies stay `accept`.**
 
 ## Scope: which machine this covers
 
@@ -45,7 +50,19 @@ journalctl -k --grep nas-unmatched-input                 # samples
 Collect ≥2 weeks across typical usage (Docker builds, NetBird mesh, VM backups,
 DSM/QNAP admin, WG roaming clients).
 
-## Tier 2 — Input default-deny (proposed)
+**Lesson learned (day one, 2026-12-16):** the telemetry initially sat at the end
+of the *output* chain and caught the mismatch only after PR #81. Real ingress
+arrives on **vmbr0** (PVE bridge), not `eth0` — input rules scoped only to
+`eth0` never matched live traffic. Any Tier-2 work must first verify that rule
+interface selectors match actual ingress interfaces (`sudo nft list chain inet
+homelab_filter input` vs `ip -br link`), otherwise the allowlist is fiction.
+
+## Tier 2 — Input default-deny (proposed, PARKED — requires Julien's explicit approval)
+
+> ⛔ **Do not implement without Julien's explicit sign-off.** The 2-week data
+> window is a *prerequisite*, never a trigger. Approval can only be given in a
+> dedicated discussion of the final allowlist — absence of a request to proceed
+> is not approval.
 
 **Acceptance procedure — all steps required before enforcement:**
 
@@ -74,7 +91,8 @@ documented service-inventory reason — never guessed.
 Allowlist skeleton (must be reconciled with Tier-1 logs and step 3):
 
 - `iifname lo`, `ct state established,related`, ICMP(v6) incl. PMTUD
-- `eth0` from `10.89.12.0/24`, `fe80::/10`, `fd89:7a3b:42c0::/48`
+- `vmbr0` (actual ingress) **and** `eth0` from `10.89.12.0/24`, `fe80::/10`,
+  `fd89:7a3b:42c0::/48`
 - `wg+` per-subnet accepts (already enumerated), `tailscale0` from
   `100.64.0.0/10` / `fd7a:115c:a1e0::/48`
 - Service ports already enumerated: tcp 22/443/2222/9443/9999/445/3142,
