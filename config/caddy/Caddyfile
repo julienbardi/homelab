@@ -91,7 +91,7 @@ bardi.ch:8384 {
 	reverse_proxy @doh https://10.89.12.4:8053 {
 		transport http {
 			tls
-			tls_insecure_skip_verify
+			tls_server_name bardi.ch
 		}
 	}
 
@@ -147,7 +147,7 @@ bardi.ch:8384 {
 	reverse_proxy @syno5006_internal https://10.89.12.2:5006 {
 		header_up Host bardi.ch
 		transport http {
-			tls_insecure_skip_verify
+			tls_server_name bardi.ch
 		}
 	}
 
@@ -164,7 +164,7 @@ bardi.ch:8384 {
 	reverse_proxy @syno6690_internal https://10.89.12.2:6690 {
 		header_up Host bardi.ch
 		transport http {
-			tls_insecure_skip_verify
+			tls_server_name bardi.ch
 		}
 	}
 
