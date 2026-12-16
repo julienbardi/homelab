@@ -33,30 +33,33 @@ table inet homelab_filter {
         ip6 saddr fe80::/10 ip6 nexthdr icmpv6 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-redirect, mld-listener-report, mld-listener-done, mld2-listener-report } counter accept comment "sr:input-icmpv6-ndp-mld"
 
         # Allow dnsdist (sandboxed) to reach Unbound via LAN IPv4/IPv6
-        iifname "eth0" ip  daddr 10.89.12.4        tcp dport 15335 accept comment "sr:input-unbound-lan-v4-tcp"
-        iifname "eth0" ip  daddr 10.89.12.4        udp dport 15335 accept comment "sr:input-unbound-lan-v4-udp"
-        iifname "eth0" ip6 daddr fd89:7a3b:42c0::4 tcp dport 15335 accept comment "sr:input-unbound-lan-v6-tcp"
-        iifname "eth0" ip6 daddr fd89:7a3b:42c0::4 udp dport 15335 accept comment "sr:input-unbound-lan-v6-udp"
+        # NOTE: real ingress arrives on vmbr0 (PVE bridge); eth0 kept for
+        # non-bridged setups. Both are accept-only selectors.
+        iifname { "eth0", "vmbr0" } ip  daddr 10.89.12.4        tcp dport 15335 accept comment "sr:input-unbound-lan-v4-tcp"
+        iifname { "eth0", "vmbr0" } ip  daddr 10.89.12.4        udp dport 15335 accept comment "sr:input-unbound-lan-v4-udp"
+        iifname { "eth0", "vmbr0" } ip6 daddr fd89:7a3b:42c0::4 tcp dport 15335 accept comment "sr:input-unbound-lan-v6-tcp"
+        iifname { "eth0", "vmbr0" } ip6 daddr fd89:7a3b:42c0::4 udp dport 15335 accept comment "sr:input-unbound-lan-v6-udp"
 
         # Host Access
-        iifname "eth0" ip  saddr 10.89.12.0/24 accept comment "sr:input-lan-v4"
-        iifname "eth0" ip6 saddr { fe80::/10, fd89:7a3b:42c0::/48 } accept comment "sr:input-lan-v6"
+        iifname { "eth0", "vmbr0" } ip  saddr 10.89.12.0/24 accept comment "sr:input-lan-v4"
+        iifname { "eth0", "vmbr0" } ip6 saddr { fe80::/10, fd89:7a3b:42c0::/48 } accept comment "sr:input-lan-v6"
         ip  protocol icmp   accept comment "sr:input-icmp-v4"
+        ip  protocol igmp   counter accept comment "sr:input-igmp"
         ip6 nexthdr icmpv6  accept comment "sr:input-icmp-v6"
 
         # Trusted Router Clients
-        iifname "eth0" ip  saddr 10.6.0.0/24        accept comment "sr:input-trusted-v4"
-        iifname "eth0" ip6 saddr fd5e:d23d:70e:111::/64 accept comment "sr:input-trusted-v6"
+        iifname { "eth0", "vmbr0" } ip  saddr 10.6.0.0/24        accept comment "sr:input-trusted-v4"
+        iifname { "eth0", "vmbr0" } ip6 saddr fd5e:d23d:70e:111::/64 accept comment "sr:input-trusted-v6"
 
         # WS-Discovery multicast (Windows Network Discovery)
-        iifname "eth0" ip daddr 239.255.255.250 udp dport 3702 accept comment "sr:input-wsdd2-mc-v4"
+        iifname { "eth0", "vmbr0" } ip daddr 239.255.255.250 udp dport 3702 accept comment "sr:input-wsdd2-mc-v4"
 
         # Essential Services - reachable from all internal interfaces
-        iifname { "lo", "eth0", "wg+", "tailscale0" } tcp dport { 22, 443, 2222, 9443, 9999 } accept comment "sr:input-svc-tcp"
-        iifname { "lo", "eth0", "wg+", "tailscale0" } udp dport { 53, 1900, 3702, 15335 } accept comment "sr:input-svc-udp"
+        iifname { "lo", "eth0", "vmbr0", "wg+", "tailscale0" } tcp dport { 22, 443, 2222, 9443, 9999 } accept comment "sr:input-svc-tcp"
+        iifname { "lo", "eth0", "vmbr0", "wg+", "tailscale0" } udp dport { 53, 1900, 3702, 15335 } accept comment "sr:input-svc-udp"
 
         # LAN/WG-only services (SMB and apt-cacher MUST not be internet-facing)
-        iifname { "eth0", "wg+" } tcp dport { 445, 3142 } accept comment "sr:input-svc-lan-tcp"
+        iifname { "eth0", "vmbr0", "wg+" } tcp dport { 445, 3142 } accept comment "sr:input-svc-lan-tcp"
 
         # WireGuard Handshake Range
         iifname "eth0" udp dport 51420-51435 ct state new,established accept comment "sr:input-wg-hs-range"
