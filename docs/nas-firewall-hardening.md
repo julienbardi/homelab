@@ -3,6 +3,19 @@
 > Status: **Tier 1 deployed (telemetry only).** Tiers 2–3 are proposals pending
 > telemetry data. Owner: Julien. Related review item: NAS nftables `policy accept`.
 
+## Scope: which machine this covers
+
+The ruleset `scripts/homelab.nft` runs on the **pve host** (Proxmox,
+`10.89.12.4` / `fd89:7a3b:42c0::4`) — the machine that also hosts Caddy,
+unbound/dnsdist, docker, NetBird, Headscale, the iSCSI portal, and the NAS-side
+WireGuard interfaces. It is deployed via the `homelab-nft` systemd service and
+`homelab-nft-apply.sh`.
+
+It does **not** cover the Synology DiskStation (`10.89.12.2`), the QNAP
+(`10.89.12.3`), or the ASUS router (that one has its own fail-closed WireGuard
+firewall in `router/jffs/scripts/wg-firewall.sh`). "NAS" in this repo's naming
+refers to the pve host itself.
+
 ## Background
 
 `scripts/homelab.nft` installs the `inet homelab_filter` table at priority 100,
@@ -34,8 +47,31 @@ DSM/QNAP admin, WG roaming clients).
 
 ## Tier 2 — Input default-deny (proposed)
 
-Change `input` policy to `drop`; convert the telemetry set into explicit
-drops/removals. Allowlist skeleton (must be reconciled with Tier-1 logs):
+**Acceptance procedure — all steps required before enforcement:**
+
+1. **Collection window:** ≥2 weeks of Tier-1 data spanning representative
+   activity (Docker builds, NetBird mesh, VM backups, DSM/QNAP admin, WG
+   roaming clients).
+2. **Inventory reconciliation:** every logged unmatched flow classified as
+   *expected* (add explicit allow), *noise* (e.g. broadcast/multicast — decide
+   drop), or *unknown* (investigate before proceeding; unresolved items block).
+3. **Gap check — rare legitimate flows:** the log window cannot prove
+   completeness. Explicitly enumerate low-frequency paths from the service
+   inventory, not from logs: DR/restore access, admin ports used quarterly,
+   Proxmox backup/restore traffic, hypervisor↔guest plumbing. Each either
+   covered by an existing allow or added deliberately.
+4. **Dry-run:** proposed drop policy validated with `nft -c`, then staged with
+   the existing rollback window armed (`homelab-nft-rollback.timer`); rollback
+   triggers reviewed in `journalctl -k --grep nas-unmatched-input`.
+5. **Sign-off:** Julien reviews the final allowlist + this checklist; approval
+   recorded in the Tier-2 PR before merge.
+
+**Risk asymmetry (acknowledged):** a missing allow causes a silent outage of a
+legitimate service (worst case); an extra allow is marginal exposure. Tier 2
+therefore biases toward explicit allows backed by either log evidence or a
+documented service-inventory reason — never guessed.
+
+Allowlist skeleton (must be reconciled with Tier-1 logs and step 3):
 
 - `iifname lo`, `ct state established,related`, ICMP(v6) incl. PMTUD
 - `eth0` from `10.89.12.0/24`, `fe80::/10`, `fd89:7a3b:42c0::/48`
