@@ -134,6 +134,38 @@ bardi.ch:8384 {
 		}
 	}
 
+	# DSM management via dedicated internal hostname
+	# (dsm.bardi.ch resolves to Caddy; avoids the bardi.ch hairpin problem for
+	# WG full-tunnel peers whose DNS returns the WAN IP for the bare domain)
+	@dsm_internal {
+		host dsm.bardi.ch
+		remote_ip 10.89.12.0/24
+		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 100.64.0.0/10
+	}
+	reverse_proxy @dsm_internal https://10.89.12.2:5001 {
+		header_up Host dsm.bardi.ch
+		transport http {
+			tls_server_name bardi.ch
+		}
+	}
+
+	@dsm_denied {
+		host dsm.bardi.ch
+		not remote_ip 10.89.12.0/24
+		not remote_ip fd89:7a3b:42c0::/64
+		not remote_ip 10.7.0.0/24
+		not remote_ip 10.101.0.0/24
+		not remote_ip fd89:7a3b:42c0::/48
+		not remote_ip 100.64.0.0/10
+	}
+	respond @dsm_denied "Forbidden" 403 {
+		close
+	}
+
 	# Synology service (LAN + NetBird + WireGuard allowed)
 	@syno5006_internal {
 		host bardi.ch
@@ -354,6 +386,7 @@ bardi.ch:8384 {
  pve.bardi.ch \
  netbird.bardi.ch \
  auth.bardi.ch \
+ dsm.bardi.ch \
  immich.bardi.ch \
  fast.bardi.ch \
  jellyfin.bardi.ch
