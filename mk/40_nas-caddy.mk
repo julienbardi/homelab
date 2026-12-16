@@ -18,8 +18,8 @@ NAS_SYSTEMD_CADDY           := /etc/systemd/system/caddy.service
 .PHONY: caddy-build-local
 caddy-build-local: | $(XCADDY)
 	@set -euo pipefail; \
-	if $(call fastpath_binary_with_stamp,$(STAMP_CADDY_BUILD),$(CADDY_CUSTOM_BIN),caddy); then \
-		echo "⏩ caddy $(CADDY_VERSION) unchanged (hash+stamp OK)"; \
+	if $(call fastpath_binary_with_stamp_version,$(STAMP_CADDY_BUILD),$(CADDY_CUSTOM_BIN),$(CADDY_VERSION)); then \
+		echo "⏩ caddy $(CADDY_VERSION) unchanged (version+hash+stamp OK)"; \
 		exit 0; \
 	fi; \
 	mkdir -p "$(CADDY_BUILD_DIR)"; \
