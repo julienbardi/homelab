@@ -187,14 +187,16 @@ if ! printf '%s' "$SET_RESP" | grep -q '"success":true'; then
     exit 27
 fi
 
-# 8. Validate: the :5001 default must now serve the new fingerprint (SNI-less,
-#    same probe validate-diskstation uses). Retry — DSM reload is asynchronous.
+# 8. Validate: the :5001 default must now serve the new fingerprint (with
+#    bardi.ch SNI, same probe validate-diskstation uses). Retry — DSM reload
+#    is asynchronous; SNI matters because DSM binds per-hostname certs.
 V_OK=""
 for _ in 1 2 3 4 5; do
     sleep 2
     V_FP=$(
         echo | timeout 8 openssl s_client \
             -connect "${HOST}:5001" \
+            -servername "${DOMAIN:-$HOST}" \
             2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null || true
     )
     if [ -n "$EXPECTED_FP" ] && [ "$V_FP" = "$EXPECTED_FP" ]; then
