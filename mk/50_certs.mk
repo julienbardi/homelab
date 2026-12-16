@@ -250,10 +250,10 @@ validate-headscale:
 	@$(call validate_with_status,headscale)
 
 validate-qnap:
-	@# QNAP TS-210 HTTPS handshake is slow (~3.3s measured).
-	@# timeout 5 is intentional to avoid flaky validation failures.
-	@# A shorter timeout (e.g. 1s) can terminate before the certificate
-	@# is presented, causing false negatives.
+	@# QNAP TS-210 HTTPS handshake is slow (~6.6s measured post-restart,
+	@# ~3.3s warm). timeout 5 expired before the cert was presented on
+	@# every retry (2026-12-16), causing a deterministic false negative.
+	@# timeout 10 covers the slow RSA handshake on this ARM box.
 	@expected_fp=$$(openssl x509 \
 		-in $(SSL_CANONICAL_DIR)/fullchain_rsa.pem \
 		-noout -fingerprint -sha256); \
@@ -261,7 +261,7 @@ validate-qnap:
 	for i in 1 2 3 4 5; do \
 		observed_fp=$$( \
 			echo | \
-			timeout 5 openssl s_client \
+			timeout 10 openssl s_client \
 			-connect $(LAN_QNAP):443 \
 			-servername qnap.$(LAN_DOMAIN) \
 			2>/dev/null | \
