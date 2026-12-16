@@ -21,7 +21,7 @@ IMMICH_RESTART_STAMP := $(STAMP_DIR_USER)/immich_restart.stamp
 
 .PHONY: deploy-immich-config
 
-deploy-immich-config: ensure-state-dirs
+deploy-immich-config: ensure-state-dirs secrets-ready
 	@$(call require_file,$(IMMICH_COMPOSE_TEMPLATE))
 	@$(call require_file,$(IMMICH_ENV_TEMPLATE))
 
@@ -35,11 +35,19 @@ deploy-immich-config: ensure-state-dirs
 		exit 1; \
 	}; \
 	\
+	IMMICH_DB_PASSWORD_PLAIN="$$($(call SECRET,immich_db_password))"; \
+	[ -n "$$IMMICH_DB_PASSWORD_PLAIN" ] || { \
+		echo "❌ immich_db_password missing or empty in SOPS"; \
+		exit 1; \
+	}; \
+	\
 	sed "s|@RENDER_GID@|$$RENDER_GID|g" \
 		< "$(IMMICH_COMPOSE_TEMPLATE)" \
 		> "$$tmp_compose"; \
 	\
-	cp "$(IMMICH_ENV_TEMPLATE)" "$$tmp_env"; \
+	sed "s|@IMMICH_DB_PASSWORD@|$$IMMICH_DB_PASSWORD_PLAIN|g" \
+		< "$(IMMICH_ENV_TEMPLATE)" \
+		> "$$tmp_env"; \
 	\
 	changed=0; \
 	\
@@ -145,6 +153,36 @@ immich-follow:
 	'
 
 .PHONY: immich-gpu-verify
+
+.PHONY: immich-rotate-db-password
+
+# Rotate the Immich Postgres password:
+# 1. Renders the NEW password from SOPS (authoritative source)
+# 2. Reads the CURRENT password from the live CT .env (pre-rotation)
+# 3. Verifies current cred still connects, then ALTER USER to the new one
+# 4. Triggers config redeploy + stack restart (immich-deploy renders SOPS value)
+# Old password stops working at step 3 commit; rollback = ALTER back.
+immich-rotate-db-password: secrets-ready
+	@echo "🔄 Rotating Immich DB password from SOPS…"
+	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
+		CURRENT=$$(grep "^DB_PASSWORD=" $(IMMICH_REMOTE_DIR)/.env | cut -d= -f2-); \
+		[ -n "$$CURRENT" ] || { echo "❌ No current DB_PASSWORD in $(IMMICH_REMOTE_DIR)/.env"; exit 1; }; \
+		PGPASSWORD="$$CURRENT" docker exec -e PGPASSWORD="$$CURRENT" \
+			immich_postgres psql -U postgres -c "SELECT 1" >/dev/null || \
+		{ echo "❌ Current password no longer connects — aborting rotation"; exit 1; }; \
+		echo "🔓 Verified current credential connects"; \
+	'
+	@NEW_PW=$$($(call SECRET,immich_db_password)); \
+	[ -n "$$NEW_PW" ] || { echo "❌ immich_db_password missing in SOPS"; exit 1; }; \
+	case "$$NEW_PW" in *[!A-Za-z0-9]*) echo "❌ Password must be alphanumeric only"; exit 1;; esac; \
+	$(run_as_root) pct exec $(IMMICH_CT) -- docker exec \
+		-e PGPASSWORD="$$NEW_PW" immich_postgres \
+		psql -U postgres -c "ALTER USER postgres WITH PASSWORD '$$NEW_PW';" \
+		&& echo "✅ New credential applied and DB password rotated" || { \
+		echo "❌ ALTER USER failed — DB unchanged"; exit 1; }
+	@echo "🔑 DB password rotated; converging stack (renders new .env from SOPS)…"
+	@$(MAKE) --no-print-directory immich-deploy
+	@echo "✅ Immich DB password rotation complete"
 
 immich-gpu-verify:
 	@echo "🎮 Verifying Immich GPU access..."
