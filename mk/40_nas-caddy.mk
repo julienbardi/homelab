@@ -1,6 +1,6 @@
 # 40_nas-caddy.mk
 
-CADDY_VERSION ?= v2.11.7
+CADDY_VERSION ?= v2.11.9
 CADDY_BUILD_DIR := $(STAMP_DIR_USER)/caddy-build
 CADDY_CUSTOM_BIN := $(CADDY_BUILD_DIR)/caddy
 CADDY_RATE_LIMIT_MODULE := github.com/mholt/caddy-ratelimit
