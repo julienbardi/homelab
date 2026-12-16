@@ -88,6 +88,17 @@ define write_stamp
 endef
 
 # $(call fastpath_binary_with_stamp,STAMP_PATH,BIN_PATH,LABEL)
+
+# Version-aware fastpath: also requires the stamped version to equal $(4),
+# so a version-pin bump forces a rebuild even when the binary hash is unchanged.
+# usage: $(call fastpath_binary_with_stamp_version,STAMP_PATH,BIN_PATH,VERSION)
+define fastpath_binary_with_stamp_version
+	$(call fastpath_binary_with_stamp,$(1),$(2),$(3)) && \
+	 STAMP_VER=$$(grep '^version=' "$(1)" 2>/dev/null | cut -d= -f2- || echo "none") && \
+	 [ "$$STAMP_VER" = "$(3)" ]
+endef
+
+
 define fastpath_binary_with_stamp
 	([ -f "$(1)" ] && [ -x "$(2)" ] && \
 	 CURRENT_SHA=$$(sha256sum "$(2)" | awk '{print $$1}') && \
@@ -388,7 +399,7 @@ $(STAMP_GO): install-pkg-go
 install-pkg-go: | ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 go $(GO_MODERN_VERSION)); \
-	if $(call fastpath_binary_with_stamp,$(STAMP_GO),$(GO_MODERN_BIN),go); then \
+	if $(call fastpath_binary_with_stamp_version,$(STAMP_GO),$(GO_MODERN_BIN),$(GO_MODERN_VERSION)); then \
 		GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
 		echo "✅ /usr/local/bin/go → $$GO_VER (cached)"; \
 		exit 0; \
@@ -512,8 +523,8 @@ remove-pkg-caddy:
 install-pkg-age: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 age $(AGE_VERSION)); \
-	if $(call fastpath_binary_with_stamp,$(STAMP_AGE),$(AGE_BIN),age); then \
-		$(call verbose_echo,⏩ age $(AGE_VERSION) unchanged (hash+stamp OK)); \
+	if $(call fastpath_binary_with_stamp_version,$(STAMP_AGE),$(AGE_BIN),$(AGE_VERSION)); then \
+		$(call verbose_echo,⏩ age $(AGE_VERSION) unchanged (version+hash+stamp OK)); \
 		exit 0; \
 	fi; \
 	$(call verbose_echo,🚀 installing age $(AGE_VERSION)); \
@@ -685,8 +696,8 @@ STAMP_PANDOC := $(call STAMP_PATH_FROM_KEY,pandoc)
 install-pkg-pandoc: ensure-state-dirs
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 pandoc $(PANDOC_VERSION)); \
-	if $(call fastpath_binary_with_stamp,$(STAMP_PANDOC),$(INSTALL_PATH)/pandoc,pandoc); then \
-		$(call verbose_echo,⏩ pandoc $(PANDOC_VERSION) unchanged (hash+stamp OK)); \
+	if $(call fastpath_binary_with_stamp_version,$(STAMP_PANDOC),$(INSTALL_PATH)/pandoc,$(PANDOC_VERSION)); then \
+		$(call verbose_echo,⏩ pandoc $(PANDOC_VERSION) unchanged (version+hash+stamp OK)); \
 		exit 0; \
 	fi; \
 	$(call verbose_echo,🚀 installing pandoc $(PANDOC_VERSION)); \
