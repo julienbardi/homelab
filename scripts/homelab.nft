@@ -29,6 +29,9 @@ table inet homelab_filter {
         iifname "lo" ip6 daddr fd89:7a3b:42c0::4 udp dport 15335 accept comment "sr:input-lo-to-lanip-dns-v6-udp"
         iifname "lo" ip6 daddr fd89:7a3b:42c0::4 tcp dport 15335 accept comment "sr:input-lo-to-lanip-dns-v6-tcp"
 
+        # IPv6 NDP/MLD plumbing from link-local neighbors (router RA/MLD reports)
+        ip6 saddr fe80::/10 ip6 nexthdr icmpv6 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-redirect, mld-listener-report, mld-listener-done, mld2-listener-report } counter accept comment "sr:input-icmpv6-ndp-mld"
+
         # Allow dnsdist (sandboxed) to reach Unbound via LAN IPv4/IPv6
         iifname "eth0" ip  daddr 10.89.12.4        tcp dport 15335 accept comment "sr:input-unbound-lan-v4-tcp"
         iifname "eth0" ip  daddr 10.89.12.4        udp dport 15335 accept comment "sr:input-unbound-lan-v4-udp"
@@ -132,6 +135,11 @@ table inet homelab_filter {
         # Allow tailscaled to communicate on port 41641
         iifname "eth0" tcp dport 41641 accept comment "sr:input-tailscale-tcp"
         iifname "eth0" udp dport 41641 accept comment "sr:input-tailscale-udp"
+
+        # Tier 1 telemetry: traffic that matched NO explicit input rule above
+        # lands here before policy-accept. Builds the allowlist inventory for
+        # the default-deny input policy (Tier 2) in docs/nas-firewall-hardening.md.
+        jump nas_telemetry
     }
 
     chain forward {
@@ -301,10 +309,6 @@ table inet homelab_filter {
         iifname "lo" udp sport 15335 accept comment "sr:output-lo-dns-udp"
         iifname "lo" tcp sport 15335 accept comment "sr:output-lo-dns-tcp"
 
-        # Tier 1 telemetry: traffic that matched NO explicit input rule above
-        # lands here before policy-accept. Builds the allowlist inventory for
-        # the default-deny input policy (Tier 2) in docs/nas-firewall-hardening.md.
-        jump nas_telemetry
     }
 
     # Tier 1 telemetry: traffic falling through every input rule reaches
