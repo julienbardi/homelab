@@ -190,7 +190,7 @@ fi
 # 8. Validate: the :5001 default must now serve the new fingerprint (SNI-less,
 #    same probe validate-diskstation uses). Retry — DSM reload is asynchronous.
 V_OK=""
-for i in 1 2 3 4 5; do
+for _ in 1 2 3 4 5; do
     sleep 2
     V_FP=$(
         echo | timeout 8 openssl s_client \
