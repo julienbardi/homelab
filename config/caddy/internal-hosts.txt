@@ -13,3 +13,4 @@ derp.bardi.ch
 qnap.bardi.ch
 nas.bardi.ch
 apt.bardi.ch
+dsm.bardi.ch
