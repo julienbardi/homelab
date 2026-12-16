@@ -114,6 +114,7 @@ include $(REPO_ROOT)/mk/90_systemd.mk
 include $(REPO_ROOT)/mk/91_security-audit.mk
 include $(REPO_ROOT)/mk/92_git-pr.mk
 include $(REPO_ROOT)/mk/95_status.mk
+include $(REPO_ROOT)/mk/96_deps_updates.mk
 include $(REPO_ROOT)/mk/95_watchdog.mk
 include $(REPO_ROOT)/mk/99_lint.mk
 
