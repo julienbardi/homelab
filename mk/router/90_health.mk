@@ -2,10 +2,11 @@
 # ------------------------------------------------------------
 # ROUTER HEALTH & SECURITY INVARIANTS (namespaced)
 # ------------------------------------------------------------
-export ROUTER_CADDY_BIN
+# Router-side Caddy retired: all reverse-proxy rules centralized on the NAS/PVE Caddy.
+# ------------------------------------------------------------
 
 .PHONY: router-health
-router-health: router-ssh-check router-bootstrap-primitives
+router-health: router-ssh-check router-bootstrap-prerequisites
 	@echo
 	@echo "Router Health"
 	@echo "────────────────────────────────────────────────────────"
@@ -42,14 +43,14 @@ router-health: router-ssh-check router-bootstrap-primitives
 			iptables -S FORWARD | grep wgs1 || true; \
 			exit 1; \
 		fi; \
-		if [ -x "$(ROUTER_CADDY_BIN)" ]; then \
-			if pidof caddy >/dev/null; then \
-				echo "✔  Caddy        healthy"; \
-			else \
-				echo "ℹ️  Caddy        installed but disabled"; \
-			fi; \
+		if pidof caddy >/dev/null 2>&1; then \
+			echo "✖  Caddy        RUNNING but retired (centralized on NAS) — kill it"; \
+			exit 1; \
+		fi; \
+		if [ -x "/tmp/mnt/sda/router/bin/caddy" ]; then \
+			echo "⚠️  Caddy        binary leftover at /tmp/mnt/sda/router/bin/caddy (safe to delete)"; \
 		else \
-			echo "ℹ️  Caddy        not installed"; \
+			echo "✔  Caddy        retired (centralized on NAS)"; \
 		fi; \
 		echo "✔  IPv6         per-peer model active"; \
 		echo; \

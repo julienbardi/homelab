@@ -28,9 +28,8 @@ iptables -I INPUT -i br0 -j ACCEPT
 iptables -C INPUT -i lo -j ACCEPT 2>/dev/null || \
 iptables -I INPUT -i lo -j ACCEPT
 
-# 3b. Allow WAN HTTPS to Caddy for public site (bardi.ch)
-iptables -C INPUT -p tcp --dport 443 -i eth0 -j ACCEPT 2>/dev/null || \
-iptables -I INPUT -p tcp --dport 443 -i eth0 -j ACCEPT
+# 3b. WAN HTTPS (443) is DNAT'd to the NAS Caddy (HOMELAB_NAT) — no router-local listener.
+#     Do not add an INPUT accept for 443; it is dead and contradicts the default-drop below.
 
 # 4. Allow Tailscale control plane (port 41641)
 iptables -C INPUT -p tcp --dport 41641 -i eth0 -j ACCEPT 2>/dev/null || \
@@ -70,9 +69,7 @@ ip6tables -I INPUT -i br0 -j ACCEPT
 ip6tables -C INPUT -i lo -j ACCEPT 2>/dev/null || \
 ip6tables -I INPUT -i lo -j ACCEPT
 
-# Allow WAN IPv6 HTTPS to Caddy for public site (bardi.ch)
-ip6tables -C INPUT -p tcp --dport 443 -i eth0 -j ACCEPT 2>/dev/null || \
-ip6tables -I INPUT -p tcp --dport 443 -i eth0 -j ACCEPT
+# WAN IPv6 HTTPS is DNAT'd to the NAS Caddy (HOMELAB_NAT) — no router-local INPUT accept.
 
 # Allow Tailscale control plane (port 41641)
 ip6tables -C INPUT -p tcp --dport 41641 -i eth0 -j ACCEPT 2>/dev/null || \
