@@ -195,7 +195,7 @@ verify-pve-certs:
 # filled — reclaim it (lvremove + recreate small) instead of growing the VG.
 .PHONY: verify-lvm-headroom
 verify-lvm-headroom:
-	@vg_free_kb="$$(vgs --noheadings --nosuffix --units k -o vg_free pve 2>/dev/null | tr -d ' ' || true)"; \
+	@vg_free_kb="$$( $(run_as_root) sh -c 'vgs --noheadings --nosuffix --units k -o vg_free pve 2>/dev/null' | tr -d ' ' || true )"; \
 	if [ -z "$$vg_free_kb" ]; then \
 		echo "⚠️ pve VG not found — skipping LVM headroom check"; \
 		exit 0; \
