@@ -12,7 +12,7 @@
 
 set -eu
 
-DDNS_CONF="/run/user/1000/homelab/ddns/ddns.conf"
+DDNS_CONF="/run/homelab/ddns/ddns.conf"
 
 STATE_DIR="/var/lib/homelab"
 STATE_FILE="${STATE_DIR}/ddns-ipv6.last"

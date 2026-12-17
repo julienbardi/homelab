@@ -343,8 +343,7 @@ check-age-key:
 secrets-runtime-init:
 	@mkdir -p \
 		"$(HOMELAB_RUNTIME_USER)/secrets" \
-		"$(SECRETS_TMP_DIR)" \
-		"$(HOMELAB_RUNTIME_USER)/ddns"
+		"$(SECRETS_TMP_DIR)"
 
 DDNS_ENV_FILE := /etc/homelab/ddns.env
 
@@ -385,53 +384,20 @@ ddns-env: ddns-env-dir secrets-runtime-init $(YQ_STAMP)
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔐 Updated $(DDNS_ENV_FILE)"; fi; \
 	}
 
-DDNS_RUNTIME_FILE := $(HOMELAB_RUNTIME_USER)/ddns/ddns.conf
-# Contract: root-owned, RAM-only, consumed by DDNS updater
+DDNS_RUNTIME_FILE := /run/homelab/ddns/ddns.conf
+# Contract: root-owned, RAM-only, consumed by DDNS updater.
+# Rendered by homelab-render-ddns-runtime.sh (shared with the systemd
+# ExecStartPre hook so the file self-heals after boot).
 
 .PHONY: ddns-runtime
 ddns-runtime: \
 	secrets-ready \
 	$(YQ_STAMP) \
 	secrets-runtime-init \
+	$(INSTALL_PATH)/homelab-render-ddns-runtime.sh \
 	$(INSTALL_FILE_IF_CHANGED)
-	@{ \
-		$(run_as_root) env \
-			SOPS_BIN="$(SOPS_BIN)" \
-			SECRETS_FILE="$(SECRETS_FILE)" \
-			YQ="$(YQ)" \
-			bash -euo pipefail -c '\
-				tmp="$$(mktemp)"; \
-				trap "rm -f \"$$tmp\"" EXIT; \
-				umask 077; \
-				\
-				eval "$$( \
-					"$$SOPS_BIN" -d "$$SECRETS_FILE" \
-					| "$$YQ" -r '\'' \
-						"ddns_username=\(.ddns_username)", \
-						"ddns_password=\(.ddns_password)", \
-						"ddns_topdomain=\(.ddns_topdomain)" \
-					'\'' \
-				)"; \
-				\
-				printf "%s\n" \
-					"ddns_username=$$ddns_username" \
-					"ddns_password=$$ddns_password" \
-					"ddns_topdomain=$$ddns_topdomain" \
-					> "$$tmp"; \
-				\
-				rc=0; \
-				$(INSTALL_FILE_IF_CHANGED) \
-				"" "" "$$tmp" \
-				"" "" "$(DDNS_RUNTIME_FILE)" \
-				"$(ROOT_UID)" "$(ROOT_GID)" "0600" \
-				>/dev/null || rc=$$?; \
-				\
-				if [ "$$rc" -ne $(INSTALL_IF_CHANGED_EXIT_UNCHANGED) ] && \
-				   [ "$$rc" -ne $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
-					exit "$$rc"; \
-				fi; \
-			'; \
-	}
+	@FORCE_RENDER=1 $(run_as_root) "$(INSTALL_PATH)/homelab-render-ddns-runtime.sh"
+	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔐 DDNS runtime file rendered at $(DDNS_RUNTIME_FILE)"; fi
 
 .PHONY: test-infomaniak-token
 test-infomaniak-token: $(STAMP_SOPS)

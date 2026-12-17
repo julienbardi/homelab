@@ -5,4 +5,6 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# /run is wiped at boot: re-render the RAM-only credential file before run.
+ExecStartPre=${INSTALL_PATH}/homelab-render-ddns-runtime.sh
 ExecStart=${INSTALL_PATH}/homelab-infomaniak-ddns.sh
