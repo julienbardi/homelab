@@ -26,6 +26,7 @@ host-sanity: \
 	verify-local-dns \
 	verify-critical-units \
 	verify-fleet-automaint \
+	verify-lvm-headroom \
 	verify-root-space
 
 .PHONY: verify-var-log-rw
@@ -186,6 +187,29 @@ verify-pve-certs:
 		exit 1; \
 	}; \
 	echo "✅ Proxmox serving expected certificate"
+
+# HC-006
+# e2scrub creates transient LVM snapshots of ext4 LVs; a fully-allocated VG
+# (VFree=0) silently degrades e2scrub to a no-op. Historical context: the
+# Proxmox-installed pve/data thin pool consumed 81G of an 118G VG while 0%
+# filled — reclaim it (lvremove + recreate small) instead of growing the VG.
+.PHONY: verify-lvm-headroom
+verify-lvm-headroom:
+	@vg_free_kb="$$(vgs --noheadings --nosuffix --units k -o vg_free pve 2>/dev/null | tr -d ' ' || true)"; \
+	if [ -z "$$vg_free_kb" ]; then \
+		echo "⚠️ pve VG not found — skipping LVM headroom check"; \
+		exit 0; \
+	fi; \
+	vg_free_gb=$$((vg_free_kb / 1024 / 1024)); \
+	if [ "$$vg_free_kb" -lt 2097152 ]; then \
+		echo "❌ pve VG has only $$vg_free_gb GB free — e2scrub snapshots cannot be created"; \
+		echo "   Fix: reclaim over-allocated thin pool (see docs/help.md 'e2scrub headroom')"; \
+		exit 1; \
+	elif [ "$$vg_free_gb" -lt 4 ]; then \
+		echo "⚠️ pve VG headroom low ($$vg_free_gb GB free)"; \
+	else \
+		echo "✅ LVM headroom $$vg_free_gb GB free in pve VG"; \
+	fi
 
 .PHONY: verify-root-space
 verify-root-space:
