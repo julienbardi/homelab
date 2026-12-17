@@ -25,6 +25,7 @@ host-sanity: \
 	verify-docker \
 	verify-local-dns \
 	verify-critical-units \
+	verify-fleet-automaint \
 	verify-root-space
 
 .PHONY: verify-var-log-rw
@@ -134,11 +135,18 @@ verify-critical-units:
 		pve-cluster.service \
 		pvedaemon.service \
 		pvestatd.service \
-		pveproxy.service; do \
-			if $(run_as_root) systemctl is-failed --quiet "$$svc"; then \
-				echo "❌ $$svc failed"; \
-				$(run_as_root) systemctl --no-pager --full status "$$svc" || true; \
-				exit 1; \
+		pveproxy.service \
+		homelab-nft.service \
+		homelab-infomaniak-ddns.service \
+		unattended-upgrades.service \
+		router-prefix-watchdog.service; do \
+			if $(run_as_root) systemctl is-enabled --quiet "$$svc" 2>/dev/null || \
+			   $(run_as_root) systemctl list-unit-files "$$svc" --no-legend 2>/dev/null | grep -q .; then \
+				if $(run_as_root) systemctl is-failed --quiet "$$svc"; then \
+					echo "❌ $$svc failed"; \
+					$(run_as_root) systemctl --no-pager --full status "$$svc" || true; \
+					exit 1; \
+				fi; \
 			fi; \
 		done; \
 		echo "✅ critical units healthy"

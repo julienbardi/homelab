@@ -1,0 +1,19 @@
+# homelab-fleet-reboot.service — reboot ONLY if all three hold:
+#  1) /etc/homelab/fleet-reboot.enabled exists (operator opt-in)
+#  2) /var/run/reboot-required exists (kernel/userspace pending)
+#  3) last fleet-update ran successfully (SuccessFlag from update service)
+[Unit]
+Description=Homelab controlled reboot after fleet update (opt-in)
+ConditionPathExists=/etc/homelab/fleet-reboot.enabled
+ConditionPathExists=/var/run/reboot-required
+After=homelab-fleet-update.service
+Requires=homelab-fleet-update.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/tank/julie/src/homelab
+ExecStart=/bin/sh -eu -c 'echo "🔄 fleet-reboot: controlled reboot in 300s (cancel: sudo shutdown -c)"; sleep 300; shutdown -r now "homelab: scheduled reboot after fleet update"'
+TimeoutStartSec=360
+
+[Install]
+WantedBy=multi-user.target
