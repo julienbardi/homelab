@@ -44,7 +44,7 @@
 | `make status` | Read-only full system health (kernel, firewall, WG, headscale, monitoring) |
 | `make doctor-gh` | Verify GitHub CLI is installed and authenticated |
 
-## Host sanity & recovery (HC-001…HC-004)
+## Host sanity & recovery (HC-001…HC-006)
 
 Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 
@@ -60,11 +60,13 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 | `verify-containerd` / `verify-docker` | Container runtime active |
 | `verify-local-dns` | Local zone (`auth.bardi.ch`) resolves via 127.0.0.1 |
 | `verify-critical-units` | PVE core units not in failed state |
+| `verify-lvm-headroom` (HC-006) | `pve` VG has ≥2 GB free (fail) / ≥4 GB (warn) so e2scrub snapshots can be created |
 | `verify-root-space` | Root FS usage < 80% (warn) / < 90% (fail) |
 
 - `make host-sanity` — run all checks (read-only except write-probe touch files)
 - `make repair-host-after-ro-root` — Recovery for RO-root: remount rw + restart pve-cluster/pvestatd/pveproxy/containerd/docker
 - `make e2scrub-configure` — Converge `e2scrub_all.timer` (needs ~2 GB free extents in `pve` VG for snapshot checks)
+  - e2scrub snapshot creation silently no-ops when the VG is fully allocated (VFree=0). If `verify-lvm-headroom` fails: the stock `pve/data` thin pool usually over-allocates the VG. With zero thin volumes (`lvs -a pve` shows no `vm-*` disks), reclaim via `sudo lvremove -y pve/data && sudo lvcreate --thin -L 16G --poolmetadatasize 512M -Zn -c 64k --thinpool data pve`. Thin pools cannot be shrunk in place.
 - `make journald-persistent-configure` — Converge persistent journald config
 - `make pre-reboot-check` — Pre-reboot safety sweep
 
