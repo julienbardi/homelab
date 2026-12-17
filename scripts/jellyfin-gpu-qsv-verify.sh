@@ -65,14 +65,15 @@ echo "$VAINFO_OUT" | grep -q 'vainfo: Driver version: Intel iHD' || {
 echo "✅ Intel iHD media driver active"
 
 # The profiles that matter for Jellyfin QSV transcodes (decode + encode).
-# vainfo prints "VAProfile<Name> : VAEntrypoint<Vld|EncSlice>".
+# vainfo pads profile names with spaces before the ':', so match with
+# whitespace-tolerant regexes.
 for profile in \
-    'VAProfileH264Main : VAEntrypointVLD' \
-    'VAProfileH264Main : VAEntrypointEncSlice' \
-    'VAProfileHEVCMain : VAEntrypointVLD' \
-    'VAProfileHEVCMain : VAEntrypointEncSlice'
+    'VAProfileH264Main[[:space:]]*:[[:space:]]*VAEntrypointVLD' \
+    'VAProfileH264Main[[:space:]]*:[[:space:]]*VAEntrypointEncSlice' \
+    'VAProfileHEVCMain[[:space:]]*:[[:space:]]*VAEntrypointVLD' \
+    'VAProfileHEVCMain[[:space:]]*:[[:space:]]*VAEntrypointEncSlice'
 do
-    echo "$VAINFO_OUT" | grep -Fq "$profile" || {
+    echo "$VAINFO_OUT" | grep -Eq "$profile" || {
         echo "❌ Missing VA-API profile: $profile"
         echo "$VAINFO_OUT"
         exit 1
