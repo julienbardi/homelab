@@ -1,0 +1,17 @@
+# homelab-fleet-update.service — weekly fleet maintenance (no reboot)
+[Unit]
+Description=Homelab weekly fleet update + converge (NEVER reboots)
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/tank/julie/src/homelab
+ExecStart=/usr/bin/make update-linux-fleet
+ExecStartPost=/usr/bin/make host-sanity
+ExecStartPost=/usr/bin/make homelab-all
+TimeoutStartSec=4h
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

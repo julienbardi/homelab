@@ -1,0 +1,12 @@
+# homelab-fleet-update.timer — weekly Sunday 04:30
+# Runs fleet update + converge. Never reboots.
+[Unit]
+Description=Weekly homelab fleet maintenance schedule
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target
