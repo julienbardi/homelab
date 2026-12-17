@@ -15,6 +15,8 @@ repair-host-after-ro-root: $(run_as_root)
 .PHONY: host-sanity
 host-sanity: \
 	verify-root-rw \
+	verify-boot-rw \
+	verify-e2scrub \
 	verify-var-log-rw \
 	verify-journald-persistent \
 	verify-pmxcfs \
@@ -89,7 +91,9 @@ doctor-gh:
 #     verify-root-rw
 # Recovery:
 #     repair-host-after-ro-root
-# Root cause remains under investigation.
+# Root cause (resolved 2026-12-17): the initramfs->systemd remount handoff
+# never flipped / from the kernel's initial ro mount; fixed by adding
+# explicit `rw` to the kernel cmdline. Guarded by verify-boot-rw (HC-003).
 .PHONY: verify-root-rw
 verify-root-rw:
 	@findmnt -n -o OPTIONS / | grep -qw rw || { \
@@ -186,6 +190,21 @@ verify-root-space:
 	else \
 		echo "✅ Root filesystem usage $$used%"; \
 	fi
+
+# HC-003
+# Kernel cmdline must request rw for root. The initramfs->systemd remount
+# handoff was silently broken on this host (every boot mounted / ro);
+# explicit `rw` on the cmdline bypasses it. A missing `rw` predicts a
+# read-only-root boot.
+.PHONY: verify-boot-rw
+verify-boot-rw:
+	@grep -qE '(^|[[:space:]])rw([[:space:]]|$)' /proc/cmdline || { \
+		echo "❌ Kernel cmdline lacks explicit 'rw' — root will boot read-only"; \
+		echo "   Fix: add rw to GRUB_CMDLINE_LINUX_DEFAULT and run update-grub"; \
+		cat /proc/cmdline; \
+		exit 1; \
+	}
+	@echo "✅ Kernel cmdline requests rw"
 
 # HC-002
 # Persistent journald logging must be configured and verified.
