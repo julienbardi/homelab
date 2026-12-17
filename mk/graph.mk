@@ -235,6 +235,7 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			websites \
 			netbird-deploy \
 			immich-deploy \
+			jellyfin-deploy \
 			iscsi-game-drive
 service-phase: wg-network-phase
 
