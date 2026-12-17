@@ -175,7 +175,9 @@ jellyfin-ct-verify:
 	@echo "✅ CT $(JELLYFIN_CT) exists"
 
 .PHONY: jellyfin-deploy
-jellyfin-deploy: jellyfin-service-verify
+jellyfin-deploy: jellyfin-gpu-host-configure jellyfin-service-verify jellyfin-gpu-verify jellyfin-gpu-qsv-verify
+	@[ "$(VERBOSE)" -lt "1" ] || \
+		echo "✅ Jellyfin deployed (service + GPU/QSV)"
 
 .PHONY: jellyfin-status
 jellyfin-status:
@@ -187,14 +189,14 @@ jellyfin-status:
 	@$(run_as_root) pct status $(JELLYFIN_CT)
 
 .PHONY: jellyfin-logs
-jellyfin-logs:
-	@echo "🚧 Jellyfin container logs not implemented yet"; \
-	exit 1;
+jellyfin-logs: jellyfin-ct-verify
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
+		docker logs --tail 200 $(JELLYFIN_CONTAINER)
 
 .PHONY: jellyfin-follow
-jellyfin-follow:
-	@echo "🚧 Jellyfin log follow not implemented yet"; \
-	exit 1;
+jellyfin-follow: jellyfin-ct-verify
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
+		docker logs -f --tail 100 $(JELLYFIN_CONTAINER)
 
 .PHONY: jellyfin-verify
 jellyfin-verify: jellyfin-ct-configure
@@ -372,12 +374,38 @@ jellyfin-service-verify: jellyfin-compose-up
 	@[ "$(VERBOSE)" -lt "1" ] || \
 		echo "✅ Jellyfin service verified"
 
+# ------------------------------------------------------------
+# GPU passthrough (QSV)
+# ------------------------------------------------------------
+
+# Converges HOST-side prerequisites: i915, device ownership (udev-persistent),
+# subgid delegation. Run before the CT is configured to consume the devices.
+.PHONY: jellyfin-gpu-host-configure
+jellyfin-gpu-host-configure: $(INSTALL_PATH)/jellyfin-gpu-host.sh | $(run_as_root)
+	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-host.sh configure
+
+.PHONY: jellyfin-gpu-host-verify
+jellyfin-gpu-host-verify: $(INSTALL_PATH)/jellyfin-gpu-host.sh | $(run_as_root)
+	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-host.sh verify
+
+# True QSV capability proof inside the container (vainfo via jellyfin-ffmpeg).
+.PHONY: jellyfin-gpu-qsv-verify
+jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-verify | $(run_as_root)
+	@$(run_as_root) pct push $(JELLYFIN_CT) \
+		"$(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh" \
+		/usr/local/bin/jellyfin-gpu-qsv-verify.sh
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-gpu-qsv-verify.sh
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- /usr/local/bin/jellyfin-gpu-qsv-verify.sh
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
+		docker exec $(JELLYFIN_CONTAINER) \
+		test -c /dev/dri/renderD128
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin GPU verified"
+
 .PHONY: jellyfin-gpu-configure
 jellyfin-gpu-configure: jellyfin-ct-create $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🎮 Configuring Jellyfin GPU passthrough..."
 	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-configure.sh configure $(JELLYFIN_CT)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin GPU configured"
-
 
 .PHONY: jellyfin-gpu-verify
 jellyfin-gpu-verify: $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
