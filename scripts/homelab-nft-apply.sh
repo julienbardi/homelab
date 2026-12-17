@@ -11,7 +11,7 @@ source "$SCRIPT_DIR/common.sh"
 
 : "${HOMELAB_NFT_ETC_DIR:=/etc/nftables}"
 : "${HOMELAB_NFT_RULESET:=${HOMELAB_NFT_ETC_DIR}/homelab.nft}"
-: "${STAMP_DIR_ROOT:=${HOME}/.local/state/homelab}"
+: "${STAMP_DIR_ROOT:=${HOMELAB_ROOT}/.state/stamps}"
 : "${HOMELAB_NFT_HASH_FILE:=${STAMP_DIR_ROOT}/nftables.applied.sha256}"
 : "${HOMELAB_NFT_ROLLBACK_FLAG:=/run/homelab-nft.pending}"
 

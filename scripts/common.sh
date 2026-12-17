@@ -92,6 +92,12 @@ export SSL_CERT_ECC SSL_CHAIN_ECC SSL_KEY_ECC
 # 2. Derived defaults
 # ============================================================
 
+# Canonical stamp/state root (mirrors mk/config.mk STAMP_DIR_ROOT).
+# Repo-relative so scripts never depend on $HOME (systemd units
+# run without HOME; relying on it breaks set -u).
+: "${STAMP_DIR_ROOT:=${HOMELAB_ROOT}/.state/stamps}"
+export STAMP_DIR_ROOT
+
 # Router SSH helper (only set if not already defined)
 : "${ROUTER_SSH:=ssh -p${ROUTER_SSH_PORT:-2222} ${ROUTER_HOST:-}}"
 export ROUTER_SSH
