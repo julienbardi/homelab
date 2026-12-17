@@ -6,7 +6,7 @@
 # ------------------------------------------------------------
 
 .PHONY: router-health
-router-health: router-ssh-check router-bootstrap-prerequisites
+router-health: router-ssh-check router-bootstrap-primitives
 	@echo
 	@echo "Router Health"
 	@echo "────────────────────────────────────────────────────────"
