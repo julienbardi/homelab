@@ -198,7 +198,7 @@ verify-root-space:
 # read-only-root boot.
 .PHONY: verify-boot-rw
 verify-boot-rw:
-	@grep -qE '(^|[[:space:]])rw([[:space:]]|$)' /proc/cmdline || { \
+	@tr ' ' '\n' < /proc/cmdline | grep -qx rw || { \
 		echo "❌ Kernel cmdline lacks explicit 'rw' — root will boot read-only"; \
 		echo "   Fix: add rw to GRUB_CMDLINE_LINUX_DEFAULT and run update-grub"; \
 		cat /proc/cmdline; \
