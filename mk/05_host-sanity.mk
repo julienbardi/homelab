@@ -195,13 +195,13 @@ verify-pve-certs:
 # filled — reclaim it (lvremove + recreate small) instead of growing the VG.
 .PHONY: verify-lvm-headroom
 verify-lvm-headroom:
-	@vg_free_kb="$$( $(run_as_root) sh -c 'vgs --noheadings --nosuffix --units k -o vg_free pve 2>/dev/null' | tr -d ' ' || true )"; \
+	@	vg_free_kb="$$( $(run_as_root) sh -c 'vgs --noheadings --nosuffix --units b -o vg_free pve 2>/dev/null' | tr -d ' ' | cut -d. -f1 || true )"; \
 	if [ -z "$$vg_free_kb" ]; then \
 		echo "⚠️ pve VG not found — skipping LVM headroom check"; \
 		exit 0; \
 	fi; \
-	vg_free_gb=$$((vg_free_kb / 1024 / 1024)); \
-	if [ "$$vg_free_kb" -lt 2097152 ]; then \
+	vg_free_gb=$$((vg_free_kb / 1073741824)); \
+	if [ "$$vg_free_kb" -lt 2147483648 ]; then \
 		echo "❌ pve VG has only $$vg_free_gb GB free — e2scrub snapshots cannot be created"; \
 		echo "   Fix: reclaim over-allocated thin pool (see docs/help.md 'e2scrub headroom')"; \
 		exit 1; \
