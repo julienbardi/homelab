@@ -57,6 +57,7 @@ eval "$(
     '
 )"
 
+# shellcheck disable=SC2154  # validated above after eval assignment
 for var in ddns_username ddns_password ddns_topdomain; do
     if [ -z "${!var:-}" ]; then
         echo "ERROR: missing key in secrets file: $var" >&2
@@ -64,6 +65,7 @@ for var in ddns_username ddns_password ddns_topdomain; do
     fi
 done
 
+# shellcheck disable=SC2154  # assigned dynamically via eval
 printf '%s\n' \
     "ddns_username=$ddns_username" \
     "ddns_password=$ddns_password" \
