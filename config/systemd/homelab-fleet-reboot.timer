@@ -1,0 +1,14 @@
+# homelab-fleet-reboot.timer — monthly first-Sunday 04:45, INSIDE the
+# maintenance window, 15 min after fleet-update starts.
+# Inert unless the operator opted in via /etc/homelab/fleet-reboot.enabled
+# AND the service Conditions pass (reboot-required + update success).
+[Unit]
+Description=Monthly opt-in reboot window for pending kernel updates
+
+[Timer]
+OnCalendar=Sun *-*-1..7 04:45:00
+Persistent=false
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target
