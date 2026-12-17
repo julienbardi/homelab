@@ -1,334 +1,289 @@
 # Homelab Make Targets
 
+> Canonical entrypoints: `make bootstrap` (zero state → functional identity),
+> `make homelab-all` / `make all` (steady-state convergence), `make help` (this file).
+>
+> Contracts honored throughout:
+> - Failures always print an actionable recovery (`Fix:` / `Recovery:` line).
+> - `verify-*` / `status-*` / `*-check` targets are strictly read-only.
+> - Converge targets are idempotent; destructive targets are never implicit.
+> - `FORCE=1` is required only where runtime drift reconciliation mutates state.
+
 ## 📑 Table of Contents
 
-- 🧱 [Prerequisites](#-prerequisites)
-- 🔐 [Security / access control](#-security--access-control)
-- 🧩 [System tuning](#-system-tuning)
-- 🔥 [NAS firewall — service exposure](#-nas-firewall--service-exposure)
-- 🔐 [Certificates — internal CA](#-certificates--internal-ca)
-- 🚀 [ACME / service certificates](#-acme--service-certificates)
-- 📡 [Router certificate lifecycle](#-router-certificate-lifecycle)
-- 🌐 [DNS](#-dns)
-- 🌐 [Router DDNS](#-router-ddns)
-- 📦 [Infrastructure](#-infrastructure)
-- 💻 [Code‑server](#-codeserver)
-- 📝 [Notes](#-notes)
+- [Core orchestration](#core-orchestration)
+- [Host sanity & recovery (HC-001…HC-004)](#host-sanity--recovery-hc-001hc-004)
+- [Prerequisites & dependencies](#prerequisites--dependencies)
+- [Security & auditing](#security--auditing)
+- [Linux fleet updates & maintenance](#linux-fleet-updates--maintenance)
+- [APT cache proxy (apt-cacher-ng)](#apt-cache-proxy-apt-cacher-ng)
+- [System tuning & IPv6 identity](#system-tuning--ipv6-identity)
+- [NAS firewall (nftables)](#nas-firewall-nftables)
+- [Certificates — internal CA, ACME, router, NAS](#certificates--internal-ca-acme-router-nas)
+- [Router (RT-AX86U Pro / Merlin)](#router-rt-ax86u-pro--merlin)
+- [WireGuard](#wireguard)
+- [Tailnet (Headscale + tailscaled)](#tailnet-headscale--tailscaled)
+- [Netbird (CT220 exit node)](#netbird-ct220-exit-node)
+- [DNS — Unbound, dnsdist, dns-warm](#dns--unbound-dnsdist-dns-warm)
+- [Web services — Caddy, websites](#web-services--caddy-websites)
+- [Media & apps — Immich, Jellyfin, iSCSI](#media--apps--immich-jellyfin-iscsi)
+- [Monitoring & code-server](#monitoring--code-server)
+- [Status & observability](#status--observability)
+- [Local developer tools & lint](#local-developer-tools--lint)
+- [Maintenance & cleanup](#maintenance--cleanup)
+- [Notes](#notes)
 
-## 🧱 Prerequisites
+## Core orchestration
 
-- `make prereqs` — Install and verify core system prerequisites
-- `make deps` — Install common build and runtime dependencies
-- `make apt-update` — Force refresh apt cache (normally cached)
+| Target | Purpose |
+| ------ | ------- |
+| `make help` | Render this documentation (`docs/help.md` → `$DOCS_DIR`) |
+| `make bootstrap` | Zero-state → functional identity: sanity, time, security, ACME dirs, apt-proxy, sops, known hosts, secrets |
+| `make homelab-all` / `make all` | Full steady-state converge: lint → host-sanity → router-health → IPv6 invariants → apt-proxy → docker prune |
+| `make sanity` | Validate DAG variables and core invariants (maps to `assert-sanity`) |
+| `make status` | Read-only full system health (kernel, firewall, WG, headscale, monitoring) |
+| `make doctor-gh` | Verify GitHub CLI is installed and authenticated |
 
-## 🔐 Security / access control
+## Host sanity & recovery (HC-001…HC-004)
 
-- `make enforce-groups` — Enforce group membership (authorized admin only)
+Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
+
+| Check | What it guards |
+| ----- | -------------- |
+| `verify-root-rw` (HC-001) | `/` writable — P1 guard; RO-root is an incident |
+| `verify-boot-rw` (HC-003) | Kernel cmdline contains explicit `rw` (predicts RO-root boots) |
+| `verify-e2scrub` (HC-004) | `e2scrub_all.timer` enabled + active (online ext4 scrubbing) |
+| `verify-var-log-rw` | `/var/log` (bind-mounted from `tank`) writable |
+| `verify-journald-persistent` | Persistent journald configured, active, files exist (256 MB cap) |
+| `verify-pmxcfs` | `/etc/pve` accessible, PVE API responds |
+| `verify-pve-certs` | pveproxy serves the expected pinned certificate |
+| `verify-containerd` / `verify-docker` | Container runtime active |
+| `verify-local-dns` | Local zone (`auth.bardi.ch`) resolves via 127.0.0.1 |
+| `verify-critical-units` | PVE core units not in failed state |
+| `verify-root-space` | Root FS usage < 80% (warn) / < 90% (fail) |
+
+- `make host-sanity` — run all checks (read-only except write-probe touch files)
+- `make repair-host-after-ro-root` — Recovery for RO-root: remount rw + restart pve-cluster/pvestatd/pveproxy/containerd/docker
+- `make e2scrub-configure` — Converge `e2scrub_all.timer` (needs ~2 GB free extents in `pve` VG for snapshot checks)
+- `make journald-persistent-configure` — Converge persistent journald config
+- `make pre-reboot-check` — Pre-reboot safety sweep
+
+## Prerequisites & dependencies
+
+- `make prereqs` — Install + verify system prerequisites (packages, nft, helpers); stamped
+- `make reset-prereqs` — Invalidate the prereqs stamp (forces re-run)
+- `make deps` / `make deps-ok` — Build/runtime dependencies (pinned, checksum-verified)
+- `make install-pkg-sops` — Install SOPS from pinned release
+- `make install-go` / `make remove-go` — Manage the pinned Go toolchain
+- `make tailscale-repo` — Ensure the Tailscale apt repo + keyring
+
+## Security & auditing
+
+- `make security-bootstrap` — Age identity, permissions, base hardening
+- `make gitleaks` — Scan working tree for leaked secrets
+- `make gitleaks-history` — Scan full git history for leaked secrets
+- `make audit-historical-credentials` — Audit historical credential exposure (JSON report in `/tmp`)
+- `make wireguard-exposed-keys-verify` — Verify WG keys vs exposed-fingerprint inventory
+- `make wireguard-exposed-fingerprints-verify` — CI-safe structural check of the fingerprint inventory
+- `make enforce-groups` — Enforce admin group membership
 - `make check-groups` — Inspect group memberships
+- `make enforce-homelab-perms` — Enforce repo directory permissions
+- `make enforce-wireguard-input` — Enforce WG input dir/file permissions (0600 keys)
+- `make enforce-known-hosts` — Ensure SSH trust anchors
+
+## Linux fleet updates & maintenance
+
+- `make update-pve` — apt full-upgrade on the PVE host (+ reboot-required notice)
+- `make update-ct220` / `update-ct224` / `update-ct225` — Upgrade CTs (netbird-exit, jellyfin, immich); stops/restarts only if we started them
+- `make update-vm106` — Upgrade debian VM via SSH
+- `make update-linux-guests` — All guests sequentially
+- `make update-linux-fleet` — Guests → PVE host. **Canonical update entrypoint.**
+- `make housekeeping` — Docker image prune (all) + vscode-server prune
+
+## APT cache proxy (apt-cacher-ng)
+
+- `make apt-proxy-auto-enable` — Converge the full stack: apt-cacher-ng storage on `/tank`, unit files, toggle script, timer, `01proxy`
+- `make apt-proxy-auto-status` — Read-only: timer state + effective `01proxy` config
+- `make apt-proxy-auto-disable` / `apt-proxy-auto-uninstall` — Remove the toggle/units (also removable manually; `homelab-all` re-heals it)
+- `make apt-cacher-ng-setup` — Storage relocation + AppArmor + TasksMax handling
+- `make apt-cacher-ng-enable-https` — Restart cacher with storage/permissions converged
+
+Design notes: on the cacher host itself the toggle pins `http://127.0.0.1:3142`;
+clients use `http://10.89.12.4:3142` (explicit IPv4 — apt-cacher-ng rejects IPv6).
+Backend reachability is probed on the internal IP only; the public hostname is
+never exposed. HTTPS apt sources bypass the cache (`DIRECT`) by design.
+Validation: `apt-cacher.log` rows `|I|`/`|O|` pairs, or `acng-report.html`.
+
+## System tuning & IPv6 identity
+
+- `make sysctl-preflight` — Guard for all sysctl targets
+- `make sysctl-inspect` — Read-only audit of IPv6 IIDs and live kernel state
+- `make install-homelab-sysctl` — Reconcile rendered sysctl config with repo source (diffing, validation, idempotent)
+- `make rotate-ipv6-secrets` — ⚠️ Destructive: rotates RFC 7217 IIDs, reboots after 5 s countdown
+- `make net-tunnel-preflight` — NIC offload settings for UDP tunnels
+- `make verify-ipv6-invariants` — Assert ULA/GUA identities independent of RA (part of `homelab-all`)
+
+## NAS firewall (nftables)
+
+- `make nft-install` / `nft-apply` / `nft-confirm` — Three-phase firewall apply (confirm gates activation)
+- `make nft-verify` — Read-only: ruleset on disk, hash matches applied state
+- `make firewall-nas` — Trusted-tunnel → NAS service exposure invariant
+- `make network-status` — Dump forwarding sysctls + nft tables
+- `make converge-forwarding` — Heal kernel forwarding flags if drifted
+- `make check-forwarding` — Read-only forwarding check
+
+## Certificates — internal CA, ACME, router, NAS
+
+Internal CA:
+- `make certs-create` / `certs-ensure` / `certs-status` / `certs-expiry`
+- `make gen-client-cert CN=...` — Issue client cert
+- `make certs-rotate-dangerous` — ⚠️ Destructive CA rotation
+
+ACME (Infomaniak DNS-01):
+- `make acme-bootstrap` — Directories, acme.sh, token plumbing
+- `make acme-issue` / `acme-renew` / `renew` — Issue/renew lineage certs
+- `make acme-validate-*` — Paths, scripts, units, systemd, timer, home, token, lineages (read-only)
+- `make acme-selftest` — End-to-end ACME dry-run
+- `make acme-migrate-and-deploy` — Migrate lineage → deploy everywhere
+
+Deployment:
+- `make deploy-router` — ECC cert → RT-AX86U Pro (auto self-signed fallback on stock firmware)
+- `make deploy-ac86u` — ECC cert → AC86U (firmware may not support uploads; expect warning)
+- `make router-certs-prepare` / `router-certs-deploy` / `router-certs-validate` — Prepare/validate cycle
+- `make validate-certs` family — SAN validation of rendered lineages
+- `make deploy-nas-caddyfile` — Push + validate Caddy config on NAS
+
+## Router (RT-AX86U Pro / Merlin)
+
+The router is runtime-only; all config generation happens on the NAS/PVE host.
+
+- `make router-ssh-check` — Non-interactive SSH access (port 2222)
+- `make router-health` — Read-only health: WAN HTTPS blocked, wgs1, UDP 51819, per-peer fail-closed forwarding, **Caddy retired**, IPv6 per-peer model
+- `make router-health-strict` — Hard security invariants
+- `make router-bootstrap` — Minimal control plane (SSH, helpers, DDNS, firewall hooks) — never exposes services
+- `make router-firewall` / `router-firewall-install` / `router-firewall-started` / `router-firewall-hardened` / `router-firewall-audit`
+- `make router-all` — Converge router baseline (DDNS, dnsmasq, firewall)
+- `make router-ddns` — Full DDNS pipeline (secret bundle → deploy → update → cleanup); idempotent
+- `make router-logs` — Tail router-side apply logs
+
+> The router-side Caddy module is **retired** (commit 8c03a66). All reverse
+> proxying is centralized on the NAS Caddy. Router health asserts Caddy absence.
+
+## WireGuard
+
+Architecture: NAS = control plane (TSVs, keys, generation), router = runtime node.
+Authoritative input: `wireguard/input/*.tsv`. See `docs/wireguard/`.
+
+Generation & deployment:
+- `make wg-generate` — Regenerate all configs/QR from TSVs
+- `make wg-install-router` — Push router config + ensure kernel module
+- `make wg-install-nas` — Install NAS configs + firewall script
+
+Bring-up & converge:
+- `make wg-up` — Canonical full converge: generate → install → router up → NAS up
+- `make wg-up-router` / `make wg-up-nas` — Individual bring-up
+- `make wg-down` / `wg-down-nas` / `wg-down-router` — Ordered teardown (NAS first)
+- `make wg-converge-runtime` — Drift detection only; mutates with `FORCE=1` after review
+
+Verification:
+- `make wg-router-preflight` — Module present, interface creatable
+- `make router-ensure-wg-module` — Kernel module availability (no script mutation)
 
-## 🧩 System tuning
+## Tailnet (Headscale + tailscaled)
 
-- `make sysctl-preflight` — Validates system dependencies, source file existence. Run as a guard for all other sysctl targets.
-- `make sysctl-inspect` — Read-only audit of current IPv6 identities.
-  - IID Mapping: Displays the 64-bit Interface Identifier for every global and ULA prefix.
-  - Live State: Filters out "tentative" or "deprecated" addresses to show exactly what the kernel is using for active traffic.
-  - `make install-homelab-sysctl` — Reconciles the system-level forwarding rules with the repository source.
-    - Functional Diffing: Uses a strip-diff engine to ignore local secrets and comments.
-    - Hardware Aware: Only injects stable_secret for active interfaces (currently eth0 only).
-    - Post-Apply Validation: Queries the kernel via sysctl -n to verify the state was actually accepted.
-    - Idempotent Reporting: Summarizes changes (Config update / Secret injection / NOP).
-  - `make rotate-ipv6-secrets` — Destructive/Identity Rotation.
-  - Surgically removes existing IPv6 Stable Secrets and generates new 128-bit cryptographic identifiers.
-  - Privacy: Rotates the RFC 7217 Interface Identifier (IID).
-  - Side Effect: Triggers a 5-second countdown followed by a hard reboot to enforce kernel regeneration of IPv6 addresses.
-  - ⚠️ Note: This will change your NAS's IPv6 addresses (GUA and ULA). Firewall rules on the router or external peers may need updating.
-- `make net-tunnel-preflight` — Ensure NIC offload settings for UDP tunnels
+- `make headscale-stack` — Headscale + users + ACLs
+- `make tailscaled` — Full orchestration (headscale → LAN roles → enable → start → status)
+- `make headscale-users` / `headscale-acls` — Sub-converges
+- Status always ends with: `sudo systemctl status headscale` and `sudo journalctl -u headscale -n 200` pointers.
 
-## 🔥 NAS firewall — service exposure
+## Netbird (CT220 exit node)
 
-- `make firewall-nas` — Allow trusted tunnel subnets (e.g. router‑terminated WireGuard)
-  to access NAS services (bootstrap invariant)
+- `make netbird-deploy` — Converge compose + config in CT220
+- `make netbird-up` / `netbird-down` / `netbird-restart`
+- `make netbird-logs` / `netbird-status` (via CT exec)
+- `make netbird-rotate-token` — ⚠️ Rotate setup key
+- `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment
+- `make netbird-backup` — Backup config
+- `make netbird-nuke` — ⚠️ Destructive removal
 
-## 🔐 Certificates — internal CA
+## DNS — Unbound, dnsdist, dns-warm
 
-- `make certs-ensure`
-- `make certs-status`
-- `make certs-expiry`
-- `make gen-client-cert CN=...`
-- ⚠️ `make certs-rotate-dangerous`
+Unbound (recursive resolver on PVE/NAS):
+- `make enable-unbound` / `deploy-unbound` / `unbound-status` / `dns-runtime` / `dns`
+- `make dns-reset` / `dns-reset-clean` / `dns-bench` / `dns-watch`
+- `make dns-health` / `dns-runtime-check` / `verify-internal-dns`
+- `make dns-suite` — Full DNS validation suite
+- `make install-dns-health` / `check-dns`
 
-## 🚀 ACME / service certificates
+dnsmasq: `make enable-dnsmasq` (local forwarder)
 
-- `make renew`
-- `make deploy-caddy`
-- `make deploy-headscale`
-- `make deploy-dnsdist`
+dnsdist (DoH frontend): `make dnsdist` / `dnsdist-status` / `deploy-dnsdist-certs`
 
-## 📡 Router certificate lifecycle
+dns-warm (prefetch subsystem):
+- `dns-warm-install` / `dns-warm-enable` / `dns-warm-disable` / `dns-warm-start` / `dns-warm-stop` / `dns-warm-status` / `dns-warm-health` / `dns-warm-uninstall` / `dns-warm-now`
 
-- `make deploy-router` — Deploy ECC certificate and apply script to the router
-- `make validate-router` — Validate that the router has the correct cert/key installed
-- `make router-logs` — Live tail of router-side certificate apply logs
-- `make bootstrap-router` — Full prepare → deploy → validate sequence
+## Web services — Caddy, websites
 
-## 🌐 DNS
+- `make nas-caddy` — Converge NAS Caddy (build via xcaddy, install, config, service)
+- `make websites` — All site deployments
+- `make bardi-web` / `bardi-web-lint` / `bardi-web-assets` / `bardi-web-sitemap`
+- `make melina-web` / `melina-web-lint` / `melina-web-assets` / `melina-web-show`
+- `make pangolin` / pangolin-selfhost targets — Tunnel ingress stack
 
-### Unbound (recursive resolver)
+## Media & apps — Immich, Jellyfin, iSCSI
 
-- `make enable-unbound`
-- `make deploy-unbound`
-- `make unbound-status`
-- `make dns-runtime`
-- `make dns`
-- `make dns-reset`
-- `make dns-reset-clean`
-- `make dns-bench`
-- `make dns-watch`
-- `make dns-health`
-- `make dns-runtime-check`
+Immich (CT225):
+- `immich-deploy` / `immich-verify` / `immich-status` / `immich-upgrade`
+- `immich-logs` / `immich-follow` / `immich-gpu-verify` / `immich-rotate-db-password` (⚠️ rotates DB secret)
 
-### dnsmasq (local forwarder)
+Jellyfin (CT224):
+- `jellyfin-bootstrap` / `jellyfin-ct-create` / `jellyfin-ct-configure`
+- `jellyfin-deploy` / `jellyfin-verify` / `jellyfin-status`
+- `jellyfin-compose-up` / `jellyfin-compose-render`
+- `jellyfin-gpu-configure` / `jellyfin-gpu-verify` — Intel QSV scaffold
+- `jellyfin-media-acl-configure` / `jellyfin-media-acl-verify` / `jellyfin-media-acl-converge`
 
-- `make enable-dnsmasq`
+iSCSI:
+- `iscsi-game-drive` — Converge target (ZVOL, backstore, portal, ACL)
+- `iscsi-check` / `iscsi-status` / `iscsi-remove` (⚠️ destructive)
 
-### dnsdist (DoH frontend)
+## Monitoring & code-server
 
-- `make dnsdist`
-- `make dnsdist-status`
+- `make monitoring` — Prometheus stack ready (UI at `http://10.89.12.4:9090`, metrics `:9091`)
+- `make install-systemd` / `enable-systemd` / `verify-systemd` / `uninstall-systemd`
+- `make install-router-prefix-watchdog` / `install-nas-prefix-watchdog` — Prefix-change watchdogs (systemd)
+- `make code-server-update` / `code-server-install` / `code-server-enable` / `code-server-ensure-running`
 
-### DNS warm‑up (dns‑warm subsystem)
+## Status & observability
 
-- `make dns-warm-install` — Install dns‑warm user, directories, scripts, and systemd units
-- `make dns-warm-enable` — Enable and start the dns‑warm timer (periodic warm)
-- `make dns-warm-disable` — Disable the timer
-- `make dns-warm-start` — Run a single warm‑up cycle immediately (oneshot)
-- `make dns-warm-stop` — Stop the oneshot service
-- `make dns-warm-status` — Show timer + service status
-- `make dns-warm-health` — Full health check (domain list, state file, resolver reachability)
-- `make dns-warm-uninstall` — Remove dns‑warm components
-- `make dns-warm-now` — Update domain list → run warm job → show last run + health summary
+- `make status` — All: kernel, firewall, wireguard, headscale, monitoring
+- `make status-kernel` / `status-firewall` / `status-wireguard` / `status-headscale` / `status-monitoring`
+- `make deps-updates` — Read-only latest-version hints for caddy/headscale/age (vs pinned)
+- `make test` — run_as_root harness self-test
 
-### DNS health tooling
+## Local developer tools & lint
 
-- `make install-dns-health`
-- `make check-dns`
+- `make lint` — checkmake on all mk files (part of `homelab-all`)
+- `make lint-fast` / `lint-all` / `lint-scripts` / `lint-scripts-partial`
+- `make lint-semantic` / `lint-semantic-strict` — Commit message policy
+- `make tools` — Install local dev tooling (node24, awk)
+- `make spellcheck` / `spellcheck-comments`
+- `make debug-vars` / `debug-targets` — Introspection
+- `make ssh-config` — Render platform-specific `~/.ssh/config`
 
-## 🌐 Router DDNS
+## Maintenance & cleanup
 
-The router uses an event‑driven DynDNS script compatible with Asuswrt‑Merlin.
-The DDNS pipeline is intentionally minimal: a single Make target performs both deployment of secret material and execution of the DDNS update on the router.
+- `make clean` / `clean-soft` / `distclean`
+- `make logs` — Aggregate log targets
+- `make update-linux-fleet` — See [fleet updates](#linux-fleet-updates--maintenance)
 
-Targets:
+## Notes
 
-- `router-ddns`
-  Performs the full DDNS pipeline:
-
-  - Generates the .ddns_confidential secret bundle (RAM‑only)
-  - Deploys it to /jffs/scripts/.ddds_confidential on the router
-  - Executes /jffs/scripts/ddns-start once on the router
-  - Relies on provider‑level idempotence (good / nochg)
-  - Removes local secret material after use
-
-  This target is idempotent, safe to re‑run, and is the canonical entry point for DDNS operations.
-
-Execution model:
-
-No cron jobs are installed.
-DDNS updates are triggered manually via Make or automatically by Asuswrt‑Merlin’s native event system.
-
-## 📦 Infrastructure
-
-- `make install-all`
-- `make uninstall-all`
-
-### Router: Access & diagnostics
-
-- `make router-ssh-check` — Verify non‑interactive SSH access to router
-- `make router-health` — Read‑only router health check
-- `make router-health-strict` — Enforce strict security invariants
-
-### Router: Bootstrap & firewall
-
-`router-bootstrap` establishes a safe, minimal control plane on the router
-(SSH access, helper scripts, DDNS, base firewall hooks) but does not expose services.
-
-- `make router-bootstrap` — Install helpers and converge base services
-- `make router-firewall` — Assert Skynet firewall enforcement
-- `make router-firewall-install` — Deploy firewall hook script
-- `make router-firewall-started` — Assert base firewall is running
-- `make router-firewall-hardened` — Assert full firewall hardening
-- `make router-firewall-audit` — Dump firewall rules and WireGuard state
-
-### Router: Certificates (internal CA)
-
-- `make certs-create` — Create internal CA (idempotent)
-- `make certs-deploy` — Deploy certificates to router
-- `make certs-ensure` — Ensure CA exists and is deployed
-- `make certs-status` — Show deployed certificate status
-- `make certs-expiry` — Show CA expiry date
-- `make certs-rotate-dangerous` — Rotate CA (DESTRUCTIVE)
-- `make router-certs-deploy` — Deploy router certificates
-- `make router-certs-validate` — Validate router certificates
-- `make router-certs-validate-caddy` — Validate Caddy certificates
-
-### Router: Caddy (router edge)
-
-The router Caddy module manages the full lifecycle of the router‑side Caddy reverse proxy, including binary installation, configuration validation, certificate integration, runtime control, and autostart convergence.
-
-- `make router-caddy` — Full converge (DDNS precheck, certs, binary install, config validation, reload, autostart)
-- `make router-caddy-install` — Install Caddy binary on router
-- `make router-caddy-config` — Push and validate Caddy configuration
-- `make router-caddy-enable` — Ensure Caddy autostarts on boot (idempotent)
-- `make router-caddy-check` — Full health probe (binary, version, process, config, reload)
-- `make router-caddy-health` — Check if Caddy is running
-- `make router-caddy-version` — Show Caddy version
-- `make router-caddy-restart` — Restart Caddy
-
-### Router orchestration (aggregates)
-
-- `make router-all` — Converge router baseline (DDNS, dnsmasq cache, firewall started)
-- `make router-all-full` — router-all + full Caddy converge (service exposure)
-
-### 🧰 Local Developer Tools
-
-- `make lint` — Lint Makefiles with checkmake
-- `make lint-fast` — Fast linting (subset of checks)
-- `make lint-all` — Full lint suite across repo
-- `make lint-scripts` — Lint shell scripts
-- `make lint-scripts-partial` — Lint only changed scripts
-- `make lint-semantic` — Validate semantic commit messages
-- `make lint-semantic-strict` — Strict semantic commit validation
-- `make tools` — Install local developer tooling
-- `make spellcheck` — Interactive spellcheck of Markdown files
-- `make spellcheck-comments` — Spellcheck Makefile comments
-- `make distclean` — Remove local tools and staged scripts
-- `make clean` — Remove local build artifacts
-- `make clean-soft` — Remove temporary files without touching tools
-
-## 💻 Code‑server
-
-The local VS Code server is managed declaratively.
-
-- `make code-server-update` — Fetches the latest version
-
-- `make code-server-install` — Installs or upgrades code‑server using the upstream installer.
-  Always installs the latest stable release (e.g. v4.115.0).
-  Idempotent: safe to re‑run. When done, run `sudo systemctl enable --now code-server@$USER`
-
-- `make code-server-enable` — Enables the systemd user service and ensures it starts on boot.
-
-- `make code-server-ensure-running` — Ensures code‑server is running with the correct configuration and systemd override.
-  Restarts automatically if configuration changed.
-
-### Notes
-
-- The systemd override forces code‑server to run with the managed config at
-  `~/.config/code-server/config.yaml`.
-- The install target tracks upstream automatically.
-- If deterministic version pinning is required, replace the installer script with a pinned release artifact.
-
-## 🔐 WireGuard — minimal lifecycle (new architecture)
-
-This section describes the updated WireGuard control plane, including router kernel‑module autoload and runtime preflight.
-
-Full architecture diagram:
-  → docs/architecture.md
-
-Key invariants:
-
-- NAS is the authoritative control plane (TSVs, keys, generation, deployment)
-- Router is a runtime-only node (wg + ip, no wg-quick, no WG-specific router-side scripts)
-- Router kernel module is guaranteed via:
-  - router-ensure-wg-module — ensures WireGuard kernel module is available (no script mutation)
-  - wg-router-preflight (runtime modprobe)
-- All interfaces marked enabled in wg-interfaces.tsv are generated
-- Only wgs1 (router) and wg7 (NAS) are deployed by default
-- No policy engine, no transport engine, no plan compiler
-- All state is intent-driven from TSV input
-
-### 🔧 WireGuard — generation
-
-- `make wg-generate` — Generate all WireGuard configs from authoritative TSV input.
-  Produces:
-
-  - output/router/wgs1.conf
-  - output/server/wg*.conf
-  - output/clients/*.conf (optional)
-
-### 📦 WireGuard — deployment
-
-#### Router
-
-- `make wg-install-router` — Installs the router WireGuard config and ensures the router is module-ready.
-  Includes:
-
-  - router-ensure-wg-module — ensures WireGuard kernel module is available (no script mutation)
-  - wg-router-preflight — load module immediately (`modprobe wireguard`)
-  - Deploy `output/router/wgs1.conf` → `/jffs/etc/wireguard/wgs1.conf`
-
-#### NAS
-
-- `make wg-install-nas` — Installs NAS WireGuard configs using install_file_if_changed_v3.sh.
-  Copies:
-
-  - output/server/wg7.conf → /etc/wireguard/wg7.conf
-  - Installs NAS firewall script (firewall-nas.sh)
-
-### 🚀 WireGuard — bring-up
-
-Router
-
-- `make wg-up-router` — Ensures module is loaded (wg-router-preflight), then:
-
-  - Creates interface wgs1
-  - Loads config via `wg`
-  - Assigns IPs
-  - Sets link up
-
-NAS
-
-- `make wg-up-nas` — Waits for router to be fully up, then:
-
-  - Brings up wg7 via wg-quick
-  - Applies generated firewall script
-
-### 🎯 WireGuard — full converge
-
-- `make wg-up` — Full WireGuard converge:
-
-  - wg-generate
-  - wg-install-router (with module autoload + preflight)
-  - wg-install-nas
-  - wg-up-router
-  - wg-up-nas
-
-This is the canonical entrypoint.
-
-### 🛑 WireGuard — teardown
-
-- `make wg-down-nas` — NAS disconnects first (graceful exit)
-
-- `make wg-down-router` — Router waits for NAS to disconnect, then tears down wgs1
-
-- `make wg-down` — Full teardown sequence
-
-### 🧭 Notes
-
-- Router module loading is now fully autonomous:
-  - Boot-time: router-ensure-wg-module
-  - Runtime: wg-router-preflight
-- services-start is canonical, version-controlled, and deployed by router-install-scripts (never mutated)
-- No iptables WG chains are created
-- All deployment is atomic via install_file_if_changed_v3.sh
-- All state is intent-driven from TSV input
-
-## 📝 Notes
-
-- Router targets are split into deploy vs execute where side effects exist.
-  Aggregate targets compose these explicitly.
-- All state is intent-driven; validation failures never modify deployed state.
-- Scripts are never executed from the repository.
-- Destructive targets are explicit and never run implicitly.
-- Runtime reconciliation is gated; use `FORCE=1` only after reviewing drift.
-- `make router-verify` asserts non‑negotiable router security invariants
-  and must pass after firmware updates or reboots.
+- **Router targets** split deploy vs execute; aggregates compose explicitly.
+- **State is intent-driven** from TSV input; validation never mutates deployed state.
+- **Scripts are never executed from the repository** — installed first, run from `/usr/local`.
+- **Destructive targets** are explicit and never run implicitly.
+- **Runtime reconciliation is gated**: use `FORCE=1` only after reviewing drift output.
+- `make router-verify` must pass after firmware updates or reboots.
+- Verify APT cache: `tail /var/log/apt-cacher-ng/apt-cacher.log` (`|I|` in / `|O|` out; a small
+  out-size after a big in-size = cache HIT) or open `http://127.0.0.1:3142/acng-report.html`.
