@@ -57,19 +57,20 @@ VAINFO_OUT="$(docker exec \
     "$CONTAINER" \
     "$VAINFO_IN_CONTAINER" --display drm --device "$RENDER_DEV" 2>&1 || true)"
 
-echo "$VAINFO_OUT" | grep -q 'vainfo: driver info: iHD' || {
+echo "$VAINFO_OUT" | grep -q 'vainfo: Driver version: Intel iHD' || {
     echo "❌ vainfo did not load the Intel iHD driver:"
     echo "$VAINFO_OUT" | head -20
     exit 1
 }
 echo "✅ Intel iHD media driver active"
 
-# The profiles that matter for Jellyfin QSV transcodes (decode + encode)
+# The profiles that matter for Jellyfin QSV transcodes (decode + encode).
+# vainfo prints "VAProfile<Name> : VAEntrypoint<Vld|EncSlice>".
 for profile in \
-    'profile: HEVC Main : VAEntrypointVLD' \
-    'profile: H.264 Main : VAEntrypointVLD' \
-    'profile: HEVC Main : VAEntrypointEncSlice' \
-    'profile: H.264 Main : VAEntrypointEncSlice'
+    'VAProfileH264Main : VAEntrypointVLD' \
+    'VAProfileH264Main : VAEntrypointEncSlice' \
+    'VAProfileHEVCMain : VAEntrypointVLD' \
+    'VAProfileHEVCMain : VAEntrypointEncSlice'
 do
     echo "$VAINFO_OUT" | grep -Fq "$profile" || {
         echo "❌ Missing VA-API profile: $profile"
