@@ -134,6 +134,7 @@ bootstrap: \
 	time-bootstrap \
 	security-bootstrap \
 	acme-bootstrap \
+	apt-proxy-auto-enable \
 	install-pkg-sops \
 	ensure-known-hosts \
 	secrets-ready
@@ -180,12 +181,16 @@ housekeeping: \
 	vscode-server-prune
 
 # The root of the DAG
+# apt-proxy-auto-enable: converges the APT cache toggle (timer + 01proxy);
+# verify-e2scrub (in host-sanity) is read-only, this one heals drift, e.g.
+# after apt-proxy-auto-uninstall leaves the script behind without units.
 .PHONY: homelab-all
 homelab-all: \
 	lint \
 	host-sanity \
 	router-health \
 	verify-ipv6-invariants \
+	apt-proxy-auto-enable \
 	docker-prune-images
 	@echo "🎉 Homelab fully converged."
 
