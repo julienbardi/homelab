@@ -108,12 +108,6 @@ SSH_ROUTER := ssh $(SSH_HOST_ROUTER)
 # Router specific paths
 export ROUTER_SCRIPTS    := /jffs/scripts
 ROUTER_WG_DIR            := /jffs/configs
-# Legacy path from former router-Caddy deployment.
-# The external USB disk was retired on 2026-11-10.
-# Router health, WireGuard, DDNS and homelab convergence no longer
-# depend on this path. Kept only until router-caddy subsystem is removed.
-ROUTER_CADDY_BIN         := /tmp/mnt/sda/router/bin/caddy
-ROUTER_CADDY_STAMP       := /jffs/.stamps/caddy.stamp
 
 # Router tooling Metadata
 ROUTER_SCRIPTS_OWNER := julie
@@ -423,20 +417,11 @@ export INSTALL_IF_CHANGED_EXIT_ERROR := 1
 # 8. Router Mappings (Non-secret)
 # ----------------------------------------------------------------------------
 SRC_SCRIPTS          := $(REPO_ROOT)/router/jffs/scripts
-ROUTER_CADDYFILE_SRC := $(REPO_ROOT)/router/caddy/Caddyfile
-ROUTER_CADDYFILE_DST := /jffs/caddy/Caddyfile
+# Router Caddyfile paths retired (router Caddy removed; centralized on NAS)
 
 # Router-side WireGuard firewall script (non-secret, generated)
 ROUTER_WG_FIREWALL_DST := /jffs/scripts/wg-firewall.sh
-
-ROUTER_CADDY_VERSION ?= 2.11.9
-ROUTER_CADDY_ARCH    ?= linux_arm64
-ROUTER_CADDY_URL     := https://github.com/caddyserver/caddy/releases/download/v$(ROUTER_CADDY_VERSION)/caddy_$(ROUTER_CADDY_VERSION)_$(ROUTER_CADDY_ARCH).tar.gz
-ROUTER_CADDY_BIN     := /tmp/mnt/sda/router/bin/caddy
-ROUTER_CADDY_STAMP   := /jffs/.stamps/caddy.installed
-# sha256 of caddy_2.11.9_linux_arm64.tar.gz (computed locally; the release
-# checksums.txt ships SHA-512 digests, not sha256 — verified via SHA-512 match)
-ROUTER_CADDY_SHA256  := 5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165
+# Router Caddy retired (centralized on NAS) — pins kept out of config.mk intentionally
 
 COMMON_SH_DST        := $(ROUTER_SCRIPTS)/common.sh
 

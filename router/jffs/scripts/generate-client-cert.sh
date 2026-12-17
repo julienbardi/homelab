@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # generate-client-cert.sh CN [--force]
+# LEGACY router-side client-cert generator (kept intentionally — CA-signing tooling,
+# independent of retired router Caddy). The primary client store is now NAS-side:
+# scripts/generate-client-cert.sh -> /etc/ssl/caddy/clients
+# This copy outputs to /jffs/ssl/caddy/clients and may be removed once NAS-side covers all use.
 set -euo pipefail
 
 CN="${1:-}"
