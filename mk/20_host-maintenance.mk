@@ -215,6 +215,33 @@ update-linux-guests: \
 update-linux-fleet-pve: update-linux-guests
 	$(update_pve)
 
+# HC-004
+# Online ext4 scrubbing: root LV (ext4 on LVM) must be checked periodically;
+# a July-only fsck cadence let inconsistencies accumulate unnoticed.
+E2SCRUB_TIMER := e2scrub_all.timer
+
+.PHONY: e2scrub-configure
+e2scrub-configure:
+	@$(run_as_root) systemctl enable --now $(E2SCRUB_TIMER) || { \
+		echo "❌ Failed to enable $(E2SCRUB_TIMER)"; \
+		exit 1; \
+	}
+	@echo "✅ $(E2SCRUB_TIMER) enabled (periodic online ext4 scrub)"
+
+.PHONY: verify-e2scrub
+verify-e2scrub:
+	@$(run_as_root) systemctl is-enabled --quiet $(E2SCRUB_TIMER) || { \
+		echo "❌ $(E2SCRUB_TIMER) not enabled — ext4 filesystems are never checked"; \
+		echo "Recovery: make e2scrub-configure"; \
+		exit 1; \
+	}
+	@$(run_as_root) systemctl is-active --quiet $(E2SCRUB_TIMER) || { \
+		echo "❌ $(E2SCRUB_TIMER) not active"; \
+		echo "Recovery: make e2scrub-configure"; \
+		exit 1; \
+	}
+	@echo "✅ Periodic ext4 scrub scheduled"
+
 .PHONY: update-linux-fleet
 update-linux-fleet: update-linux-fleet-pve
 	@echo "✅ Linux fleet updated"
