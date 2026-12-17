@@ -38,18 +38,17 @@ AGE_LATEST          = $(call atom_latest,FiloSottile/age)
 deps-updates: caddy-version-check headscale-version-check age-version-check
 
 # --- caddy ----------------------------------------------------
-# TWO pins must move together on any upgrade:
-#   mk/40_nas-caddy.mk  CADDY_VERSION         (NAS xcaddy build)
-#   mk/config.mk        ROUTER_CADDY_VERSION  (router binary) + ROUTER_CADDY_SHA256
+# ONE pin moves on any upgrade:
+#   mk/40_nas-caddy.mk  CADDY_VERSION  (NAS xcaddy build)
 
 caddy-version-check:
 	@if [ -z "$(CADDY_LATEST)" ]; then \
 		echo "⚠️  caddy: could not determine latest version (network?)"; \
-	elif [ "$(CADDY_LATEST)" = "$(CADDY_VERSION:v%=%)" ] && [ "$(CADDY_LATEST)" = "$(ROUTER_CADDY_VERSION)" ]; then \
+	elif [ "$(CADDY_LATEST)" = "$(CADDY_VERSION:v%=%)" ]; then \
 		echo "✅ caddy: up to date ($(CADDY_VERSION))"; \
 	else \
-		echo "⬆️  caddy: update available — NAS $(CADDY_VERSION) / router $(ROUTER_CADDY_VERSION) -> latest $(CADDY_LATEST)"; \
-		echo "    NOTE: update BOTH mk/40_nas-caddy.mk (CADDY_VERSION) and mk/config.mk (ROUTER_CADDY_VERSION + ROUTER_CADDY_SHA256)"; \
+		echo "⬆️  caddy: update available — NAS $(CADDY_VERSION) -> latest $(CADDY_LATEST)"; \
+		echo "    NOTE: update mk/40_nas-caddy.mk (CADDY_VERSION)"; \
 	fi
 
 # --- headscale ----------------------------------------------

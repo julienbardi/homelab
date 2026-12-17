@@ -36,28 +36,28 @@ ptr-record=10.89.12.4,pve.lan.bardi.ch
 ptr-record=fd89:7a3b:42c0::4,pve.lan.bardi.ch
 
 # Immich (canonical user-facing URL)
-# Must resolve to Caddy, not directly to Immich,
+# Must resolve to the NAS Caddy (PVE), not directly to Immich,
 # so TLS, Authentik, access control and sharing links work correctly.
 address=/immich.bardi.ch/10.89.12.4
 address=/immich.bardi.ch/fd89:7a3b:42c0::4
 
-# LibreSpeed via local Caddy
+# LibreSpeed via NAS Caddy
 address=/fast.bardi.ch/10.89.12.4
 address=/fast.bardi.ch/fd89:7a3b:42c0::4
 
-# NetBird control plane via local Caddy
+# NetBird control plane via NAS Caddy
 address=/netbird.bardi.ch/10.89.12.4
 address=/netbird.bardi.ch/fd89:7a3b:42c0::4
 
-# Authentik via local Caddy
+# Authentik via NAS Caddy
 address=/auth.bardi.ch/10.89.12.4
 address=/auth.bardi.ch/fd89:7a3b:42c0::4
 
-# DERP relay via local Caddy
+# DERP relay via NAS Caddy
 address=/derp.bardi.ch/10.89.12.4
 address=/derp.bardi.ch/fd89:7a3b:42c0::4
 
-# DSM management UI via local Caddy (internal-only)
+# DSM management UI via NAS Caddy (internal-only)
 address=/dsm.bardi.ch/10.89.12.4
 address=/dsm.bardi.ch/fd89:7a3b:42c0::4
 

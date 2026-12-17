@@ -53,8 +53,10 @@ include $(REPO_ROOT)/mk/host/10_route.mk
 include $(REPO_ROOT)/mk/router/10_bootstrap.mk
 include $(REPO_ROOT)/mk/router/20_network_dhcp_dns.mk
 include $(REPO_ROOT)/mk/router/21_network_ipv6_nvram.mk
-include $(REPO_ROOT)/mk/router/40_caddy.mk
 include $(REPO_ROOT)/mk/router/40_control.mk
+
+# Router-side Caddy retired: all reverse-proxy rules centralized on the NAS/PVE Caddy.
+
 include $(REPO_ROOT)/mk/router/40_firewall.mk
 include $(REPO_ROOT)/mk/router/90_health.mk
 include $(REPO_ROOT)/mk/pve/network.mk

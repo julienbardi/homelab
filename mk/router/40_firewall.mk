@@ -69,11 +69,8 @@ iptables -I INPUT 1 -j HOMELAB_INPUT
 ip6tables -D INPUT -j HOMELAB_INPUT 2>/dev/null || true
 ip6tables -I INPUT 1 -j HOMELAB_INPUT
 
-# 4. Router-local Caddy HTTP/HTTPS
-iptables -A HOMELAB_INPUT -p tcp --dport 80  -j ACCEPT
-iptables -A HOMELAB_INPUT -p tcp --dport 443 -j ACCEPT
+# 4b. Router-local DNS (router Caddy retired: 80/443 now DNAT to NAS)
 
-# 4b. Router-local DNS
 iptables -A HOMELAB_INPUT -p udp --dport 53 -j ACCEPT
 iptables -A HOMELAB_INPUT -p tcp --dport 53 -j ACCEPT
 ip6tables -A HOMELAB_INPUT -p udp --dport 53 -j ACCEPT
