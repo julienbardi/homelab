@@ -24,8 +24,15 @@ info() { echo "ℹ️ $*"; }
 ok() { echo "✅ $*"; }
 
 check_i915() {
-    lsmod | grep -q '^i915 ' || fail "i915 driver not loaded — not an Intel GPU host or module missing"
-    ok "i915 driver active"
+    # Read /proc/modules directly — PATH-independent under run_as_root.
+    # Accept i915 (classic) or xe (newer DRM driver).
+    if ! grep -qE '^(i915|xe) ' /proc/modules; then
+        # Driver may be builtin (no module entry); fall back to driver binding.
+        if [ ! -e /sys/class/drm/card0/device/driver ]; then
+            fail "No Intel DRM driver (i915/xe) loaded and card0 has no driver bound"
+        fi
+    fi
+    ok "Intel DRM driver active (i915/xe)"
 }
 
 check_devices() {
