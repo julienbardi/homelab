@@ -63,14 +63,14 @@ check-tools:
 
 .PHONY: router-ready
 router-ready: router-firewall-hardened
-	@echo "🛡️ Router base services converged"
+	@$(call verbose_echo,🛡️ Router base services converged)
 
 .PHONY: router-prepare
 router-prepare: router-ready router-require-run-as-root router-certs-prepare
 
 .PHONY: router-dnsmasq-invariant
 router-dnsmasq-invariant:
-	@echo "🔍 Checking router dnsmasq singleton invariant..."
+	@$(call verbose_echo,🔍 Checking router dnsmasq singleton invariant...)
 	@if ! ssh "$(SSH_HOST_ROUTER)" "/jffs/scripts/dns-watchdog.sh --invariant"; then \
 		echo "❌ ERROR: dnsmasq singleton invariant failed — aborting converge"; \
 		exit 1; \
@@ -97,3 +97,4 @@ router-verify: \
 	router-wg-audit \
 	router-health-strict
 	@echo "✅ Router verification passed"
+
