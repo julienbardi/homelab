@@ -176,38 +176,19 @@ router-ra-policy: router-bootstrap-primitives router-ssh-check
 	echo "🟢 RA policy staged: ipv6_accept_ra=2 (commit in router-nvram-converge)"
 
 # ------------------------------------------------------------
-# DDNS deploy + execution
+# DDNS — router-side updater RETIRED.
+#
+# All public DynDNS records (A, AAAA, netbird) are maintained by the
+# PVE host (homelab-infomaniak-ddns.timer). The router holds no
+# Infomaniak credentials. ddns-start is deployed as a no-op stub for
+# Merlin NVRAM compatibility (see router-install-scripts).
 # ------------------------------------------------------------
 
 .PHONY: router-ddns
-router-ddns: secrets-ready ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "📡 Deploying DDNS configuration to router"; \
-	fi
-	@$(call WITH_SECRETS, sh -c '\
-		set -e; \
-		umask 077; \
-		printf "%s\n%s\n%s\n%s\n" \
-			"DNS_TOPDOMAIN_NAME='\$$ddns_topdomain'" \
-			"DDNS_NETBIRD_DOMAIN='\$$ddns_netbird_domain'" \
-			"DDNSUSERNAME='\$$ddns_username'" \
-			"DDNSPASSWORD='\$$ddns_password'" \
-			> "$(TMP_DDNS_CONF)"; \
-		$(INSTALL_FILE_IF_CHANGED) \
-			"" "" "$(TMP_DDNS_CONF)" \
-			"$$ROUTER_ADDR" "$$ROUTER_SSH_PORT" "/jffs/scripts/.ddns_confidential" \
-			"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0600" \
-		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
-		rm -f "$(TMP_DDNS_CONF)"; \
-	')
-
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔄 Executing DDNS update"; \
-	fi
+router-ddns: router-ssh-check
 	@ssh "$(SSH_HOST_ROUTER)" '$(ROUTER_SCRIPTS)/ddns-start'
-
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🟢 DDNS update complete"; \
+		echo "🟢 Router DDNS stub executed (PVE owns all public DNS records)"; \
 	fi
 
 # ------------------------------------------------------------
