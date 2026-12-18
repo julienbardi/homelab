@@ -353,6 +353,7 @@ upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route
 	$(run_as_root) systemctl restart tailscaled >/dev/null 2>&1; \
 	STAMP_PATH="$(call STAMP_PATH_FROM_KEY,tailscale)"; \
 	if [ -f "$$STAMP_PATH" ]; then \
+		$(run_as_root) mkdir -p "$$(dirname "$$STAMP_PATH")"; \
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' tailscale 2>/dev/null || echo "unknown")"; \
 		{ \
 			echo "version=$$_INST_VER"; \

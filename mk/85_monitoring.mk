@@ -91,7 +91,8 @@ $(PROMETHEUS_UNIT_SHADOW): \
 	install-all \
 	| prometheus-install
 
-	@mkdir -p $(dir $@) $(dir $(PROMETHEUS_UNIT_CHANGED_STAMP))
+	@$(run_as_root) mkdir -p "$(dir $(PROMETHEUS_UNIT_CHANGED_STAMP))"
+	@mkdir -p $(dir $@)
 
 	@tmp="$$(mktemp --suffix=.service)"; \
 	PROMETHEUS_DATA_DIR="$(PROMETHEUS_DATA_DIR)" \
