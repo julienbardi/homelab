@@ -28,7 +28,7 @@ wg-psk-check: secrets-ready
 	@$(call WITH_SECRETS, bash -euo pipefail -c '\
 		while IFS=$$'\''\t'\'' read -r name os iface mode lan enabled; do \
 			[ "$${name:-}" = "name" ] && continue; \
-			[ -n "$${name:-}" ] || continue; \
+			case "$${name:-}" in ""|\#*) continue;; esac; \
 			key="wireguard_psk_$$(printf "%s" "$$name" | tr "-" "_")"; \
 			value="$$(printenv "$$key" || true)"; \
 			[ -n "$$value" ] || { \
@@ -192,7 +192,7 @@ wg-render-psks: secrets-ready
 		\
 		while IFS=$$'\''\t'\'' read -r name os iface mode lan enabled; do \
 			[ "$${name:-}" = "name" ] && continue; \
-			[ -n "$${name:-}" ] || continue; \
+			case "$${name:-}" in ""|\#*) continue;; esac; \
 			\
 			key="wireguard_psk_$$(printf "%s" "$$name" | tr "-" "_")"; \
 			value="$$(printenv "$$key" || true)"; \
