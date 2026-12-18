@@ -26,8 +26,7 @@ install-router-prefix-watchdog: ensure-state-dirs
 	fi; \
 	\
 	if [ $$IFC_STATUS -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
-		$(run_as_root) systemctl daemon-reload; \
-		$(run_as_root) systemctl enable --now router-prefix-watchdog.service; \
+		$(run_as_root) sh -c 'systemctl daemon-reload && systemctl enable --now router-prefix-watchdog.service'; \
 	else \
 		if ! systemctl is-enabled router-prefix-watchdog.service >/dev/null 2>&1; then \
 			$(run_as_root) systemctl enable --now router-prefix-watchdog.service; \

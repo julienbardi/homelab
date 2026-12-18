@@ -148,5 +148,4 @@ wg-clean-state:
 $(WG_INTERFACES_MK): $(WG_INTERFACES_TSV)
 	@echo "🔧 Writing WG interfaces mk file: $(WG_INTERFACES_MK)"
 	@interfaces="$$(cut -f1 $(WG_INTERFACES_TSV) | tail -n +2)"; \
-	echo "WG_INTERFACES := $$interfaces" | $(run_as_root) tee $(WG_INTERFACES_MK) >/dev/null; \
-	$(run_as_root) chmod 0644 $(WG_INTERFACES_MK)
+	echo "WG_INTERFACES := $$interfaces" | $(run_as_root) install -m 0644 /dev/stdin $(WG_INTERFACES_MK)
