@@ -351,6 +351,36 @@ deploy_router_files() {
 }
 
 activate_router_ax86u() {
+    # Fast path: if the active HTTPS cert already matches the uploaded
+    # canonical cert, skip gencert.sh entirely (it regenerates certs +
+    # rewrites nvram each run).
+    local active_fp uploaded_fp
+    active_fp="$(
+        router_ssh '
+                openssl x509 \
+                    -in /etc/cert.pem \
+                    -noout \
+                    -fingerprint \
+                    -sha256 | cut -d= -f2
+            ' 2>/dev/null || true
+    )"
+    uploaded_fp="$(
+        router_ssh '
+                openssl x509 \
+                    -in /jffs/.cert/cert.pem \
+                    -noout \
+                    -fingerprint \
+                    -sha256 | cut -d= -f2
+            ' 2>/dev/null || true
+    )"
+
+    if [ -n "$active_fp" ] && [ "$active_fp" = "$uploaded_fp" ]; then
+        if [ "$VERBOSE" -ge 1 ]; then
+            log "ℹ️ ASUS HTTPS certificate already active (fingerprint match)"
+        fi
+        return 0
+    fi
+
     # shellcheck disable=SC2016
     router_ssh '
             mkdir -p /jffs/.cert

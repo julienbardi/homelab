@@ -120,7 +120,9 @@ wg-install-router: router-ensure-wg-module \
 		else \
 				echo "✨ Router interfaces match runtime expectations (skipping processing)"; \
 		fi; \
-		echo "🛡️ Re-applying WireGuard firewall invariants"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🛡️ Re-applying WireGuard firewall invariants"; \
+		fi; \
 		ssh "$(SSH_HOST_ROUTER)" "/jffs/scripts/wg-firewall.sh" || { \
 			echo "❌ wg-firewall.sh failed"; \
 			exit 1; \

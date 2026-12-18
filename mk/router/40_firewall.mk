@@ -302,7 +302,7 @@ router-nat-dump: | router-ssh-check
 
 .PHONY: router-firewall-started
 router-firewall-started: router-install-scripts router-nat-install
-	@echo "🔁 Reloading router firewall (firewall-start)"
+	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔁 Reloading router firewall (firewall-start)"; fi
 
 	# NOTE:
 	#   This SSH call MUST remain raw (no SSH_HOST_ROUTER alias).

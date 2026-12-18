@@ -89,10 +89,10 @@ ensure-accept-ra:
 
 install-homelab-sysctl: set-ipv6-token
 	@set -eu; \
-	echo "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; \
+	if [ "$(VERBOSE)" -ge 1 ]; then echo "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; fi; \
 	tmpfile=$$(mktemp); \
 	envsubst < "$(SYSCTL_SRC)" > $$tmpfile; \
-	echo "🔍 Validating rendered sysctl..."; \
+	if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating rendered sysctl..."; fi; \
 	if ! grep -q "net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2" $$tmpfile; then \
 		echo "❌ ERROR: Rendered sysctl missing net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2"; \
 		rm -f $$tmpfile; exit 1; \
@@ -100,6 +100,10 @@ install-homelab-sysctl: set-ipv6-token
 	if ! grep -q "net.ipv6.conf.$(NAS_LAN_IFACE).forwarding = 1" $$tmpfile; then \
 		echo "❌ ERROR: Rendered sysctl missing net.ipv6.conf.$(NAS_LAN_IFACE).forwarding = 1"; \
 		rm -f $$tmpfile; exit 1; \
+	fi; \
+	if cmp -s $$tmpfile "$(SYSCTL_DST)" 2>/dev/null; then \
+		rm -f $$tmpfile; \
+		exit 0; \
 	fi; \
 	echo "🔧 Installing sysctl configuration to $(SYSCTL_DST) ..."; \
 	$(run_as_root) install -o $(ROOT_UID) -g $(ROOT_GID) -m 0644 $$tmpfile "$(SYSCTL_DST)"; \
