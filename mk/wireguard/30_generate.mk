@@ -66,6 +66,120 @@ wg-add-peer: secrets-ready
 	echo "👉 Next: make wg-generate"
 
 # --------------------------------------------------------------------
+# Enroll a BYOK peer: the client supplies its own public key (we never see
+# the private key). Provisions PSK in SOPS and appends to clients.tsv.
+# Usage: make wg-add-peer-pubkey NAME=<peer> PUBKEY=<base64 pub> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]
+# --------------------------------------------------------------------
+
+.PHONY: wg-add-peer-pubkey
+wg-add-peer-pubkey: secrets-ready
+	@set -euo pipefail; \
+	[ -n "$(NAME)" ] && [ -n "$(PUBKEY)" ] || { echo "usage: make wg-add-peer-pubkey NAME=<peer> PUBKEY=<base64 public key> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]"; exit 1; }; \
+	grep -q "^$(NAME)$$(printf '\t')" "$(WG_ROOT)/input/clients.tsv" && { echo "❌ Peer $(NAME) already enrolled in clients.tsv"; exit 1; } || true; \
+	KPUB="$$(printf '%s' '$(PUBKEY)' | tr -d ' \n\r')"; \
+	echo "$$KPUB" | grep -qE '^[A-Za-z0-9+/]{43}=$$' || { echo "❌ PUBKEY is not a valid WireGuard public key (expected 44-char base64 ending '=')"; exit 1; }; \
+	FP="$$(printf '%s' "$$KPUB" | sha256sum | cut -c1-16)"; \
+	if [ -f "$(WG_ROOT)/revoked-pubkeys.txt" ] && grep -qE "^$${FP}([[:space:]]|$$)" "$(WG_ROOT)/revoked-pubkeys.txt"; then \
+	    echo "❌ REFUSED: this public key fingerprint ($$FP) is on the revocation list (compromised key)"; exit 1; fi; \
+	if grep -qE "^$$KPUB$$(printf '\t')" "$(WG_ROOT)/output/peer-map.tsv" 2>/dev/null; then \
+	    echo "❌ REFUSED: this public key is already active on a peer (duplicate key)"; exit 1; fi; \
+	PSK="$$(wg genpsk)"; \
+	PLAIN="$$(mktemp /tmp/wg-add-peer.plain.XXXXXX)"; \
+	ENC="$$(mktemp /tmp/wg-add-peer.enc.XXXXXX)"; \
+	trap 'shred -u "$$PLAIN" 2>/dev/null || true; [ -f "$$ENC" ] && shred -u "$$ENC" 2>/dev/null || true' EXIT; \
+	$(call WITH_SECRETS, $(SOPS_BIN) -d $(SECRETS_FILE)) > "$$PLAIN"; \
+	printf '\nwireguard_psk_%s: %s\n' "$$(printf '%s' '$(NAME)' | tr '-' '_')" "$$PSK" >> "$$PLAIN"; \
+	( cd /tmp && $(SOPS_BIN) -e --age "$(SOPS_AGE_PUBKEY_EXPECTED)" --input-type yaml --output-type yaml "$$PLAIN" ) > "$$ENC"; \
+	[ -s "$$ENC" ] || { echo "❌ Encryption produced empty output — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	$(SOPS_BIN) -d --input-type yaml --output-type yaml "$$ENC" >/dev/null || { echo "❌ Encrypted output failed validation — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
+	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
+	mv -f "$$ENC" "$(SECRETS_FILE)"; \
+	mkdir -p "$(WG_ROOT)/keys/clients"; \
+	printf '%s\n' "$$KPUB" > "$(WG_ROOT)/keys/clients/$(NAME).pub"; \
+	rm -f "$(WG_ROOT)/keys/clients/$(NAME).key"; \
+	printf '%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
+	unset PSK KPUB; \
+	echo "✅ BYOK peer $(NAME) enrolled: pubkey accepted (fp $$FP), PSK provisioned in SOPS, row appended"; \
+	echo "👉 Next: make wg-generate (client keeps its own private key; a .byok.md import guide is emitted)"
+
+# --------------------------------------------------------------------
+# Revoke a peer by NAME: fingerprints its public key into the revocation
+# blocklist, removes it from clients.tsv + SOPS, deletes local key material.
+# Re-enrollment with the SAME (compromised) key is refused forever.
+# Usage: make wg-revoke-peer NAME=<peer> [REASON=<text>]
+# --------------------------------------------------------------------
+
+.PHONY: wg-revoke-peer
+wg-revoke-peer:
+	@set -euo pipefail; \
+	[ -n "$(NAME)" ] || { echo "usage: make wg-revoke-peer NAME=<peer> [REASON=<text>]"; exit 1; }; \
+	grep -q "^$(NAME)$$(printf '\t')" "$(WG_ROOT)/input/clients.tsv" || { echo "❌ Peer $(NAME) not found in clients.tsv"; exit 1; }; \
+	if [ -f "$(WG_ROOT)/keys/clients/$(NAME).pub" ]; then \
+	    KPUB="$$(cat "$(WG_ROOT)/keys/clients/$(NAME).pub")"; \
+	elif [ -f "$(WG_ROOT)/keys/clients/$(NAME).key" ]; then \
+	    KPUB="$$(wg pubkey < "$(WG_ROOT)/keys/clients/$(NAME).key")"; \
+	else echo "❌ No key material for $(NAME) under $(WG_ROOT)/keys/clients — cannot fingerprint"; exit 1; fi; \
+	FP="$$(printf '%s' "$$KPUB" | sha256sum | cut -c1-16)"; \
+	printf '%s  %s  %s\n' "$$FP" "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(NAME)$(if $(REASON), — $(REASON))" >> "$(WG_ROOT)/revoked-pubkeys.txt"; \
+	sed -i '\|^$(NAME)$$(printf "\t")|d' "$(WG_ROOT)/input/clients.tsv"; \
+	shred -u "$(WG_ROOT)/keys/clients/$(NAME).key" 2>/dev/null || rm -f "$(WG_ROOT)/keys/clients/$(NAME).key"; \
+	shred -u "$(WG_ROOT)/keys/clients/$(NAME).pub" 2>/dev/null || rm -f "$(WG_ROOT)/keys/clients/$(NAME).pub"; \
+	shred -u "$(WG_ROOT)/output/clients/$(NAME).conf" 2>/dev/null || true; \
+	PLAIN="$$(mktemp /tmp/wg-revoke.plain.XXXXXX)"; \
+	ENC="$$(mktemp /tmp/wg-revoke.enc.XXXXXX)"; \
+	trap 'shred -u "$$PLAIN" 2>/dev/null || true; [ -f "$$ENC" ] && shred -u "$$ENC" 2>/dev/null || true' EXIT; \
+	$(call WITH_SECRETS, $(SOPS_BIN) -d $(SECRETS_FILE)) > "$$PLAIN" || true; \
+	grep -v '^wireguard_psk_$(subst -,_,$(NAME)):' "$$PLAIN" > "$$PLAIN.new" || true; \
+	mv -f "$$PLAIN.new" "$$PLAIN"; \
+	( cd /tmp && $(SOPS_BIN) -e --age "$(SOPS_AGE_PUBKEY_EXPECTED)" --input-type yaml --output-type yaml "$$PLAIN" ) > "$$ENC"; \
+	[ -s "$$ENC" ] || { echo "❌ Encryption produced empty output — aborting, $(SECRETS_FILE) untouched (peer row already removed)"; exit 1; }; \
+	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
+	mv -f "$$ENC" "$(SECRETS_FILE)"; \
+	unset KPUB; \
+	echo "✅ Peer $(NAME) REVOKED: fingerprint $$FP added to revoked-pubkeys.txt"; \
+	echo "   clients.tsv row removed, key material shredded, PSK dropped from SOPS"; \
+	echo "👉 Next: make wg-generate && deploy — the peer disappears from peer-map/server configs"
+
+# --------------------------------------------------------------------
+# List revoked public keys
+# --------------------------------------------------------------------
+
+.PHONY: wg-revoke-list
+wg-revoke-list:
+	@if [ ! -f "$(WG_ROOT)/revoked-pubkeys.txt" ]; then echo "(no revoked keys)"; else cat "$(WG_ROOT)/revoked-pubkeys.txt"; fi
+
+# --------------------------------------------------------------------
+# Defense-in-depth: fail if any ACTIVE peer's public key is revoked
+# --------------------------------------------------------------------
+
+.PHONY: wg-revoke-check
+wg-revoke-check:
+	@set -euo pipefail; \
+	[ -f "$(WG_ROOT)/revoked-pubkeys.txt" ] || exit 0; \
+	BAD=0; \
+	while IFS='\t' read -r name os iface mode lan enabled; do \
+	    case "$$name" in ''|\#) continue;; esac; \
+	    [ "$$enabled" = "1" ] || continue; \
+	    if [ -f "$(WG_ROOT)/keys/clients/$$name.pub" ]; then \
+	        KPUB="$$(cat "$(WG_ROOT)/keys/clients/$$name.pub")"; \
+	        FP="$$(printf '%s' "$$KPUB" | sha256sum | cut -c1-16)"; \
+	        if grep -qE "^$${FP}([[:space:]]|$$)" "$(WG_ROOT)/revoked-pubkeys.txt"; then \
+	            echo "❌ Active peer $$name uses a REVOKED key ($$FP)"; BAD=1; \
+	        fi; \
+	    fi; \
+	done < "$(WG_ROOT)/input/clients.tsv"; \
+	exit $$BAD
+
+# --------------------------------------------------------------------
+# List enrolled WireGuard peers from clients.tsv
+# Usage: make wg-list-peers
+# --------------------------------------------------------------------
+
+.PHONY: wg-list-peers
+wg-list-peers:
+	@awk -F'\t' '$$1 !~ /^#/ && $$1 != "" && $$1 != "client" { printf "%-24s %-10s %-6s %-6s lan=%s enabled=%s\n", $$1, $$2, $$3, $$4, $$5, $$6 }' "$(WG_ROOT)/input/clients.tsv"
+
+# --------------------------------------------------------------------
 # Render WireGuard PSKs from SOPS
 # SOPS is authoritative; /run/homelab/wireguard/psk is a generated runtime cache.
 # --------------------------------------------------------------------
@@ -109,6 +223,7 @@ wg-render-psks: secrets-ready
 wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		wg-psk-check \
 		wg-render-psks \
+		wg-revoke-check \
 		$(WG_INTERFACE_LIST_STAMP) \
 		wg-subnets router-bootstrap-wg-keys \
 		$(INSTALL_PATH)/wg-generate-configs.sh

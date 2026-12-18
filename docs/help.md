@@ -192,8 +192,15 @@ Authoritative input: `wireguard/input/*.tsv`. See `docs/wireguard/`.
 
 Generation & deployment:
 - `make wg-generate` — Regenerate all configs/QR from TSVs
+- `make wg-list-peers` — List enrolled peers from clients.tsv
 - `make wg-install-router` — Push router config + ensure kernel module
 - `make wg-install-nas` — Install NAS configs + firewall script
+
+Peer lifecycle:
+- `make wg-add-peer NAME=<peer> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]` — Enroll peer (server-generated keypair + PSK in SOPS)
+- `make wg-add-peer-pubkey NAME=<peer> PUBKEY=<base64 pub> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]` — Enroll BYOK peer (client keeps its private key; server stores pubkey + PSK in SOPS, emits a `.byok.md` import guide instead of a client `.conf`). Refuses revoked or duplicate public keys.
+- `make wg-revoke-peer NAME=<peer> [REASON=<text>]` — Revoke: fingerprints the peer's public key into `wireguard/revoked-pubkeys.txt`, removes the TSV row, shreds key material, drops the PSK from SOPS. The revoked key can never be re-enrolled (checked at enrollment and at every `wg-generate`).
+- `make wg-revoke-list` — Show revoked public keys
 
 Bring-up & converge:
 - `make wg-up` — Canonical full converge: generate → install → router up → NAS up
