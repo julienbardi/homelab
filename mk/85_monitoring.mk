@@ -116,7 +116,8 @@ $(PROMETHEUS_UNIT_SHADOW): \
 # Configuration Deployment via Shadow Invariant Check
 # --------------------------------------------------------------------
 $(PROMETHEUS_CONFIG_SHADOW): $(PROMETHEUS_CONFIG_SRC) install-all | prometheus-install
-	@mkdir -p $(dir $@) $(dir $(PROMETHEUS_CHANGED_STAMP))
+	@$(run_as_root) mkdir -p "$(dir $(PROMETHEUS_CHANGED_STAMP))"
+	@mkdir -p $(dir $@)
 	@OLD_HASH=$$(sha256sum "$(PROMETHEUS_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$(PROMETHEUS_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
