@@ -28,6 +28,7 @@
 - [DNS — Unbound, dnsdist, dns-warm](#dns--unbound-dnsdist-dns-warm)
 - [Web services — Caddy, websites](#web-services--caddy-websites)
 - [Media & apps — Immich, Jellyfin, iSCSI](#media--apps--immich-jellyfin-iscsi)
+
 - [Monitoring & code-server](#monitoring--code-server)
 - [Status & observability](#status--observability)
 - [Local developer tools & lint](#local-developer-tools--lint)
@@ -253,7 +254,7 @@ Immich (CT225):
 
 Jellyfin (CT224):
 - `jellyfin-bootstrap` / `jellyfin-ct-create` / `jellyfin-ct-configure`
-- `jellyfin-deploy` / `jellyfin-verify` / `jellyfin-status`
+- `jellyfin-deploy` / `jellyfin-verify` / `jellyfin-status` — deploy includes the QSV chain ending in `jellyfin-transcode-verify` (real h264/hevc_qsv encode smoke test via jellyfin-ffmpeg)
 - `jellyfin-compose-up` / `jellyfin-compose-render`
 - `jellyfin-gpu-configure` / `jellyfin-gpu-verify` — Intel QSV scaffold
 - `jellyfin-media-acl-configure` / `jellyfin-media-acl-verify` / `jellyfin-media-acl-converge`
