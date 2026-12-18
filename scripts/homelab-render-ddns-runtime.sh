@@ -49,29 +49,48 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 umask 077
 
-eval "$(
-    "$SOPS_BIN" -d "$SECRETS_FILE" | "$YQ" -r '
-        "ddns_username=" + .ddns_username,
-        "ddns_password=" + .ddns_password,
-        "ddns_topdomain=" + .ddns_topdomain,
-        "ddns_netbird_domain=" + (.ddns_netbird_domain // "")
-    '
-)"
+# Strict, no-eval extraction: yq output is parsed line-by-line, split on the
+# first '=', filtered against a fixed allowlist, and values must match a
+# strict pattern. A tampered secrets file cannot inject shell code here.
+declare -a rendered_keys=()
+declare -A rendered_vals=()
 
-# shellcheck disable=SC2154  # validated above after eval assignment
+"$SOPS_BIN" -d "$SECRETS_FILE" | "$YQ" -r '
+    "ddns_username=" + .ddns_username,
+    "ddns_password=" + .ddns_password,
+    "ddns_topdomain=" + .ddns_topdomain,
+    "ddns_netbird_domain=" + (.ddns_netbird_domain // "")
+' | while IFS= read -r line; do
+    key="${line%%=*}"
+    value="${line#*=}"
+    case "$key" in
+        ddns_username|ddns_password|ddns_topdomain|ddns_netbird_domain) ;;
+        *) echo "ERROR: unexpected key from secrets file: $key" >&2; exit 1 ;;
+    esac
+    case "$value" in
+        *[!A-Za-z0-9.@_.-]*)
+            echo "ERROR: rejecting unsafe value for $key" >&2
+            exit 1
+            ;;
+    esac
+    printf '%s=%s\n' "$key" "$value"
+done > "$tmp"
+
+while IFS= read -r line; do
+    key="${line%%=*}"
+    value="${line#*=}"
+    case " ${rendered_keys[*]:-} " in
+        *" $key "*) echo "ERROR: duplicate key in secrets file: $key" >&2; exit 1 ;;
+    esac
+    rendered_keys+=("$key")
+    rendered_vals["$key"]="$value"
+done < "$tmp"
+
 for var in ddns_username ddns_password ddns_topdomain; do
-    if [ -z "${!var:-}" ]; then
+    if [ -z "${rendered_vals[$var]:-}" ]; then
         echo "ERROR: missing key in secrets file: $var" >&2
         exit 1
     fi
 done
-
-# shellcheck disable=SC2154  # assigned dynamically via eval
-printf '%s\n' \
-    "ddns_username=$ddns_username" \
-    "ddns_password=$ddns_password" \
-    "ddns_topdomain=$ddns_topdomain" \
-    "ddns_netbird_domain=$ddns_netbird_domain" \
-    > "$tmp"
 
 install -m 0600 -o root -g root "$tmp" "$DDNS_CONF"

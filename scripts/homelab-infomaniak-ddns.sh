@@ -4,8 +4,7 @@
 #
 # CONTRACT
 # - Sole authority for public DynDNS records at Infomaniak
-#   - A    (IPv4)  for ddns_topdomain and ddns_netbird_domain
-#   - AAAA (IPv6)  for ddns_topdomain only
+#   - A + AAAA for ddns_topdomain and ddns_netbird_domain
 # - The router does NOT participate in DDNS; its ddns-start was retired.
 # - IPv4 is discovered via egress probing (identical NAT path as the router,
 #   so the address published equals the WAN IP the router holds).
@@ -29,7 +28,8 @@ log() {
 }
 
 # ---------------------------------------------------------------------------
-# Load runtime credentials
+# Load runtime credentials (strict keyed parse — never blind-source the file,
+# so a tampered ddns.conf cannot inject code into this process)
 # ---------------------------------------------------------------------------
 
 if [ ! -r "$DDNS_CONF" ]; then
@@ -37,12 +37,36 @@ if [ ! -r "$DDNS_CONF" ]; then
     exit 1
 fi
 
-# shellcheck disable=SC1090
-. "$DDNS_CONF"
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        ddns_username=*|ddns_password=*|ddns_topdomain=*|ddns_netbird_domain=*)
+            key="${line%%=*}"
+            value="${line#*=}"
+            case "$value" in
+                *[!A-Za-z0-9.@_.-]*)
+                    log "ERROR: rejecting unsafe value for $key"
+                    exit 1
+                    ;;
+            esac
+            case "$key" in
+                ddns_username)   DDNS_USERNAME="$value" ;;
+                ddns_password)   DDNS_PASSWORD="$value" ;;
+                ddns_topdomain)  DDNS_TOPDOMAIN="$value" ;;
+                ddns_netbird_domain) DDNS_NETBIRD_DOMAIN="$value" ;;
+            esac
+            ;;
+        '') ;;
+        '#'*) ;;
+        *)
+            log "ERROR: unexpected line in $DDNS_CONF"
+            exit 1
+            ;;
+    esac
+done < "$DDNS_CONF"
 
-: "${ddns_username:?missing ddns_username}"
-: "${ddns_password:?missing ddns_password}"
-: "${ddns_topdomain:?missing ddns_topdomain}"
+: "${DDNS_USERNAME:?missing ddns_username}"
+: "${DDNS_PASSWORD:?missing ddns_password}"
+: "${DDNS_TOPDOMAIN:?missing ddns_topdomain}"
 
 # ---------------------------------------------------------------------------
 # Discover current public addresses
@@ -71,7 +95,7 @@ fi
 # ---------------------------------------------------------------------------
 
 AUTH_NS="$(
-    dig +short NS "$ddns_topdomain" \
+    dig +short NS "$DDNS_TOPDOMAIN" \
     | sort \
     | head -n1 \
     | sed 's/\.$//'
@@ -105,7 +129,7 @@ update_record() {
 
     response="$(
         curl -fsS \
-            -u "${ddns_username}:${ddns_password}" \
+            -u "${DDNS_USERNAME}:${DDNS_PASSWORD}" \
             "https://infomaniak.com/nic/update?hostname=${fqdn}&${param}"
     )"
 
@@ -126,15 +150,21 @@ overall=0
 
 # Main domain: A (IPv4) + AAAA (IPv6)
 if [ -n "$CURRENT_IPV4" ]; then
-    update_record "$ddns_topdomain" A "$CURRENT_IPV4" || overall=1
+    update_record "$DDNS_TOPDOMAIN" A "$CURRENT_IPV4" || overall=1
 fi
 if [ -n "$CURRENT_IPV6" ]; then
-    update_record "$ddns_topdomain" AAAA "$CURRENT_IPV6" || overall=1
+    update_record "$DDNS_TOPDOMAIN" AAAA "$CURRENT_IPV6" || overall=1
 fi
 
-# NetBird subdomain: A only (IPv4)
-if [ -n "$ddns_netbird_domain" ] && [ -n "$CURRENT_IPV4" ]; then
-    update_record "$ddns_netbird_domain" A "$CURRENT_IPV4" || overall=1
+# NetBird subdomain: A (IPv4) + AAAA (IPv6). Public AAAA is only used by
+# off-LAN peers; LAN clients are pinned to the NAS by router split-DNS.
+if [ -n "$DDNS_NETBIRD_DOMAIN" ]; then
+    if [ -n "$CURRENT_IPV4" ]; then
+        update_record "$DDNS_NETBIRD_DOMAIN" A "$CURRENT_IPV4" || overall=1
+    fi
+    if [ -n "$CURRENT_IPV6" ]; then
+        update_record "$DDNS_NETBIRD_DOMAIN" AAAA "$CURRENT_IPV6" || overall=1
+    fi
 fi
 
 if [ "$overall" -eq 0 ]; then
