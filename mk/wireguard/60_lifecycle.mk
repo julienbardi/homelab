@@ -5,6 +5,9 @@
 wg-install: wg-install-router wg-install-nas
 
 wg-up: converge-network
+# Serialize: wg-up-router must run after router-firewall-started (both
+# mutate router iptables; parallel runs hit BusyBox lock contention).
+wg-up-router: router-firewall-started
 wg-up: wg-up-router wg-up-nas
 		@echo "🚀 WireGuard fully converged"
 
