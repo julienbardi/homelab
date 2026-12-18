@@ -115,8 +115,7 @@ nas-caddy: \
 		$(run_as_root) cmp -s "$(CADDY_CUSTOM_BIN)" "$(NAS_CADDY_BIN)" || cp_rc=1; \
 		if [ "$$cp_rc" -eq 1 ]; then \
 			echo "💾 Backing up existing Caddy binary"; \
-			$(run_as_root) cp -f "$(NAS_CADDY_BIN)" "$(NAS_CADDY_BACKUP)"; \
-			$(run_as_root) chmod 0755 "$(NAS_CADDY_BACKUP)"; \
+			$(run_as_root) install -m 0755 "$(NAS_CADDY_BIN)" "$(NAS_CADDY_BACKUP)"; \
 		fi; \
 	fi; \
 	\
@@ -174,8 +173,7 @@ nas-caddy: \
 	\
 	if [ "$$SERVICE_CHANGED" -eq 1 ]; then \
 		echo "🔄 Reloading systemd units"; \
-		$(run_as_root) systemctl daemon-reload; \
-		$(run_as_root) systemctl enable caddy >/dev/null 2>&1 || true; \
+		$(run_as_root) sh -c 'systemctl daemon-reload; systemctl enable caddy >/dev/null 2>&1 || true'; \
 	fi; \
 	\
 	if [ "$$CHANGED" -eq 1 ]; then \

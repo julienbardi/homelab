@@ -52,8 +52,10 @@ fleet-automaint-install: ensure-state-dirs $(BOOTSTRAP_CORE)
 	if [ "$$changed" -eq 1 ]; then \
 		$(run_as_root) systemctl daemon-reload; \
 	fi; \
-	$(run_as_root) systemctl enable --now homelab-fleet-update.timer; \
-	$(run_as_root) systemctl enable --now homelab-fleet-reboot.timer; \
+	$(run_as_root) sh -c '\
+		systemctl enable --now homelab-fleet-update.timer; \
+		systemctl enable --now homelab-fleet-reboot.timer; \
+	'; \
 	$(run_as_root) systemctl disable --now homelab-fleet-reboot.service 2>/dev/null || true; \
 	echo "✅ fleet automation installed (update weekly Sun 04:30, reboot opt-in)"
 
