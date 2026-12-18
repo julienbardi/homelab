@@ -208,8 +208,12 @@ wg-network-phase: \
 	mcp-preflight \
 	nft-apply-phase \
 	router-install-scripts \
+	router-firewall-started \
 	install-router-prefix-watchdog \
 	install-nas-prefix-watchdog
+# router-firewall-started pulls in router-nat-install (renders + deploys
+# nat-start, then reloads firewall-start), so NAT/DNAT changes converge on
+# every homelab-all run instead of only during full router bootstrap.
 
 # Phase 1: Security/Firewall (Foundational, must run sequentially)
 .PHONY: nft-apply-phase
