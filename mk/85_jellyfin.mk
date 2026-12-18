@@ -175,7 +175,7 @@ jellyfin-ct-verify:
 	@echo "✅ CT $(JELLYFIN_CT) exists"
 
 .PHONY: jellyfin-deploy
-jellyfin-deploy: jellyfin-gpu-host-configure jellyfin-service-verify jellyfin-gpu-verify jellyfin-gpu-qsv-verify
+jellyfin-deploy: jellyfin-gpu-host-configure jellyfin-service-verify jellyfin-gpu-verify jellyfin-gpu-qsv-verify jellyfin-transcode-verify
 	@[ "$(VERBOSE)" -lt "1" ] || \
 		echo "✅ Jellyfin deployed (service + GPU/QSV)"
 
@@ -400,6 +400,17 @@ jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-
 		docker exec $(JELLYFIN_CONTAINER) \
 		test -c /dev/dri/renderD128
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin GPU verified"
+
+# End-to-end QSV transcode proof: h264_qsv + hevc_qsv encode a test pattern
+# via jellyfin-ffmpeg inside the container.
+.PHONY: jellyfin-transcode-verify
+jellyfin-transcode-verify: $(INSTALL_PATH)/jellyfin-transcode-verify.sh jellyfin-gpu-qsv-verify | $(run_as_root)
+	@$(run_as_root) pct push $(JELLYFIN_CT) \
+		"$(INSTALL_PATH)/jellyfin-transcode-verify.sh" \
+		/usr/local/bin/jellyfin-transcode-verify.sh
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-transcode-verify.sh
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- /usr/local/bin/jellyfin-transcode-verify.sh
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin transcode verified"
 
 .PHONY: jellyfin-gpu-configure
 jellyfin-gpu-configure: jellyfin-ct-create $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
