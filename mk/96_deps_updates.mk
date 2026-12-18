@@ -41,10 +41,15 @@ deps-updates: caddy-version-check headscale-version-check age-version-check
 # ONE pin moves on any upgrade:
 #   mk/40_nas-caddy.mk  CADDY_VERSION  (NAS xcaddy build)
 
+# Compare normalized (v-stripped) tags so pin `v2.11.9` matches feed tag `v2.11.9`.
+# CADDY_LATEST arrives as e.g. "v2.11.9"; strip leading v from both sides.
+CADDY_PIN_NORM  = $(CADDY_VERSION:v%=%)
+CADDY_LATEST_NORM = $(CADDY_LATEST:v%=%)
+
 caddy-version-check:
 	@if [ -z "$(CADDY_LATEST)" ]; then \
 		echo "⚠️  caddy: could not determine latest version (network?)"; \
-	elif [ "$(CADDY_LATEST)" = "$(CADDY_VERSION:v%=%)" ]; then \
+	elif [ "$(CADDY_LATEST_NORM)" = "$(CADDY_PIN_NORM)" ]; then \
 		echo "✅ caddy: up to date ($(CADDY_VERSION))"; \
 	else \
 		echo "⬆️  caddy: update available — NAS $(CADDY_VERSION) -> latest $(CADDY_LATEST)"; \
