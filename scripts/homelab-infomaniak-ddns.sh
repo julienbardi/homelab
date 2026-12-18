@@ -5,6 +5,8 @@
 # CONTRACT
 # - Sole authority for public DynDNS records at Infomaniak
 #   - A + AAAA for ddns_topdomain and ddns_netbird_domain
+#   - Names that resolve to a CNAME are skipped (managed manually as
+#     aliases, e.g. netbird -> apex); the updater must never touch them.
 # - The router does NOT participate in DDNS; its ddns-start was retired.
 # - IPv4 is discovered via egress probing (identical NAT path as the router,
 #   so the address published equals the WAN IP the router holds).
@@ -112,6 +114,13 @@ update_record() {
     family="$2"
     current_ip="$3"
 
+    # Never fight an alias: a CNAME means the name is deliberately managed
+    # as a pointer (e.g. netbird -> apex). Skip it without error.
+    if [ -n "$(dig +short CNAME "$fqdn" @"$AUTH_NS")" ]; then
+        log "SKIP: $fqdn is a CNAME (alias managed manually)"
+        return 0
+    fi
+
     case "$family" in
         A)    published="$(dig +short A "$fqdn" @"$AUTH_NS" | head -n1)" ;;
         AAAA) published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)" ;;
@@ -158,6 +167,7 @@ fi
 
 # NetBird subdomain: A (IPv4) + AAAA (IPv6). Public AAAA is only used by
 # off-LAN peers; LAN clients are pinned to the NAS by router split-DNS.
+# If the name has been converted to a CNAME manually, it is skipped.
 if [ -n "$DDNS_NETBIRD_DOMAIN" ]; then
     if [ -n "$CURRENT_IPV4" ]; then
         update_record "$DDNS_NETBIRD_DOMAIN" A "$CURRENT_IPV4" || overall=1
