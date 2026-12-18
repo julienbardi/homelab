@@ -24,7 +24,7 @@ assert-tailnet:
 		( echo "❌ Tailnet not connected (headscale may be down, skipping tailnet validation) — run: make tailnet"; exit 1 )
 
 check-public-dns:
-	@echo "🔍 Verifying public CNAMEs resolving to canonical names"
+	@$(call verbose_echo,🔍 Verifying public CNAMEs resolving to canonical names)
 	@test -f $(CADDY_INTERNAL_HOSTS_SRC) || \
 		( echo "❌ Missing $(CADDY_INTERNAL_HOSTS_SRC)"; exit 1 )
 	@hosts=$$(sed '/^\s*#/d;/^\s*$$/d' $(CADDY_INTERNAL_HOSTS_SRC)); \
@@ -43,7 +43,7 @@ check-public-dns:
 	@echo "✅ All public DNS CNAMEs defined"
 
 check-caddy-internal-hosts:
-	@echo "🔍 Verifying Caddy internal hosts"
+	@$(call verbose_echo,🔍 Verifying Caddy internal hosts)
 	@test -n "$(CADDY_INTERNAL_HOSTS_FILE)" || \
 		( echo "❌ CADDY_INTERNAL_HOSTS_FILE is not defined"; exit 1 )
 	@test -f $(CADDY_INTERNAL_HOSTS_FILE) || \
@@ -81,7 +81,7 @@ dns-postflight: \
 	check-dnsdist-doh-local
 
 check-unbound-internal-resolution:
-	@echo "🔧 Verifying Unbound resolves internal hosts to private IPs"
+	@$(call verbose_echo,🔧 Verifying Unbound resolves internal hosts to private IPs)
 	@command -v dig >/dev/null || \
 		( echo "❌ dig not available"; exit 1 )
 	@test -f $(CADDY_INTERNAL_HOSTS_SRC) || \

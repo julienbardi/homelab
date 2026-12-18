@@ -17,7 +17,7 @@
 # $(4) = host name (for logs)
 # --------------------------------------------------------------------
 define validate_host_topology
-	@echo "🔍 Checking $(4) IPv4/IPv6 configuration..."
+	@$(call verbose_echo,🔍 Checking $(4) IPv4/IPv6 configuration...)
 	@ssh -p 2222 $(3)@$(1) "ip -4 addr show | grep -q '$(1)'" \
 		&& echo "   ✅ IPv4 address matches $(1)" \
 		|| (echo "   ❌ IPv4 address mismatch"; exit 1)
@@ -49,7 +49,7 @@ sanity-qnap:
 
 .PHONY: sanity-router
 sanity-router:
-	@echo "🔍 Checking router IPv6 configuration..."
+	@$(call verbose_echo,🔍 Checking router IPv6 configuration...)
 	@ssh -p 2222 $(SSH_USER_ROUTER)@$(LAN_ROUTER) "ip -6 addr show | grep -q '$(LAN6_ROUTER)'" \
 		&& echo "   ✅ Router IPv6 matches $(LAN6_ROUTER)" \
 		|| (echo "   ❌ Router IPv6 mismatch"; exit 1)

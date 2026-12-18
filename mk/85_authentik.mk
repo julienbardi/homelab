@@ -8,7 +8,7 @@ COMPOSE_AUTHENTIK := docker compose -f $(AUTHENTIK_COMPOSE_FILE)
 .PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs
 
 authentik-deploy: secrets-ready
-	@echo "🚀 Deploying Authentik..."
+	@$(call verbose_echo,🚀 Deploying Authentik...)
 	@$(call WITH_SECRETS, \
 		export AUTHENTIK_SECRET_KEY="$$AUTHENTIK_SECRET_KEY"; \
 		export AUTHENTIK_POSTGRES_PASSWORD="$$AUTHENTIK_POSTGRES_PASSWORD"; \
