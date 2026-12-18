@@ -16,6 +16,7 @@
 - [Prerequisites & dependencies](#prerequisites--dependencies)
 - [Security & auditing](#security--auditing)
 - [Linux fleet updates & maintenance](#linux-fleet-updates--maintenance)
+  - [Stamp system](#stamp-system)
 - [APT cache proxy (apt-cacher-ng)](#apt-cache-proxy-apt-cacher-ng)
 - [System tuning & IPv6 identity](#system-tuning--ipv6-identity)
 - [NAS firewall (nftables)](#nas-firewall-nftables)
@@ -68,8 +69,6 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 - `make e2scrub-configure` — Converge `e2scrub_all.timer` (needs ~2 GB free extents in `pve` VG for snapshot checks)
   - e2scrub snapshot creation silently no-ops when the VG is fully allocated (VFree=0). If `verify-lvm-headroom` fails: the stock `pve/data` thin pool usually over-allocates the VG. With zero thin volumes (`lvs -a pve` shows no `vm-*` disks), reclaim via `sudo lvremove -y pve/data && sudo lvcreate --thin -L 16G --poolmetadatasize 512M -Zn -c 64k --thinpool data pve`. Thin pools cannot be shrunk in place.
 - `make journald-persistent-configure` — Converge persistent journald config
-- `make stamps-doctor` — Validate all stamp files under `.state/stamps/` (6-field unified format)
-- `make stamps-migrate` — One-time migration of legacy flat stamps into the sharded layout (idempotent)
 - `make pre-reboot-check` — Pre-reboot safety sweep
 
 ## Prerequisites & dependencies
@@ -96,6 +95,18 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 - `make enforce-known-hosts` — Ensure SSH trust anchors
 
 ## Linux fleet updates & maintenance
+
+### Stamp system
+
+Convergence stamps live under `.state/stamps/` addressed by a SHA-256 sharded
+path derived from a logical key (`<h[0:2]>/<h[2:5]>/<full-hash>.stamp`), each
+holding a unified 6-field record (`version`, `sha256`, `owner`, `group`,
+`perm`, `type`). Probes use a fast-path that skips work when every field
+matches the artifact on disk.
+
+- `make stamps-doctor` — Validate all stamp files (6-field unified format)
+- `make stamps-migrate` — One-time legacy → sharded migration (idempotent; rewrites legacy-content stamps in place)
+- `make stamps-reset` — ⚠️ Delete all stamps; every stamped target reconverges
 
 - `make update-pve` — apt full-upgrade on the PVE host (+ reboot-required notice)
 - `make update-ct220` / `update-ct224` / `update-ct225` — Upgrade CTs (netbird-exit, jellyfin, immich); stops/restarts only if we started them
