@@ -350,7 +350,7 @@ upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route
 	$(call verbose_echo,⬆️ Upgrading Tailscale to latest stable); \
 	$(call apt_update_if_needed); \
 	$(run_as_root) DEBIAN_FRONTEND=noninteractive apt-get install --only-upgrade -y tailscale; \
-	$(run_as_root) systemctl restart tailscaled >/dev/null 2>&1; \
+	$(run_as_root) sh -c 'systemctl restart tailscaled >/dev/null 2>&1 || true'; \
 	STAMP_PATH="$(call STAMP_PATH_FROM_KEY,tailscale)"; \
 	if [ -f "$$STAMP_PATH" ]; then \
 		$(run_as_root) mkdir -p "$$(dirname "$$STAMP_PATH")"; \

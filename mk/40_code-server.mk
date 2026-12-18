@@ -51,14 +51,13 @@ $(CODE_SERVER_CONFIG_DST): |  $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@[ "$(VERBOSE)" -ge 1 ] && \
 		echo "🛠️ Ensuring systemd override for code-server" || true
-
-	@$(run_as_root) mkdir -p "$(CODE_SERVER_SYSTEMD_DIR)"
-
-	@printf '%s\n' \
-	'[Service]' \
-	'ExecStart=' \
-	'ExecStart=/usr/bin/code-server --config $(CODE_SERVER_CONFIG_DST)' | \
-	$(run_as_root) install -m 644 /dev/stdin "$(CODE_SERVER_SYSTEMD_OVERRIDE).new"
+	@tmp_override="$$(mktemp)"; \
+	printf '%s\n' \
+		'[Service]' \
+		'ExecStart=' \
+		'ExecStart=/usr/bin/code-server --config $(CODE_SERVER_CONFIG_DST)' > "$$tmp_override"; \
+	$(run_as_root) install -d -m 0755 "$(CODE_SERVER_SYSTEMD_DIR)" && install -m 644 "$$tmp_override" "$(CODE_SERVER_SYSTEMD_OVERRIDE).new"; \
+	rm -f "$$tmp_override"
 
 	@$(run_as_root) sh -eu -c '\
 	rc=0; \
@@ -96,8 +95,7 @@ code-server-update:
 		echo "⬆️ Updating code-server to $(CODE_SERVER_LATEST_VERSION)"; \
 		curl -fsSL https://code-server.dev/install.sh | sh; \
 		echo "🔄 Restarting code-server service"; \
-		$(run_as_root) systemctl daemon-reload; \
-		$(run_as_root) systemctl restart code-server@$(USER); \
+		$(run_as_root) sh -c 'systemctl daemon-reload && systemctl restart code-server@$(USER)'; \
 		echo "📝 Update complete"; \
 	fi
 
