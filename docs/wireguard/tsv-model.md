@@ -154,8 +154,8 @@ Runtime state is never edited manually.
 
 Dirty stamps ensure safe convergence:
 
-wg_router_dirty.stamp
-wg_nas_dirty.stamp
+wg-router-dirty
+wg-nas-dirty
 
 ## 7. Editing Workflow
 

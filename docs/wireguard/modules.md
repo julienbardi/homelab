@@ -21,7 +21,7 @@ Environment, constants, paths, stamps, sudo wrappers
 
 # Responsibilities
 - Define all WireGuard paths (WG_ROOT, WG_OUTPUT_ROUTER, WG_FIREWALL)
-- Define persistent state stamps (wg_router_dirty.stamp, wg_nas_dirty.stamp)
+- Define persistent state stamps (wg-router-dirty, wg-nas-dirty)
 - Define sudo wrapper (WG_SUDO)
 - Define canonical environment block (WG_ENV)
 - Define dynamic MK output paths (WG_SUBNETS_MK, WG_INTERFACE_LIST_STAMP)
@@ -80,8 +80,8 @@ Config generation + dirty‑stamp tracking
 
 # Produces
 - $(WG_OUTPUT_ROUTER)/*.conf
-- wg_router_dirty.stamp
-- wg_nas_dirty.stamp
+- wg-router-dirty
+- wg-nas-dirty
 
 ## 4. Module: 40_router.mk
 Router control plane

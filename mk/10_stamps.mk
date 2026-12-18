@@ -1,123 +1,172 @@
 # ------------------------------------------------------------
-# 10_stamps.mk
-# Deterministic, Centralized, Metadata-Aware Stamp System
+# mk/10_stamps.mk
+# Deterministic, centralized, metadata-aware stamp system.
+#
+# Contract:
+# - Every stamp lives under $(STAMP_DIR_ROOT), addressed via a
+#   Kopia-style "2+3" hash of its key:
+#       sha256(key) -> <h2>/<h3>/<full-hash>.stamp
+# - Every stamp file has the unified line format (no timestamps,
+#   no randomness, fully deterministic):
+#       version=<VERSION or empty>
+#       sha256=<sha256 of artifact, or of the key string for logical probes>
+#       owner= group= perm= type=<regular|symlink|logical>
+# - All macros are recipe fragments: they compose inside recipes,
+#   escape every shell $ as $$, and never pass multi-line bodies
+#   through nested $(call ...) expansion.
+#
+# Non-stamp state artifacts (hash files, generated .mk includes,
+# downloaded tarballs, change flags like router-prefix.changed) are
+# deliberately kept at flat paths under $(STAMP_DIR_ROOT): they are
+# content artifacts, not convergence stamps.
 # ------------------------------------------------------------
+
 ifndef STAMP_DIR_ROOT
-$(error STAMP_DIR_ROOT is not defined. It must be defined in config.mk)
+$(error STAMP_DIR_ROOT is not defined. It must be defined in mk/config.mk)
 endif
 
 # ------------------------------------------------------------
-# 1. Stamp Path Derivation
+# 1. Stamp path derivation (Kopia-style "2+3" hashing)
 # ------------------------------------------------------------
 # $(call STAMP_PATH_FROM_KEY,KEY_STRING)
+# Deterministic: sha256 of the key string selects the shard.
+# Expands at parse time (:) or recipe time (=$), never at define time.
 define STAMP_PATH_FROM_KEY
-$(strip $(STAMP_DIR_ROOT)/$(1).stamp)
+$(strip $(STAMP_DIR_ROOT)/$(shell printf '%s' '$(strip $(1))' | sha256sum | awk '{print substr($$1,1,2)"/"substr($$1,3,3)"/"$$1}')/$(strip $(1)).stamp)
 endef
 
-# Backward compatibility alias
+# Alias mandated by the stamp spec.
 STAMP_PATH_FROM_FILE = $(call STAMP_PATH_FROM_KEY,$(1))
 
-# ------------------------------------------------------------
-# 2. Stamp Validation & Writing Macros
-# ------------------------------------------------------------
+# Legacy flat-path derivation (kept only for the migration target below).
+define STAMP_LEGACY_PATH
+$(strip $(STAMP_DIR_ROOT)/$(1))
+endef
 
-# $(call STAMP_CHECK_MATCH,STAMP_PATH,VERSION,KEY_OR_FILE)
-define STAMP_CHECK_MATCH
-	[ -f "$(1)" ] && [ ! -L "$(1)" ] && \
-	[ "$$(grep '^version=' "$(1)" 2>/dev/null | cut -d= -f2- || echo "")" = "$(2)" ] && \
-	{ \
-		if [ -e "$(3)" ]; then \
-			_EX_SHA="$$(sha256sum "$(3)" 2>/dev/null | awk '{print $$$$1}' || echo "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")"; \
-			_S_SHA="$$(grep '^sha256=' "$(1)" 2>/dev/null | cut -d= -f2- || echo "")"; \
-			[ "$$_S_SHA" = "$$_EX_SHA" ]; \
-		else \
-			true; \
+# ------------------------------------------------------------
+# 2. Validation
+# ------------------------------------------------------------
+# $(call STAMP_VALIDATE_EXPR,STAMP_PATH) — expression asserting the
+# stamp file is well-formed (all six fields, no malformed lines).
+define STAMP_VALIDATE_EXPR
+[ -f "$(1)" ] && [ ! -L "$(1)" ] && \
+[ "$$(grep -Ec '^(version|sha256|owner|group|perm|type)=[^[:space:]]*$$' "$(1)" 2>/dev/null)" -eq 6 ] && \
+[ "$$(wc -l < "$(1)")" -eq 6 ]
+endef
+
+.PHONY: stamps-doctor
+stamps-doctor:
+	@set -euo pipefail; \
+	fail=0; n=0; \
+	while IFS= read -r f; do \
+		n=$$((n+1)); \
+		lines=$$(wc -l < "$$f"); \
+		ok=$$(grep -Ec '^(version|sha256|owner|group|perm|type)=[^[:space:]]*$$' "$$f" || true); \
+		if [ "$$lines" -ne 6 ] || [ "$$ok" -ne 6 ]; then \
+			echo "❌ malformed stamp: $$f ($$ok/6 valid fields, $$lines lines)"; \
+			fail=1; \
 		fi; \
-	}
+	done < <(find "$(STAMP_DIR_ROOT)" -type f -name '*.stamp' | sort); \
+	echo "🔎 stamps-doctor: validated $$n stamp file(s)"; \
+	exit "$$fail"
+
+# ------------------------------------------------------------
+# 3. Stamp writers and fastpath
+# ------------------------------------------------------------
+# $(call STAMP_WRITE,STAMP_PATH,VERSION,ARTIFACT_PATH)
+# ARTIFACT_PATH: existing file -> hash+metadata detected from disk;
+#                anything else -> treated as a logical key (content hash
+#                of the key string, root/root/0644/regular).
+# Implemented by scripts/stamp-write.sh — keeping the field logic in a
+# real shell script avoids multi-layer Make/$-expansion fragility and
+# keeps the behavior deterministic and independently testable.
+define STAMP_WRITE
+$(REPO_ROOT)/scripts/stamp-write.sh "$(1)" '$(2)' '$(3)'
 endef
 
-# $(call STAMP_WRITE_RECORD,STAMP_PATH,VERSION,KEY_OR_FILE)
-define STAMP_WRITE_RECORD
-	_DIR="$$(dirname "$(1)")"; \
-	mkdir -p "$$_DIR"; \
-	if [ -e "$(3)" ]; then \
-		_SHA="$$(sha256sum "$(3)" 2>/dev/null | awk '{print $$$$1}' || echo "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")"; \
-		_TYPE="regular"; \
-		_OWNER="$$(stat -c '%U' "$(3)" 2>/dev/null || echo "root")"; \
-		_GROUP="$$(stat -c '%G' "$(3)" 2>/dev/null || echo "root")"; \
-		_PERM="$$(stat -c '%a' "$(3)" 2>/dev/null || echo "0644")"; \
-	else \
-		_SHA="$$(printf '%s' '$(3)' | sha256sum | awk '{print $$$$1}')"; \
-		_TYPE="probe"; \
-		_OWNER="root"; \
-		_GROUP="root"; \
-		_PERM="0644"; \
-	fi; \
-	_TMP="$(1).tmp"; \
-	{ \
-		echo "version=$(2)"; \
-		echo "sha256=$$_SHA"; \
-		echo "owner=$$_OWNER"; \
-		echo "group=$$_GROUP"; \
-		echo "perm=$$_PERM"; \
-		echo "type=$$_TYPE"; \
-	} > "$$_TMP"; \
-	mv -f "$$_TMP" "$(1)"
+# $(call STAMP_FASTPATH,STAMP_PATH,VERSION,ARTIFACT_PATH)
+# Exit 0 iff every stamped field (version, sha256, owner, group, perm,
+# type) matches the artifact on disk. O(1): one stat pass + one read.
+define STAMP_FASTPATH
+$(REPO_ROOT)/scripts/stamp-fastpath.sh "$(1)" '$(2)' '$(3)'
 endef
 
 # ------------------------------------------------------------
-# 3. Probe Integration Macro
+# 4. Stamped probes
 # ------------------------------------------------------------
-
-# STAMPED_PROBE(TARGET, SHELL_COMMAND, VERSION)
+# $(eval $(call STAMPED_PROBE,TARGET,BODY_SNIPPET,KEY,VERSION[,EXTRA_PREREQS]))
+# Emits a rule for TARGET that:
+#   1. derives the sharded stamp path from KEY,
+#   2. runs STAMP_FASTPATH and skips if converged,
+#   3. otherwise runs BODY_SNIPPET and records a stamp via STAMP_WRITE.
+# BODY_SNIPPET is expanded once, inline — never round-tripped through
+# a nested $(call ...) of a multi-line define.
 define STAMPED_PROBE
-$(strip $(1)):
-	@STAMP_PATH="$(call STAMP_PATH_FROM_KEY,$(strip $(1)))"; \
-	TARGET_PATH="$(strip $(1))"; \
-	VERSION="$(3)"; \
-	_match=0; \
-	if [ -f "$$STAMP_PATH" ] && [ ! -L "$$STAMP_PATH" ]; then \
-		_s_ver="$$(grep '^version=' "$$STAMP_PATH" 2>/dev/null | cut -d= -f2- || echo "")"; \
-		if [ "$$_s_ver" = "$$VERSION" ]; then \
-			if [ -e "$$TARGET_PATH" ]; then \
-				_ex_sha="$$(sha256sum "$$TARGET_PATH" 2>/dev/null | awk '{print $$1}' || echo "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")"; \
-				_s_sha="$$(grep '^sha256=' "$$STAMP_PATH" 2>/dev/null | cut -d= -f2- || echo "")"; \
-				[ "$$_s_sha" = "$$_ex_sha" ] && _match=1; \
-			else \
-				_match=1; \
-			fi; \
-		fi; \
-	fi; \
-	if [ "$$_match" -eq 1 ]; then \
+$(strip $(1)): $(5) | ensure-state-dirs
+	@STAMP_PATH="$(call STAMP_PATH_FROM_FILE,$(3))"; \
+	if $(call STAMP_FASTPATH,$(call STAMP_PATH_FROM_FILE,$(3)),$(strip $(4)),$(strip $(3))); then \
 		echo "⏩ $(strip $(1)) unchanged (fast-path OK)"; \
 		exit 0; \
 	fi; \
 	echo "🔍 Running probe $(strip $(1))..."; \
 	$(2) || { echo "❌ $(strip $(1)) failed"; exit 1; }; \
-	_dir="$$(dirname "$$STAMP_PATH")"; \
-	mkdir -p "$$_dir"; \
-	if [ -e "$$TARGET_PATH" ]; then \
-		_sha="$$(sha256sum "$$TARGET_PATH" 2>/dev/null | awk '{print $$1}' || echo "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")"; \
-		_type="regular"; \
-		_owner="$$(stat -c '%U' "$$TARGET_PATH" 2>/dev/null || echo "root")"; \
-		_group="$$(stat -c '%G' "$$TARGET_PATH" 2>/dev/null || echo "root")"; \
-		_perm="$$(stat -c '%a' "$$TARGET_PATH" 2>/dev/null || echo "0644")"; \
-	else \
-		_sha="$$(printf '%s' '$$TARGET_PATH' | sha256sum | awk '{print $$1}')"; \
-		_type="probe"; \
-		_owner="root"; \
-		_group="root"; \
-		_perm="0644"; \
-	fi; \
-	_tmp="$$STAMP_PATH.tmp"; \
-	{ \
-		echo "version=$$VERSION"; \
-		echo "sha256=$$_sha"; \
-		echo "owner=$$_owner"; \
-		echo "group=$$_group"; \
-		echo "perm=$$_perm"; \
-		echo "type=$$_type"; \
-	} > "$$_tmp"; \
-	mv -f "$$_tmp" "$$STAMP_PATH"; \
+	$(call STAMP_WRITE,$(call STAMP_PATH_FROM_FILE,$(3)),$(strip $(4)),$(strip $(3))); \
 	echo "✅ $(strip $(1)) complete"
 endef
+
+# ------------------------------------------------------------
+# 5. One-time legacy migration
+# ------------------------------------------------------------
+# Old stamps were flat files under $(STAMP_DIR_ROOT) with identical
+# key=value content, so mv is lossless. Re-run is a no-op once converged.
+# "legacy_flat_name:key" pairs — key must match the call-site key.
+LEGACY_STAMPS := \
+	age.installed:age \
+	sops.installed:sops \
+	kopia.installed:kopia \
+	checkmake.installed:checkmake \
+	headscale.installed:headscale \
+	pandoc.installed:pandoc \
+	caddy.installed:caddy \
+	dnsdist.stamp:dnsdist \
+	kdig.stamp:kdig \
+	prereqs-ok.stamp:prereqs-ok \
+	docker-daemon.stamp:docker-daemon \
+	prometheus_config_changed.stamp:prometheus-config-changed \
+	prometheus_unit_changed.stamp:prometheus-unit-changed \
+	wg_router_dirty.stamp:wg-router-dirty \
+	wg_nas_dirty.stamp:wg-nas-dirty \
+	wg-interfaces.stamp:wg-interfaces \
+	wg-subnets.ok:wg-subnets-ok \
+	unbound.restart:unbound-restart \
+	prepare.stamp:prepare \
+	tailscale.stamp:tailscale \
+	watchdog-ok.stamp:watchdog-ok \
+	vnstat-ok.stamp:vnstat-ok \
+	deps-probes.stamp:deps-probes \
+	installers-ok.stamp:installers-ok \
+	deps-ok.stamp:deps-ok \
+	host-route-ok.stamp:host-route-ok \
+	gitleaks.stamp:gitleaks \
+	dns-ok.stamp:dns-ok \
+	tailscale-hygiene-ok.stamp:tailscale-hygiene-ok \
+	caddy-build.stamp:caddy-build \
+	go-$(GO_MODERN_VERSION).stamp:go-$(GO_MODERN_VERSION)
+
+.PHONY: stamps-migrate
+stamps-migrate: ensure-state-dirs
+	@set -euo pipefail; \
+	moved=0; \
+	for pair in $(LEGACY_STAMPS); do \
+		old="$${pair%%:*}"; key="$${pair#*:}"; \
+		oldp="$(STAMP_DIR_ROOT)/$$old"; \
+		h="$$(printf '%s' "$$key" | sha256sum | awk '{print $$1}')"; \
+		newp="$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp"; \
+		if [ -f "$$oldp" ] && [ ! -e "$$newp" ]; then \
+			$(run_as_root) mkdir -p "$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}"; \
+			$(run_as_root) mv "$$oldp" "$$newp"; \
+			echo "➡️ migrated $$old -> $$newp"; \
+			moved=$$((moved+1)); \
+		fi; \
+	done; \
+	echo "✅ stamps-migrate: $$moved stamp(s) relocated"

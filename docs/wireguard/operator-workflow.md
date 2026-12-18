@@ -98,8 +98,8 @@ The control plane detects drift in:
 
 Dirty stamps indicate required redeploy:
 
-wg_router_dirty.stamp → router needs install
-wg_nas_dirty.stamp → NAS needs install
+wg-router-dirty → router needs install
+wg-nas-dirty → NAS needs install
 
 # To remediate drift:
 

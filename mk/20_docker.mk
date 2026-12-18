@@ -1,6 +1,6 @@
 # mk/20_docker.mk
 DOCKER_DAEMON_JSON := /etc/docker/daemon.json
-DOCKER_DAEMON_STAMP := $(STAMP_DIR_ROOT)/docker-daemon.stamp
+DOCKER_DAEMON_STAMP := $(call STAMP_PATH_FROM_KEY,docker-daemon)
 
 .PHONY: docker-daemon
 

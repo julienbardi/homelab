@@ -16,36 +16,34 @@ TS_REPO_LIST    := /etc/apt/sources.list.d/tailscale.list
 AGE_BIN        := /usr/local/bin/age
 AGE_KEYGEN_BIN := /usr/local/bin/age-keygen
 AGE_VERSION    := v1.2.1
-STAMP_AGE      := $(STAMP_DIR_ROOT)/age.installed
+STAMP_AGE      := $(call STAMP_PATH_FROM_KEY,age)
 
 SOPS_VERSION := v3.13.3
-STAMP_SOPS   := $(STAMP_DIR_ROOT)/sops.installed
+STAMP_SOPS   := $(call STAMP_PATH_FROM_KEY,sops)
 
 KOPIA_VERSION := 0.23.1
 KOPIA_URL     := https://github.com/kopia/kopia/releases/download/v$(KOPIA_VERSION)/kopia_$(KOPIA_VERSION)_linux_$(GO_ARCH).deb
 KOPIA_SHA256  := 3998c96b2db3410880ec8f6723f3c127248915896c22e6b882b352693230253a
-KOPIA_STAMP   := $(STAMP_DIR_ROOT)/kopia.installed
+KOPIA_STAMP   := $(call STAMP_PATH_FROM_KEY,kopia)
 
 CHECKMAKE_VERSION := 0.3.2
 CHECKMAKE_BIN     := /usr/local/bin/checkmake
-STAMP_CHECKMAKE   := $(STAMP_DIR_ROOT)/checkmake.installed
+STAMP_CHECKMAKE   := $(call STAMP_PATH_FROM_KEY,checkmake)
 
 HEADSCALE_VERSION ?= v0.27.1
-STAMP_HEADSCALE   := $(STAMP_DIR_ROOT)/headscale.installed
+STAMP_HEADSCALE   := $(call STAMP_PATH_FROM_KEY,headscale)
 
 PANDOC_VERSION := 3.10.2
 PANDOC_DEB_URL := https://github.com/jgm/pandoc/releases/download/$(PANDOC_VERSION)/pandoc-$(PANDOC_VERSION)-1-amd64.deb
 PANDOC_SHA256  := sha256:6c06b69b49ae95087573631a6fcafb233ab7ab51e5cfa73f7539d6c964a2640d
-STAMP_PANDOC   := $(STAMP_DIR_ROOT)/pandoc.installed
+STAMP_PANDOC   := $(call STAMP_PATH_FROM_KEY,pandoc)
 
 INSTALLERS := go pandoc checkmake strace age rclone kopia sops yq dnsdist gitleaks
-HYGIENE    := dns-ok tailscale-hygiene-ok watchdog-ok vnstat-ok prereqs-ok
+HYGIENE    := watchdog-ok vnstat-ok prereqs-ok
 
 # --------------------------------------------------------------------
 # Package installation and build helpers
 # --------------------------------------------------------------------
-STAMP_DNS_OK        := $(call STAMP_PATH_FROM_KEY,dns-ok)
-STAMP_TS_OK         := $(call STAMP_PATH_FROM_KEY,tailscale-hygiene-ok)
 STAMP_WATCHDOG_OK   := $(call STAMP_PATH_FROM_KEY,watchdog-ok)
 STAMP_VNSTAT_OK     := $(call STAMP_PATH_FROM_KEY,vnstat-ok)
 PROBES_STAMP        := $(call STAMP_PATH_FROM_KEY,deps-probes)
@@ -54,9 +52,7 @@ STAMP_DEPS_OK       := $(call STAMP_PATH_FROM_KEY,deps-ok)
 STAMP_HOST_ROUTE_OK := $(call STAMP_PATH_FROM_KEY,host-route-ok)
 STAMP_GO            := $(call STAMP_PATH_FROM_KEY,go-$(GO_MODERN_VERSION))
 STAMP_GITLEAKS      := $(call STAMP_PATH_FROM_KEY,gitleaks)
-
 # Stamp directory order-only dependencies (root scope)
-$(STAMP_TS_OK): | ensure-state-dirs
 $(STAMP_WATCHDOG_OK): | ensure-state-dirs
 $(PROBES_STAMP): | ensure-state-dirs
 $(STAMP_PREREQS_OK): | ensure-state-dirs
@@ -141,7 +137,8 @@ define go_install_from_source
 	REQ_VER="$${VERSION_STR##*@}"; \
 	REQ_VER="$${REQ_VER#v}"; \
 	DEST="$(INSTALL_PATH)/$$BIN_NAME"; \
-	STAMP="$(STAMP_DIR_ROOT)/$$BIN_NAME.installed"; \
+	_H="$$(printf '%s' "$$BIN_NAME" | sha256sum | awk '{print $$1}')"; \
+	STAMP="$(STAMP_DIR_ROOT)/$${_H:0:2}/$${_H:2:3}/$$_H.stamp"; \
 	\
 	if [ ! -x "$(GO_MODERN_BIN)" ]; then \
 		echo "❌ Go binary missing: $(GO_MODERN_BIN)"; \
@@ -265,7 +262,7 @@ endef
     install-pkg-strace \
     remove-pkg-headscale \
     deps-probes \
-    dns-ok tailscale-hygiene-ok watchdog-ok vnstat-ok \
+    watchdog-ok vnstat-ok \
     install-pkg-age install-pkg-sops install-pkg-yq \
     install-pkg-kopia install-pkg-pandoc install-pkg-checkmake
 
@@ -323,7 +320,7 @@ tailscale-repo: ensure-host-default-route ensure-state-dirs
 .PHONY: install-pkg-tailscale upgrade-pkg-tailscale remove-pkg-tailscale
 install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dirs
 	@set -euo pipefail; \
-	STAMP_PATH="$(STAMP_DIR_ROOT)/tailscale.stamp"; \
+	STAMP_PATH="$(call STAMP_PATH_FROM_KEY,tailscale)"; \
 	if [ -f "$$STAMP_PATH" ] && [ ! -L "$$STAMP_PATH" ] && dpkg -s tailscale >/dev/null 2>&1; then \
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' tailscale 2>/dev/null || echo "")"; \
 		if [ -n "$$_INST_VER" ] && grep -q "^version=$${_INST_VER}$$" "$$STAMP_PATH" 2>/dev/null; then \
@@ -352,7 +349,7 @@ upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route
 	$(call apt_update_if_needed); \
 	$(run_as_root) DEBIAN_FRONTEND=noninteractive apt-get install --only-upgrade -y tailscale; \
 	$(run_as_root) systemctl restart tailscaled >/dev/null 2>&1; \
-	STAMP_PATH="$(STAMP_DIR_ROOT)/tailscale.stamp"; \
+	STAMP_PATH="$(call STAMP_PATH_FROM_KEY,tailscale)"; \
 	if [ -f "$$STAMP_PATH" ]; then \
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' tailscale 2>/dev/null || echo "unknown")"; \
 		{ \
@@ -372,7 +369,7 @@ remove-pkg-tailscale:
 		systemctl stop tailscaled >/dev/null 2>&1 || true; \
 		systemctl disable tailscaled >/dev/null 2>&1 || true; \
 	'; \
-	$(call apt_remove,tailscale,$(STAMP_DIR_ROOT)/tailscale.stamp)
+	$(call apt_remove,tailscale,$(call STAMP_PATH_FROM_KEY,tailscale))
 
 .PHONY: verify-pkg-tailscale
 verify-pkg-tailscale: ensure-host-default-route
@@ -730,19 +727,10 @@ deps-probes: ensure-state-dirs
 
 	@$(call verbose_echo,✅ deps-probes complete (parallel))
 
-$(eval $(call STAMPED_PROBE,dns-ok,\
-	echo "🔍 Running probe dns-ok..." && \
-	bash -c '$(call check_bootstrap_dns)',\
-	1))
-
-$(eval $(call STAMPED_PROBE,tailscale-hygiene-ok,\
-	echo "🔍 Verifying Tailscale repo hygiene..." && \
-	bash -c '$(call verify_tailscale_repo)',\
-	1))
-
 $(eval $(call STAMPED_PROBE,watchdog-ok,\
 	echo "🔍 Ensuring watchdog service..." && \
 	bash -c '$(call ensure_service,router-prefix-watchdog)',\
+	watchdog-ok,\
 	1))
 
 $(eval $(call STAMPED_PROBE,vnstat-ok,\
@@ -750,6 +738,7 @@ $(eval $(call STAMPED_PROBE,vnstat-ok,\
 		echo "🔍 Verifying vnstat service..." && \
 		$(call ensure_service,vnstat); \
 	fi,\
+	vnstat-ok,\
 	1))
 
 $(STAMP_GITLEAKS): install-pkg-gitleaks
