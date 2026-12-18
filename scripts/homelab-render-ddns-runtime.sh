@@ -38,9 +38,14 @@ if [ ! -r "$SECRETS_FILE" ]; then
     exit 1
 fi
 
-# Already rendered this boot (no rotation) -> nothing to do.
+# Already rendered this boot (no rotation) -> nothing to do — but only if
+# the conf carries the full current key set. A conf produced by an older
+# renderer (e.g. without ddns_netbird_domain) must be re-rendered.
 if [ -s "$DDNS_CONF" ] && [ "${FORCE_RENDER:-0}" != "1" ]; then
-    exit 0
+    if grep -q '^ddns_netbird_domain=' "$DDNS_CONF"; then
+        exit 0
+    fi
+    echo "INFO: $DDNS_CONF lacks ddns_netbird_domain; re-rendering" >&2
 fi
 
 install -d -o root -g root -m 0700 "$(dirname "$DDNS_CONF")"
