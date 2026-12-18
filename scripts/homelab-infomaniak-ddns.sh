@@ -3,11 +3,14 @@
 # homelab-infomaniak-ddns.sh
 #
 # CONTRACT
-# - Updates Infomaniak DynDNS AAAA record for bardi.ch
-# - Publishes the actual global IPv6 currently assigned to vmbr0
-# - Does NOT decrypt secrets
-# - Consumes ddns-runtime output
-# - Idempotent
+# - Sole authority for public DynDNS records at Infomaniak
+#   - A    (IPv4)  for ddns_topdomain and ddns_netbird_domain
+#   - AAAA (IPv6)  for ddns_topdomain only
+# - The router does NOT participate in DDNS; its ddns-start was retired.
+# - IPv4 is discovered via egress probing (identical NAT path as the router,
+#   so the address published equals the WAN IP the router holds).
+# - IPv6 is the actual global address assigned to vmbr0.
+# - Idempotent: verifies authoritative DNS before updating.
 # ============================================================================
 
 set -eu
@@ -42,7 +45,7 @@ fi
 : "${ddns_topdomain:?missing ddns_topdomain}"
 
 # ---------------------------------------------------------------------------
-# Discover current global IPv6
+# Discover current public addresses
 # ---------------------------------------------------------------------------
 
 CURRENT_IPV6="$(
@@ -52,8 +55,14 @@ CURRENT_IPV6="$(
     | head -n1
 )"
 
-if [ -z "$CURRENT_IPV6" ]; then
-    log "ERROR: no global IPv6 found on $IFACE"
+# Public IPv4 == egress NAT address; identical to the router WAN IP by
+# construction (all v4 egress traverses the router masquerade).
+CURRENT_IPV4="$(
+    curl -4 -fsS --max-time 15 https://icanhazip.com 2>/dev/null | tr -d '\n' || true
+)"
+
+if [ -z "$CURRENT_IPV6" ] && [ -z "$CURRENT_IPV4" ]; then
+    log "ERROR: neither global IPv6 nor public IPv4 discoverable"
     exit 1
 fi
 
@@ -73,40 +82,63 @@ if [ -z "$AUTH_NS" ]; then
     exit 1
 fi
 
-PUBLISHED_IPV6="$(
-    dig +short AAAA "$ddns_topdomain" @"$AUTH_NS" | head -n1
-)"
+# update_record <fqdn> <family> <current_ip>
+update_record() {
+    fqdn="$1"
+    family="$2"
+    current_ip="$3"
 
-if [ "$CURRENT_IPV6" = "$PUBLISHED_IPV6" ]; then
-    printf '%s\n' "$CURRENT_IPV6" > "$STATE_FILE"
-    log "DNS already correct ($CURRENT_IPV6)"
-    exit 0
+    case "$family" in
+        A)    published="$(dig +short A "$fqdn" @"$AUTH_NS" | head -n1)" ;;
+        AAAA) published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)" ;;
+    esac
+
+    if [ "$current_ip" = "$published" ]; then
+        log "DNS already correct: $fqdn $family $current_ip"
+        return 0
+    fi
+
+    log "DNS mismatch: $fqdn $family DNS=${published:-<none>} HOST=$current_ip"
+
+    param="myip6=$current_ip"
+    [ "$family" = "A" ] && param="myip=$current_ip"
+
+    response="$(
+        curl -fsS \
+            -u "${ddns_username}:${ddns_password}" \
+            "https://infomaniak.com/nic/update?hostname=${fqdn}&${param}"
+    )"
+
+    status="$(printf '%s\n' "$response" | awk '{print $1}')"
+    case "$status" in
+        good|nochg)
+            log "SUCCESS: $fqdn $family -> $current_ip ($status)"
+            ;;
+        *)
+            log "ERROR: DynDNS update failed for $fqdn $family"
+            log "RESPONSE=$response"
+            return 1
+            ;;
+    esac
+}
+
+overall=0
+
+# Main domain: A (IPv4) + AAAA (IPv6)
+if [ -n "$CURRENT_IPV4" ]; then
+    update_record "$ddns_topdomain" A "$CURRENT_IPV4" || overall=1
+fi
+if [ -n "$CURRENT_IPV6" ]; then
+    update_record "$ddns_topdomain" AAAA "$CURRENT_IPV6" || overall=1
 fi
 
-log "DNS mismatch detected"
-log "DNS=${PUBLISHED_IPV6:-<none>}"
-log "HOST=$CURRENT_IPV6"
+# NetBird subdomain: A only (IPv4)
+if [ -n "$ddns_netbird_domain" ] && [ -n "$CURRENT_IPV4" ]; then
+    update_record "$ddns_netbird_domain" A "$CURRENT_IPV4" || overall=1
+fi
 
-# ---------------------------------------------------------------------------
-# Update Infomaniak DynDNS
-# ---------------------------------------------------------------------------
-
-RESPONSE="$(
-    curl -fsS \
-        -u "${ddns_username}:${ddns_password}" \
-        "https://infomaniak.com/nic/update?hostname=${ddns_topdomain}&myip6=${CURRENT_IPV6}"
-)"
-
-STATUS="$(printf '%s\n' "$RESPONSE" | awk '{print $1}')"
-
-case "$STATUS" in
-    good|nochg)
-        printf '%s\n' "$CURRENT_IPV6" > "$STATE_FILE"
-        log "SUCCESS: ${ddns_topdomain} -> ${CURRENT_IPV6} (${STATUS})"
-        ;;
-    *)
-        log "ERROR: DynDNS update failed"
-        log "RESPONSE=$RESPONSE"
-        exit 1
-        ;;
-esac
+if [ "$overall" -eq 0 ]; then
+    printf '%s %s\n' "$(date -Iseconds)" "$CURRENT_IPV4|$CURRENT_IPV6" > "$STATE_FILE"
+    exit 0
+fi
+exit 1
