@@ -167,7 +167,8 @@ stamps-migrate: ensure-state-dirs
 			$(run_as_root) rm -f "$$oldp"; \
 			echo "➡️ migrated $$old -> $$newp"; \
 			moved=$$((moved+1)); \
-		elif [ -f "$$newp" ] && ! head -n1 "$$newp" 2>/dev/null | grep -q '^version='; then \
+		okv=$$(grep -Ec '^(version|sha256|owner|group|perm|type)=[^[:space:]]*$$' "$$newp" 2>/dev/null || true); \
+		if [ -f "$$newp" ] && [ "$$okv" -ne 6 ]; then \
 			$(call STAMP_WRITE,$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp,migrate,$$key); \
 			$(run_as_root) rm -f "$$oldp"; \
 			echo "♻️ rewrote legacy-content stamp at $$newp"; \
