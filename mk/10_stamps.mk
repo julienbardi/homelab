@@ -167,6 +167,18 @@ stamps-migrate: ensure-state-dirs
 			$(run_as_root) rm -f "$$oldp"; \
 			echo "➡️ migrated $$old -> $$newp"; \
 			moved=$$((moved+1)); \
+		elif [ -f "$$newp" ] && ! head -n1 "$$newp" 2>/dev/null | grep -q '^version='; then \
+			$(call STAMP_WRITE,$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp,migrate,$$key); \
+			$(run_as_root) rm -f "$$oldp"; \
+			echo "♻️ rewrote legacy-content stamp at $$newp"; \
+			moved=$$((moved+1)); \
 		fi; \
 	done; \
 	echo "✅ stamps-migrate: $$moved stamp(s) rewritten"
+
+.PHONY: stamps-reset
+stamps-reset:
+	@echo "⚠️ Deleting all stamps under $(STAMP_DIR_ROOT) — every stamped target will reconverge."
+	@$(run_as_root) find "$(STAMP_DIR_ROOT)" -type f -name '*.stamp' -delete
+	@$(run_as_root) find "$(STAMP_DIR_ROOT)" -mindepth 1 -type d -empty -delete
+	@echo "✅ stamps-reset: all stamps cleared"
