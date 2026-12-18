@@ -138,6 +138,7 @@ $(STAMP_PREPARE): \
 	$(STAMP_SOPS)
 	@$(call WITH_SECRETS, $(run_as_root) sh -c '\
 		set -euo pipefail; \
+		mkdir -p "$(dir $(STAMP_PREPARE))" "$(dir $(STAMP_CERTS_CANONICAL))"; \
 		env DOMAIN="$(DOMAIN)" \
 			LAN_DOMAIN="$(LAN_DOMAIN)" \
 			SSL_CANONICAL_DIR="$(SSL_CANONICAL_DIR)" \
