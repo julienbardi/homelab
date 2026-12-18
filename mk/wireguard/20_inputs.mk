@@ -24,7 +24,7 @@ WG_SUBNETS_STAMP := $(call STAMP_PATH_FROM_KEY,wg-subnets-ok)
 
 .PHONY: wg-subnets
 wg-subnets: $(WG_ROOT)/input/wg-interfaces.tsv $(INSTALL_PATH)/wg-plan-subnets.sh ensure-state-dirs
-	@echo "🌐 Generating WireGuard subnet map"; \
+	@$(call verbose_echo,🌐 Generating WireGuard subnet map); \
 	WG_ROOT="$(WG_ROOT)" WG_SUBNETS_MK="$(WG_SUBNETS_MK)" \
 		$(WG_SUDO) $(INSTALL_PATH)/wg-plan-subnets.sh
 	@$(run_as_root) mkdir -p "$(dir $(WG_SUBNETS_STAMP))"
@@ -40,7 +40,7 @@ $(WG_SUBNETS_STAMP): wg-subnets
 # Dynamic NAS interface list
 # --------------------------------------------------------------------
 $(WG_INTERFACE_LIST_STAMP): $(WG_ROOT)/input/wg-interfaces.tsv ensure-state-dirs
-	@echo "🔧 Generating dynamic WG interface list..."
+	@$(call verbose_echo,🔧 Generating dynamic WG interface list...)
 	@$(run_as_root) mkdir -p "$(dir $(WG_INTERFACE_LIST_STAMP))"
 	@awk -F'\t' '$$2=="nas" && $$1!~/^#/ {print $$1}' \
 		$(WG_ROOT)/input/wg-interfaces.tsv \

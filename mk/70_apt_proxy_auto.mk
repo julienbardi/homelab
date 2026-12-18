@@ -38,7 +38,9 @@ apt-cacher-ng-setup:
 			exit 0; \
 		fi; \
 		APT_USER=$$(getent passwd apt-cacher-ng >/dev/null 2>&1 && echo apt-cacher-ng || (getent passwd apt-cng >/dev/null 2>&1 && echo apt-cng || (getent passwd apt-cacher >/dev/null 2>&1 && echo apt-cacher || echo root))); \
-		echo "🔧 Setting up apt-cacher-ng storage on /tank (user: $${APT_USER})"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔧 Setting up apt-cacher-ng storage on /tank (user: $${APT_USER})"; \
+		fi; \
 		systemctl stop apt-cacher-ng || true; \
 		mkdir -p /tank/cache/apt-cacher-ng /tank/cache/apt-cacher-ng/_xstore /tank/log/apt-cacher-ng; \
 		if [ ! -L /var/cache/apt-cacher-ng ]; then \
@@ -74,7 +76,9 @@ apt-cacher-ng-setup:
 				> /etc/apparmor.d/local/usr.sbin.apt-cacher-ng; \
 			apparmor_parser -r /etc/apparmor.d/usr.sbin.apt-cacher-ng 2>/dev/null || systemctl reload apparmor || true; \
 		fi; \
-		echo "🔧 Removing systemd TasksMax limitations"; \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "🔧 Removing systemd TasksMax limitations"; \
+		fi; \
 		mkdir -p /etc/systemd/system/apt-cacher-ng.service.d; \
 		printf "[Service]\nTasksMax=infinity\nLimitNOFILE=65536\n" > /etc/systemd/system/apt-cacher-ng.service.d/limits.conf; \
 		systemctl daemon-reload; \
