@@ -5,7 +5,7 @@
 # - Uses non-interactive package management
 # ------------------------------------------------------------
 
-STAMP_KDIG := $(STAMP_DIR_ROOT)/kdig.stamp
+STAMP_KDIG := $(call STAMP_PATH_FROM_KEY,kdig)
 
 .PHONY: install-kdig remove-kdig verify-kdig
 

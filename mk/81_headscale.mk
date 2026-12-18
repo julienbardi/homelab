@@ -16,7 +16,7 @@ HEADSCALE_URL := https://github.com/juanfont/headscale/releases/download/v$(HEAD
 
 HEADSCALE_SHA256 := 4f55dc066924bdc234a4b300c7330df4fbd89d42ba180176b6335d4a3c19759b
 
-HEADSCALE_STAMP := $(STAMP_DIR_ROOT)/headscale.installed
+HEADSCALE_STAMP := $(call STAMP_PATH_FROM_KEY,headscale)
 # Headscale stamp directory order-only dependencies (root scope)
 $(HEADSCALE_STAMP): ensure-state-dirs
 

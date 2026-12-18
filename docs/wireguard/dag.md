@@ -212,11 +212,11 @@ Lifecycle targets orchestrate full convergence.
 
 Dirty stamps ensure multi-operator safety:
 
-wg_router_dirty.stamp:
+wg-router-dirty:
     created when router configs change
     consumed by wg-install-router
 
-wg_nas_dirty.stamp:
+wg-nas-dirty:
     created when NAS configs change
     consumed by wg-install-nas
 
