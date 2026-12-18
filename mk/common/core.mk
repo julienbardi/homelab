@@ -37,7 +37,9 @@ ensure-state-dirs:
 			echo "📁 Creating STAMP_DIR_USER: $(STAMP_DIR_USER)"; \
 			$(run_as_root) install -d -m 0700 -o "$$({ id -u 2>/dev/null || echo 1000; })" -g "$$({ id -g 2>/dev/null || echo 1000; })" "$(STAMP_DIR_USER)"; \
 	else \
-			$(run_as_root) sh -c 'chown "$$({ id -u 2>/dev/null || echo 1000; }):$$({ id -g 2>/dev/null || echo 1000; })" "$(STAMP_DIR_USER)" && chmod 700 "$(STAMP_DIR_USER)"'; \
+			uid="$$(id -u 2>/dev/null || echo 1000)"; \
+			gid="$$(id -g 2>/dev/null || echo 1000)"; \
+			$(run_as_root) sh -c "chown \"$${uid}:$${gid}\" \"$(STAMP_DIR_USER)\" && chmod 700 \"$(STAMP_DIR_USER)\""; \
 	fi; \
 	}
 
