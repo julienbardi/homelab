@@ -56,6 +56,22 @@ $(run_as_root) sh -c 'sed "s/^/   - /" "$1"' _ "$difffile"
 echo "🔍 Classifying drift cause..."
 cause="unknown"
 
+# Benign volatility first: wg.dump includes volatile counters
+# (latest_handshake, transfer_rx/tx, persistent_keepalive). If the
+# identity columns (first 5) are identical, only counters moved.
+if grep -q '^WG_CHANGED=1' "$difffile" && ! grep -qE '^(IP|ROUTE4|ROUTE6)_CHANGED=1' "$difffile"; then
+  tmp_norm_before="$(mktemp)"
+  tmp_norm_after="$(mktemp)"
+  awk '{ if (NF >= 5) { print $1, $2, $3, $4, $5 } else { print $0 } }' \
+    "$RUNTIME_SNAP_BEFORE/wg.dump" > "$tmp_norm_before"
+  awk '{ if (NF >= 5) { print $1, $2, $3, $4, $5 } else { print $0 } }' \
+    "$RUNTIME_SNAP_AFTER/wg.dump" > "$tmp_norm_after"
+  if diff -u "$tmp_norm_before" "$tmp_norm_after" >/dev/null 2>&1; then
+    cause="wg_counters"
+  fi
+  rm -f "$tmp_norm_before" "$tmp_norm_after" >/dev/null 2>&1 || true
+fi
+
 if $(run_as_root) sh -c 'journalctl --since "30 seconds ago" -u nftables 2>/dev/null | grep -q "Reloading"'; then
   cause="firewall_reload"
 fi
@@ -113,17 +129,22 @@ if [ "$ROUTE6_CHANGED" = "1" ]; then
 fi
 
 if grep -q '^WG_CHANGED=1' "$difffile"; then
-  tmp_before="$(mktemp)"
-  tmp_after="$(mktemp)"
-  awk '{ if (NF >= 5) { print $1, $2, $3, $4, $5 } else { print $0 } }' \
-    "$RUNTIME_SNAP_BEFORE/wg.dump" > "$tmp_before"
-  awk '{ if (NF >= 5) { print $1, $2, $3, $4, $5 } else { print $0 } }' \
-    "$RUNTIME_SNAP_AFTER/wg.dump" > "$tmp_after"
-  if diff -u "$tmp_before" "$tmp_after" >/dev/null 2>&1; then
-    echo "♻️  Suppressed: transient WireGuard drift (final state correct)"
+  if [ "$cause" != "wg_counters" ]; then
+    tmp_before="$(mktemp)"
+    tmp_after="$(mktemp)"
+    awk '{ if (NF >= 5) { print $1, $2, $3, $4, $5 } else { print $0 } }' \
+      "$RUNTIME_SNAP_BEFORE/wg.dump" > "$tmp_before"
+    awk '{ if (NF >= 5) { print $1, $2, $3, $4, $5 } else { print $0 } }' \
+      "$RUNTIME_SNAP_AFTER/wg.dump" > "$tmp_after"
+    if diff -u "$tmp_before" "$tmp_after" >/dev/null 2>&1; then
+      echo "♻️  Suppressed: transient WireGuard drift (final state correct)"
+      continue_flag=1
+    fi
+    rm -f "$tmp_before" "$tmp_after" >/dev/null 2>&1 || true
+  else
+    echo "♻️  Suppressed: WireGuard counter volatility (identity unchanged)"
     continue_flag=1
   fi
-  rm -f "$tmp_before" "$tmp_after" >/dev/null 2>&1 || true
 fi
 
 if [ "$continue_flag" = "1" ]; then
