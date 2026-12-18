@@ -18,6 +18,9 @@ set -eu
 
 DDNS_CONF="/run/homelab/ddns/ddns.conf"
 
+# Optional key: may be absent in confs rendered by older renderers.
+DDNS_NETBIRD_DOMAIN=""
+
 STATE_DIR="/var/lib/homelab"
 STATE_FILE="${STATE_DIR}/ddns-ipv6.last"
 
