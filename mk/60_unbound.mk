@@ -1,6 +1,6 @@
 # mk/60_unbound.mk — Unbound orchestration (config-only, pure DAG)
 
-UNBOUND_RESTART_STAMP := $(STAMP_DIR_ROOT)/unbound.restart
+UNBOUND_RESTART_STAMP := $(call STAMP_PATH_FROM_KEY,unbound-restart)
 STAMP_UNBOUND_ANCHOR  := $(STAMP_DIR_ROOT)/unbound_anchor.sha256
 
 SYSCTL_UNBOUND_SRC := $(REPO_ROOT)/config/sysctl/99-unbound-buffers.conf

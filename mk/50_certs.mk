@@ -24,7 +24,7 @@ CADDY_DEPLOY_DIR ?= /etc/ssl/caddy
 # Canonical certificate stamp (Option A)
 # ============================================================
 STAMP_CERTS_CANONICAL := $(STAMP_DIR_ROOT)/certs_canonical.sha256
-STAMP_PREPARE         := $(STAMP_DIR_ROOT)/prepare.stamp
+STAMP_PREPARE         := $(call STAMP_PATH_FROM_KEY,prepare)
 
 # ============================================================
 # Internal CA lifecycle

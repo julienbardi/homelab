@@ -21,8 +21,8 @@ PROMETHEUS_ADDR := $(NAS_LAN_IP):9090
 PROMETHEUS_SERVICE := prometheus.service
 
 # Tracking flags
-PROMETHEUS_CHANGED_STAMP := $(STAMP_DIR_ROOT)/prometheus_config_changed.stamp
-PROMETHEUS_UNIT_CHANGED_STAMP := $(STAMP_DIR_ROOT)/prometheus_unit_changed.stamp
+PROMETHEUS_CHANGED_STAMP := $(call STAMP_PATH_FROM_KEY,prometheus-config-changed)
+PROMETHEUS_UNIT_CHANGED_STAMP := $(call STAMP_PATH_FROM_KEY,prometheus-unit-changed)
 
 # Absolute Fast-Path Shadow Targets
 PROMETHEUS_CONFIG_SHADOW := $(STAMP_DIR_USER)/prometheus_config.shadow

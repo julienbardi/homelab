@@ -68,6 +68,8 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 - `make e2scrub-configure` — Converge `e2scrub_all.timer` (needs ~2 GB free extents in `pve` VG for snapshot checks)
   - e2scrub snapshot creation silently no-ops when the VG is fully allocated (VFree=0). If `verify-lvm-headroom` fails: the stock `pve/data` thin pool usually over-allocates the VG. With zero thin volumes (`lvs -a pve` shows no `vm-*` disks), reclaim via `sudo lvremove -y pve/data && sudo lvcreate --thin -L 16G --poolmetadatasize 512M -Zn -c 64k --thinpool data pve`. Thin pools cannot be shrunk in place.
 - `make journald-persistent-configure` — Converge persistent journald config
+- `make stamps-doctor` — Validate all stamp files under `.state/stamps/` (6-field unified format)
+- `make stamps-migrate` — One-time migration of legacy flat stamps into the sharded layout (idempotent)
 - `make pre-reboot-check` — Pre-reboot safety sweep
 
 ## Prerequisites & dependencies

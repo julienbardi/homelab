@@ -345,7 +345,7 @@ check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh
 # dnsdist package management
 # ------------------------------------------------------------
 
-STAMP_DNSDIST := $(STAMP_DIR_ROOT)/dnsdist.stamp
+STAMP_DNSDIST := $(call STAMP_PATH_FROM_KEY,dnsdist)
 
 .PHONY: install-pkg-dnsdist remove-pkg-dnsdist verify-pkg-dnsdist dnsdist-install
 install-pkg-dnsdist: ensure-state-dirs

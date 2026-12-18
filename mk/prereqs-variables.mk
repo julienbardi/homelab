@@ -39,4 +39,4 @@ PYTHON_MIN ?= 3.11.2
 
 # Prerequisite convergence stamp.
 # Defined before prereqs-core.mk is parsed.
-STAMP_PREREQS_OK := $(STAMP_DIR_ROOT)/prereqs-ok.stamp
+STAMP_PREREQS_OK := $(call STAMP_PATH_FROM_KEY,prereqs-ok)

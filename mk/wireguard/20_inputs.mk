@@ -10,7 +10,7 @@ WG_INPUTS_INCLUDED := 1
 .NOTPARALLEL: $(WG_SUBNETS_MK)
 
 # Stamp to mark WG subnet map as up-to-date
-WG_SUBNETS_STAMP := $(STAMP_DIR_ROOT)/wg-subnets.ok
+WG_SUBNETS_STAMP := $(call STAMP_PATH_FROM_KEY,wg-subnets-ok)
 
 # Ensure WG input directory permissions before generating any WG files
 $(WG_INTERFACE_LIST_STAMP): enforce-wireguard-input
@@ -20,7 +20,7 @@ $(WG_INTERFACES_TSV): enforce-wireguard-input
 # --------------------------------------------------------------------
 # Generated subnet map (router + NAS WG subnets)
 # --------------------------------------------------------------------
-WG_SUBNETS_STAMP := $(STAMP_DIR_ROOT)/wg-subnets.ok
+WG_SUBNETS_STAMP := $(call STAMP_PATH_FROM_KEY,wg-subnets-ok)
 
 .PHONY: wg-subnets
 wg-subnets: $(WG_ROOT)/input/wg-interfaces.tsv $(INSTALL_PATH)/wg-plan-subnets.sh ensure-state-dirs
