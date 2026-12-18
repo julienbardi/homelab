@@ -148,6 +148,10 @@ if grep -q '^WG_CHANGED=1' "$difffile"; then
 fi
 
 if [ "$continue_flag" = "1" ]; then
+  if [ "$cause" = "unknown" ]; then
+    cause="transient_self_healed"
+    echo "   ➡️ Cause: $cause (all drift components converged to desired state)"
+  fi
   echo "♻️  Runtime network state already converged (after suppression)"
   exit 0
 fi
