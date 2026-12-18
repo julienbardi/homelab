@@ -193,6 +193,7 @@ Authoritative input: `wireguard/input/*.tsv`. See `docs/wireguard/`.
 Generation & deployment:
 - `make wg-generate` — Regenerate all configs/QR from TSVs
 - `make wg-list-peers` — List enrolled peers from clients.tsv
+- `make wg-menu` — Interactive amtm-style menu wrapping all WireGuard lifecycle targets (run as root)
 - `make wg-install-router` — Push router config + ensure kernel module
 - `make wg-install-nas` — Install NAS configs + firewall script
 
