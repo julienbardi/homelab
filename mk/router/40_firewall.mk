@@ -19,17 +19,32 @@ router-firewall-hardened: | router-ssh-check
 
 define ROUTER_NAT_SYNOLOGY
 
-# 4. Synology DSM / Photos (5001)
+# 4. Synology DSM / Photos (5001) — public by design (mobile backup from
+#    anywhere); protected by DSM's own auth + fail2ban.
 iptables -t nat -A HOMELAB_NAT -p tcp --dport 5001 -j DNAT --to-destination $(LAN_SYNOLOGY):5001
 iptables -A HOMELAB_FWD -p tcp -d $(LAN_SYNOLOGY) --dport 5001 -j ACCEPT
 
-# 5. Synology WebDAV (5006)
-iptables -t nat -A HOMELAB_NAT -p tcp --dport 5006 -j DNAT --to-destination $(LAN_SYNOLOGY):5006
-iptables -A HOMELAB_FWD -p tcp -d $(LAN_SYNOLOGY) --dport 5006 -j ACCEPT
+# 5. Synology WebDAV (5006) — restricted: LAN + WireGuard/NetBird/tailnet
+#    sources only. Third-party WebDAV clients are expected from tunnels or
+#    the LAN, never from the open internet.
+iptables -t nat -A HOMELAB_NAT -p tcp -s 10.89.12.0/24 --dport 5006 -j DNAT --to-destination $(LAN_SYNOLOGY):5006
+iptables -t nat -A HOMELAB_NAT -p tcp -s 10.7.0.0/24 --dport 5006 -j DNAT --to-destination $(LAN_SYNOLOGY):5006
+iptables -t nat -A HOMELAB_NAT -p tcp -s 10.101.0.0/24 --dport 5006 -j DNAT --to-destination $(LAN_SYNOLOGY):5006
+iptables -t nat -A HOMELAB_NAT -p tcp -s 100.64.0.0/10 --dport 5006 -j DNAT --to-destination $(LAN_SYNOLOGY):5006
+iptables -A HOMELAB_FWD -p tcp -s 10.89.12.0/24 -d $(LAN_SYNOLOGY) --dport 5006 -j ACCEPT
+iptables -A HOMELAB_FWD -p tcp -s 10.7.0.0/24 -d $(LAN_SYNOLOGY) --dport 5006 -j ACCEPT
+iptables -A HOMELAB_FWD -p tcp -s 10.101.0.0/24 -d $(LAN_SYNOLOGY) --dport 5006 -j ACCEPT
+iptables -A HOMELAB_FWD -p tcp -s 100.64.0.0/10 -d $(LAN_SYNOLOGY) --dport 5006 -j ACCEPT
 
-# 6. Synology Drive (6690)
-iptables -t nat -A HOMELAB_NAT -p tcp --dport 6690 -j DNAT --to-destination $(LAN_SYNOLOGY):6690
-iptables -A HOMELAB_FWD -p tcp -d $(LAN_SYNOLOGY) --dport 6690 -j ACCEPT
+# 6. Synology Drive (6690) — restricted: same tunnel+LAN source model as 5006.
+iptables -t nat -A HOMELAB_NAT -p tcp -s 10.89.12.0/24 --dport 6690 -j DNAT --to-destination $(LAN_SYNOLOGY):6690
+iptables -t nat -A HOMELAB_NAT -p tcp -s 10.7.0.0/24 --dport 6690 -j DNAT --to-destination $(LAN_SYNOLOGY):6690
+iptables -t nat -A HOMELAB_NAT -p tcp -s 10.101.0.0/24 --dport 6690 -j DNAT --to-destination $(LAN_SYNOLOGY):6690
+iptables -t nat -A HOMELAB_NAT -p tcp -s 100.64.0.0/10 --dport 6690 -j DNAT --to-destination $(LAN_SYNOLOGY):6690
+iptables -A HOMELAB_FWD -p tcp -s 10.89.12.0/24 -d $(LAN_SYNOLOGY) --dport 6690 -j ACCEPT
+iptables -A HOMELAB_FWD -p tcp -s 10.7.0.0/24 -d $(LAN_SYNOLOGY) --dport 6690 -j ACCEPT
+iptables -A HOMELAB_FWD -p tcp -s 10.101.0.0/24 -d $(LAN_SYNOLOGY) --dport 6690 -j ACCEPT
+iptables -A HOMELAB_FWD -p tcp -s 100.64.0.0/10 -d $(LAN_SYNOLOGY) --dport 6690 -j ACCEPT
 
 endef
 
