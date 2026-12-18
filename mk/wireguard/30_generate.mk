@@ -180,6 +180,15 @@ wg-list-peers:
 	@awk -F'\t' '$$1 !~ /^#/ && $$1 != "" && $$1 != "client" { printf "%-24s %-10s %-6s %-6s lan=%s enabled=%s\n", $$1, $$2, $$3, $$4, $$5, $$6 }' "$(WG_ROOT)/input/clients.tsv"
 
 # --------------------------------------------------------------------
+# Interactive amtm-style menu wrapping the WG lifecycle targets
+# Usage: sudo make wg-menu
+# --------------------------------------------------------------------
+
+.PHONY: wg-menu
+wg-menu:
+	@bash "$(HOMELAB_DIR)/scripts/wg-menu.sh"
+
+# --------------------------------------------------------------------
 # Render WireGuard PSKs from SOPS
 # SOPS is authoritative; /run/homelab/wireguard/psk is a generated runtime cache.
 # --------------------------------------------------------------------
