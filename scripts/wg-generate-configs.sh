@@ -229,7 +229,7 @@ EOF
     # --- CLIENT GENERATION ---
     #
 # shellcheck disable=SC2034
-    while IFS=$'\t' read -r name dev os iface mode lan enabled rest; do
+    while IFS=$'\t' read -r name os iface mode lan enabled rest; do
         # Trim whitespace
         name="$(echo "$name" | xargs)"
         iface="$(echo "$iface" | xargs)"
@@ -253,10 +253,8 @@ EOF
         local v6_prefix="${v6_raw%%::*}"
         local ipv6="${v6_prefix}::${host_hex}"
 
-        local host_id="${IF_HOST[$iface]:-}"
-
         # Endpoint MUST always be the bare domain (WAN IP, no split-horizon override).
-        # Using host_id.domain (e.g. router.bardi.ch) is wrong for LAN clients because
+        # Using IF_HOST[iface].domain (e.g. router.bardi.ch) is wrong for LAN clients because
         # Unbound's split-horizon returns the router's *internal* IP, causing the
         # Wireguard handshake to target the wrong host and silently black-hole.
         local endpoint_host="${DNS_TOPDOMAIN_NAME}"
@@ -290,8 +288,7 @@ EOF
 
         install_content "$OUT_CLIENTS/$name.conf" "0600" <<EOF
 [Interface]
-# Device = ${dev}
-# Host = ${host_id}
+# Device = ${name}
 PrivateKey = $(<"$ck.key")
 Address = ${ipv4}/32, ${ipv6}/128
 DNS = $(
