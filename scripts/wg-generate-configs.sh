@@ -290,8 +290,8 @@ EOF
 
         install_content "$OUT_CLIENTS/$name.conf" "0600" <<EOF
 [Interface]
-# Device = \${dev}
-# Host = \${host_id}
+# Device = ${dev}
+# Host = ${host_id}
 PrivateKey = $(<"$ck.key")
 Address = ${ipv4}/32, ${ipv6}/128
 DNS = $(
