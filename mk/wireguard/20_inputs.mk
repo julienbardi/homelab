@@ -27,6 +27,7 @@ wg-subnets: $(WG_ROOT)/input/wg-interfaces.tsv $(INSTALL_PATH)/wg-plan-subnets.s
 	@echo "🌐 Generating WireGuard subnet map"; \
 	WG_ROOT="$(WG_ROOT)" WG_SUBNETS_MK="$(WG_SUBNETS_MK)" \
 		$(WG_SUDO) $(INSTALL_PATH)/wg-plan-subnets.sh
+	@$(run_as_root) mkdir -p "$(dir $(WG_SUBNETS_STAMP))"
 	@$(run_as_root) touch $(WG_SUBNETS_STAMP)
 	@$(run_as_root) chown root:admins $(WG_SUBNETS_MK)
 
@@ -40,6 +41,7 @@ $(WG_SUBNETS_STAMP): wg-subnets
 # --------------------------------------------------------------------
 $(WG_INTERFACE_LIST_STAMP): $(WG_ROOT)/input/wg-interfaces.tsv ensure-state-dirs
 	@echo "🔧 Generating dynamic WG interface list..."
+	@$(run_as_root) mkdir -p "$(dir $(WG_INTERFACE_LIST_STAMP))"
 	@awk -F'\t' '$$2=="nas" && $$1!~/^#/ {print $$1}' \
 		$(WG_ROOT)/input/wg-interfaces.tsv \
 		| tr '\n' ' ' \

@@ -271,11 +271,13 @@ endef
 # ------------------------------------------------------------
 
 $(STAMP_INSTALLERS_OK): $(addprefix install-pkg-,$(INSTALLERS)) ensure-state-dirs
+	@$(run_as_root) mkdir -p "$(dir $(STAMP_INSTALLERS_OK))"
 	@echo "ok" | $(run_as_root) tee "$@" >/dev/null
 
 installers-ok: $(STAMP_INSTALLERS_OK)
 
 $(STAMP_DEPS_OK): $(HYGIENE) installers-ok ensure-state-dirs
+	@$(run_as_root) mkdir -p "$(dir $(STAMP_DEPS_OK))"
 	@echo "ok" | $(run_as_root) tee "$@" >/dev/null
 	@echo "✅ deps-ok complete"
 
@@ -723,6 +725,7 @@ deps-probes: ensure-state-dirs
 	bash -c '$(call ensure_service,vnstat)' & \
 	wait || { echo "❌ deps-probes failed"; exit 1; }
 
+	@$(run_as_root) mkdir -p "$(dir $(PROBES_STAMP))"
 	@echo "ok" | $(run_as_root) tee "$(PROBES_STAMP)" >/dev/null
 
 	@$(call verbose_echo,✅ deps-probes complete (parallel))
