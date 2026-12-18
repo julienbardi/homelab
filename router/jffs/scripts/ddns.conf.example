@@ -1,24 +1,8 @@
-# 📄 Example configuration for Infomaniak DynDNS
-# 🔐 Copy this file and set permission (crucial):
-#     cp /jffs/scripts/.ddns.conf.example /jffs/scripts/.ddns_confidential
-#     chmod 600 /jffs/scripts/.ddns_confidential
-#     chown 0:0 /jffs/scripts/.ddns_confidential
+# 📄 Example configuration for Infomaniak DynDNS — RETIRED
 #
-# 🌐 Infomaniak setup, see https://faq.infomaniak.com/2376
-# 1. Log in to https://manager.infomaniak.com/
-# 2. Go to: Products>Web & Domains>Domain
-# 3. Select the domain, then Dynamic DNS
-# 4. Create an login:
-#       Username (login)  → DDNSUSERNAME
-#       Password          → DDNSPASSWORD
-# 5. These credentials are used ONLY for DynDNS updates.
-#
-# 🧪 Debugging:
-# Set DEBUG=1 to print diagnostic output during updates.
-# Default is 0 (silent unless error).
-
-# --- Zone information ---
-DNS_TOPDOMAIN_NAME='example.com'
-DDNSUSERNAME='your_identifier'
-DDNSPASSWORD='your_password'
-DEBUG=0
+# The router no longer performs DynDNS. All public records (A, AAAA,
+# netbird subdomain) are maintained by the PVE host via
+# scripts/homelab-infomaniak-ddns.sh (timer: homelab-infomaniak-ddns.timer).
+# Infomaniak credentials live only in secrets.enc.yaml on PVE (rendered to
+# /run/homelab/ddns/ddns.conf, root 0600 tmpfs); they never transit to the
+# router. ddns-start is deployed as a no-op stub for Merlin NVRAM compat.

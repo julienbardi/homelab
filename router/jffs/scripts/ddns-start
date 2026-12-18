@@ -1,95 +1,13 @@
 #!/bin/sh
-# Infomaniak DynDNS updater for Asuswrt-Merlin
-# https://faq.infomaniak.com/2376
+# Infomaniak DynDNS updater for Asuswrt-Merlin - RETIRED.
+#
+# All public DynDNS records (A, AAAA, netbird subdomain) are maintained
+# by the PVE host: scripts/homelab-infomaniak-ddns.sh (systemd timer
+# homelab-infomaniak-ddns.timer). The router holds no Infomaniak
+# credentials and must never update DNS.
+#
+# Kept as a no-op because Merlin invokes ddns-start when the custom
+# DDNS client is configured in NVRAM; a missing script would log errors.
 
-CONF_FILE="/jffs/scripts/.ddns_confidential"
-STATE_FILE="/jffs/scripts/.ddns_ipv6_state"
-STALE_TIMEOUT=$((24 * 3600))   # 24 hours
-
-# Load secrets
-if [ -r "$CONF_FILE" ]; then
-    . "$CONF_FILE"
-else
-    echo "⚠️  Missing configuration file: $CONF_FILE"
-    /sbin/ddns_custom_updated 0
-    exit 1
-fi
-
-record_ipv6_ok() {
-    date +%s > "$STATE_FILE"
-}
-
-is_ipv6_stale() {
-    [ ! -f "$STATE_FILE" ] && return 1
-    last=$(cat "$STATE_FILE")
-    now=$(date +%s)
-    age=$((now - last))
-    [ "$age" -gt "$STALE_TIMEOUT" ]
-}
-
-update_ip() {
-    BASE_URL="https://infomaniak.com/nic/update"
-    AUTH="-u ${DDNSUSERNAME}:${DDNSPASSWORD}"
-
-    IPV4=$(curl -4 -s --fail https://icanhazip.com | tr -d '\n')
-    #IPV6=$(curl -6 -s --fail https://icanhazip.com | tr -d '\n')
-	# IPv6 publication temporarily disabled.
-	IPV6=""
-
-    # --- 1. Main Domain Update (IPv4 + IPv6) --------------------------------
-    status4=$(curl -s $AUTH \
-        "${BASE_URL}?hostname=${DNS_TOPDOMAIN_NAME}&myip=${IPV4}" \
-        | cut -d' ' -f1)
-
-    if [ -z "$IPV6" ]; then
-        if is_ipv6_stale; then
-            raw6=$(curl -s $AUTH \
-                "${BASE_URL}?hostname=${DNS_TOPDOMAIN_NAME}&myip6=0.0.0.0")
-            status6=$(printf "%s" "$raw6" | cut -d' ' -f1)
-            echo "⚠️  IPv6 stale → disabling AAAA record for ${DNS_TOPDOMAIN_NAME} ($status6)"
-        else
-            status6="skipped"
-            echo "ℹ️  IPv6 missing → skipping update for ${DNS_TOPDOMAIN_NAME} (not stale yet)"
-        fi
-    else
-        raw6=$(curl -s $AUTH \
-            "${BASE_URL}?hostname=${DNS_TOPDOMAIN_NAME}&myip6=${IPV6}")
-
-        case "$raw6" in
-            *"<html>"*|*"<HTML>"*)
-                status6="html-error"
-                ;;
-            *)
-                status6=$(printf "%s" "$raw6" | cut -d' ' -f1)
-                ;;
-        esac
-
-        if [ "$status6" = "good" ] || [ "$status6" = "nochg" ]; then
-            record_ipv6_ok
-        fi
-    fi
-
-    # --- 2. NetBird Subdomain Update (IPv4 Only) ---------------------------
-    status_netbird="skipped"
-    if [ -n "${DDNS_NETBIRD_DOMAIN}" ]; then
-        status_netbird=$(curl -s $AUTH \
-            "${BASE_URL}?hostname=${DDNS_NETBIRD_DOMAIN}&myip=${IPV4}" \
-            | cut -d' ' -f1)
-        echo "ℹ️  NetBird DynDNS update for ${DDNS_NETBIRD_DOMAIN}: IPv4=$IPV4 ($status_netbird)"
-    fi
-
-    # --- Final Decision ---------------------------------------------------
-    if { [ "$status4" = "good" ] || [ "$status4" = "nochg" ]; } &&
-       { [ "$status6" = "good" ] || [ "$status6" = "nochg" ] || [ "$status6" = "skipped" ]; } &&
-       { [ "$status_netbird" = "good" ] || [ "$status_netbird" = "nochg" ] || [ "$status_netbird" = "skipped" ]; }; then
-
-        echo "✅ DynDNS updates successful | Main: ${DNS_TOPDOMAIN_NAME} (v4=$status4, v6=$status6) | NetBird: ${DDNS_NETBIRD_DOMAIN} (v4=$status_netbird)"
-        /sbin/ddns_custom_updated 1
-    else
-        echo "❌ DynDNS update failed | Main: ${DNS_TOPDOMAIN_NAME} ($status4/$status6) | NetBird: ${DDNS_NETBIRD_DOMAIN} ($status_netbird)"
-        /sbin/ddns_custom_updated 0
-        exit 1
-    fi
-}
-
-update_ip
+echo "INFO: DDNS moved to PVE (homelab-infomaniak-ddns.timer) - no-op here"
+/sbin/ddns_custom_updated 1

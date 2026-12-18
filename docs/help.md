@@ -179,7 +179,7 @@ The router is runtime-only; all config generation happens on the NAS/PVE host.
 - `make router-bootstrap` — Minimal control plane (SSH, helpers, DDNS, firewall hooks) — never exposes services
 - `make router-firewall` / `router-firewall-install` / `router-firewall-started` / `router-firewall-hardened` / `router-firewall-audit`
 - `make router-all` — Converge router baseline (DDNS, dnsmasq, firewall)
-- `make router-ddns` — Full DDNS pipeline (secret bundle → deploy → update → cleanup); idempotent
+- `make router-ddns` — Executes the no-op DDNS stub on the router (records are maintained by PVE; see `homelab-infomaniak-ddns.timer`); idempotent
 - `make router-logs` — Tail router-side apply logs
 
 > The router-side Caddy module is **retired** (commit 8c03a66). All reverse

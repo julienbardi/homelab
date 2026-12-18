@@ -53,7 +53,8 @@ eval "$(
     "$SOPS_BIN" -d "$SECRETS_FILE" | "$YQ" -r '
         "ddns_username=" + .ddns_username,
         "ddns_password=" + .ddns_password,
-        "ddns_topdomain=" + .ddns_topdomain
+        "ddns_topdomain=" + .ddns_topdomain,
+        "ddns_netbird_domain=" + (.ddns_netbird_domain // "")
     '
 )"
 
@@ -70,6 +71,7 @@ printf '%s\n' \
     "ddns_username=$ddns_username" \
     "ddns_password=$ddns_password" \
     "ddns_topdomain=$ddns_topdomain" \
+    "ddns_netbird_domain=$ddns_netbird_domain" \
     > "$tmp"
 
 install -m 0600 -o root -g root "$tmp" "$DDNS_CONF"
