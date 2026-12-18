@@ -162,16 +162,19 @@ stamps-migrate: ensure-state-dirs
 		oldp="$(STAMP_DIR_ROOT)/$$old"; \
 		h="$$(printf '%s' "$$key" | sha256sum | awk '{print $$1}')"; \
 		newp="$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp"; \
-		if [ -f "$$oldp" ] && [ ! -e "$$newp" ]; then \
+		old_missing=0; [ -f "$$oldp" ] && [ ! -e "$$newp" ] && old_missing=1; \
+		okv=6; \
+		if [ -f "$$newp" ]; then \
+			okv=$$(grep -Ec '^(version|sha256|owner|group|perm|type)=[^[:space:]]*$$' "$$newp" 2>/dev/null || true); \
+		fi; \
+		if [ "$$old_missing" -eq 1 ] || [ "$$okv" -ne 6 ]; then \
 			$(call STAMP_WRITE,$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp,migrate,$$key); \
 			$(run_as_root) rm -f "$$oldp"; \
-			echo "➡️ migrated $$old -> $$newp"; \
-			moved=$$((moved+1)); \
-		okv=$$(grep -Ec '^(version|sha256|owner|group|perm|type)=[^[:space:]]*$$' "$$newp" 2>/dev/null || true); \
-		if [ -f "$$newp" ] && [ "$$okv" -ne 6 ]; then \
-			$(call STAMP_WRITE,$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp,migrate,$$key); \
-			$(run_as_root) rm -f "$$oldp"; \
-			echo "♻️ rewrote legacy-content stamp at $$newp"; \
+			if [ "$$old_missing" -eq 1 ]; then \
+				echo "➡️ migrated $$old -> $$newp"; \
+			else \
+				echo "♻️ rewrote legacy-content stamp at $$newp"; \
+			fi; \
 			moved=$$((moved+1)); \
 		fi; \
 	done; \
