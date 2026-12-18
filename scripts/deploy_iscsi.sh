@@ -48,6 +48,19 @@ create_or_fail() {
 	mark_changed
 }
 
+# Probe helper: run targetcli and distinguish failure from empty output.
+# A failed listing must abort (transient configFS contention), otherwise
+# an existing resource would be misread as missing and create() would
+# hard-fail with "already exists in configFS".
+recon_ls() {
+	local out
+	if ! out="$("$@" 2>/dev/null)"; then
+		recon_error "targetcli listing failed (transient contention?): $*"
+		exit 1
+	fi
+	printf '%s' "$out"
+}
+
 recon_banner "iSCSI Game Drive"
 
 #
@@ -92,8 +105,8 @@ fi
 # State snapshots
 #
 
-TARGETCLI_BACKSTORES="$(targetcli /backstores/block ls 2>/dev/null || true)"
-TARGETCLI_ISCSI="$(targetcli /iscsi ls 2>/dev/null || true)"
+TARGETCLI_BACKSTORES="$(recon_ls targetcli /backstores/block ls)"
+TARGETCLI_ISCSI="$(recon_ls targetcli /iscsi ls)"
 
 #
 # Backstore
@@ -140,7 +153,7 @@ fi
 # LUN
 #
 
-LUNS="$(targetcli /iscsi/${TARGET}/tpg1/luns ls 2>/dev/null || true)"
+LUNS="$(recon_ls targetcli /iscsi/${TARGET}/tpg1/luns ls)"
 
 recon_check "LUN"
 
@@ -160,7 +173,7 @@ fi
 # ACL
 #
 
-ACLS="$(targetcli /iscsi/${TARGET}/tpg1/acls ls 2>/dev/null || true)"
+ACLS="$(recon_ls targetcli /iscsi/${TARGET}/tpg1/acls ls)"
 
 recon_check "ACL"
 
@@ -180,7 +193,7 @@ fi
 # Portals
 #
 
-PORTALS="$(targetcli /iscsi/${TARGET}/tpg1/portals ls 2>/dev/null || true)"
+PORTALS="$(recon_ls targetcli /iscsi/${TARGET}/tpg1/portals ls)"
 
 recon_check "IPv4 Portal"
 
@@ -196,7 +209,7 @@ else
 	recon_created "IPv4 Portal" "${LAN_NAS}:3260"
 fi
 
-PORTALS="$(targetcli /iscsi/${TARGET}/tpg1/portals ls 2>/dev/null || true)"
+PORTALS="$(recon_ls targetcli /iscsi/${TARGET}/tpg1/portals ls)"
 
 recon_check "IPv6 Portal"
 
