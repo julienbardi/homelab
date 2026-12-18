@@ -16,7 +16,7 @@ All compiler, renderer, checker, and deployment scripts MUST comply with
 these contracts.
 
 
-Contract index (non-normative)
+Contract index (normative)
 
 -------------------------------------------------------------------------------
 
@@ -115,6 +115,7 @@ Build & orchestration:
 - Wiring order
 - Make orchestration & deployment
 - Makefile shell constructs
+- Stamp convergence state
 
 -------------------------------------------------------------------------------
 
@@ -1311,7 +1312,7 @@ Rules:
   - writes a RAM-only, content-addressed object under
        $(SECRETS_OBJ_DIR),
   - stores a reference path in $(SECRETS_REF_DIR)/secrets.yaml.
-    1. The WITH_SECRETS macro, which:
+    2. The WITH_SECRETS macro, which:
   - decrypts secrets.enc.yaml via SOPS,
   - exports selected keys as environment variables for the duration
        of a single recipe.
@@ -1378,13 +1379,14 @@ The GitHub repository is the authoritative source of truth.
 The copy under /jffs/scripts/ is the canonical runtime copy and MUST
 be derived from the authoritative repository state.
 
-All canonical runtime intent MUST reside on persistent router storage under /jffs/scripts/.
+All canonical runtime intent for the router MUST reside on persistent
+router storage under /jffs/scripts/.
 
 Canonical files:
 
 - homelab.env    (Canonical Network Environment)
 - secrets.enc.yaml (Encrypted Topology & Credentials)
-- contracts.inc  (this file)
+- contracts.md   (this file)
 - Makefile     (orchestration only)
 
 Runtime devices (router, clients) are disposable.
@@ -1442,6 +1444,8 @@ Rules:
     <target>: | $(run_as_root)
   dependency to guarantee the wrapper exists before invocation and to
   prevent race conditions under parallel or incremental builds.
+  (The canonical statement of this rule is the Privilege Boundary
+  Invariants contract.)
 - Any recipe containing more than one command MUST use a single-shell block:
     #{ ... ; }
   to prevent multi-shell fragmentation, environment loss, and inconsistent
@@ -1467,6 +1471,8 @@ Rules:
 - Recipe behavior MUST be deterministic and side-effect free unless the
   recipe’s purpose is explicitly to perform side effects (e.g. installation).
 - Heredocs (<<) are forbidden in Makefile recipes.
+  (The canonical statement of this rule is the Makefile shell constructs
+  contract.)
 - Any recipe that executes privileged commands MUST use $(run_as_root)
   with argv tokens. Direct sudo or root shells are forbidden.
 
@@ -2096,7 +2102,7 @@ Dependency order:
 
   1. WireGuard (identity, routing domains, interfaces)
   2. Firewall / NAT (keyed on WG interfaces)
-  3. Higher-level services (e.g. Caddy)
+  3. Higher-level services
 
 No service above WireGuard may influence WireGuard intent.
 
@@ -2223,6 +2229,39 @@ Enforcement:
   and execution behavior.
 
 This is a structural invariant, not a stylistic guideline
+-------------------------------------------------------------------------------
+
+-------------------------------------------------------------------------------
+
+CONTRACT: Stamp convergence state
+
+-------------------------------------------------------------------------------
+
+Every stamped target records convergence in a deterministic, sharded stamp.
+
+Rules:
+
+- Stamp paths MUST be derived from a SHA-256 of the logical stamp key as
+    $(STAMP_DIR_ROOT)/<h[0:2]>/<h[2:5]>/<full-hash>.stamp
+- Stamp files MUST use the unified six-field format:
+    version=..., sha256=..., owner=..., group=..., perm=..., type=...
+- Fast-path convergence checks MUST exit 0 only when all six fields match.
+- Every stamp write MUST guarantee the sharded parent directory exists.
+- Fast-path and write logic MUST reside in authoritative scripts
+  (scripts/stamp-fastpath.sh, scripts/stamp-write.sh); Makefile macros
+  MUST remain thin wrappers without inline stamp field logic.
+- Legacy stamps MUST be migrated via stamps-migrate, not left to fail
+  doctor validation.
+- stamps-doctor MUST fail loudly on any malformed stamp file.
+- Absolute fast-path behavior is subject to the Fast-Path Semantics
+  Invariant of the Assistant Change-Safety Extensions contract.
+
+Rationale:
+
+- Prevents nondeterministic stamp placement and silent convergence misses.
+- Preserves single producer authority for stamp state.
+- Makes drift detection stable across reruns and parallel builds.
+
 -------------------------------------------------------------------------------
 
 -------------------------------------------------------------------------------
