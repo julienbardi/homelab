@@ -130,9 +130,10 @@ $(HEADSCALE_UNIT_SHADOW): config/systemd/headscale.service | headscale-bin
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "⚙️ Syncing Headscale systemd unit"; \
 		fi; \
-		$(run_as_root) install -m 0644 config/systemd/headscale.service /etc/systemd/system/headscale.service && \
-		$(run_as_root) systemctl daemon-reload && \
-		$(run_as_root) systemctl enable headscale && \
+		$(run_as_root) sh -c '\
+			install -m 0644 config/systemd/headscale.service /etc/systemd/system/headscale.service && \
+			systemctl daemon-reload && systemctl enable headscale \
+		' && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 	  fi
 	@touch "$@"
@@ -144,12 +145,14 @@ $(HEADSCALE_OVERRIDE_SHADOW): config/systemd/headscale.service.d/override.conf |
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "⚙️ Syncing Headscale systemd drop-in override"; \
 		fi; \
-		$(run_as_root) install -d -m 0755 /etc/systemd/system/headscale.service.d && \
-		$(run_as_root) install -m 0644 config/systemd/headscale.service.d/override.conf /etc/systemd/system/headscale.service.d/override.conf && \
-		$(run_as_root) systemctl daemon-reload && \
+		$(run_as_root) sh -c '\
+			install -d -m 0755 /etc/systemd/system/headscale.service.d && \
+			install -m 0644 config/systemd/headscale.service.d/override.conf /etc/systemd/system/headscale.service.d/override.conf && \
+			systemctl daemon-reload \
+		' && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 	  fi
-	@$(run_as_root) touch "$@"
+	@touch "$@"
 
 $(HEADSCALE_CONFIG_SHADOW): $(HEADSCALE_CONFIG_SRC) | headscale-bin
 	@OLD_HASH=$$(sha256sum "$(HEADSCALE_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
