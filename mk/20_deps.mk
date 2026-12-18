@@ -15,7 +15,7 @@ TS_REPO_LIST    := /etc/apt/sources.list.d/tailscale.list
 
 AGE_BIN        := /usr/local/bin/age
 AGE_KEYGEN_BIN := /usr/local/bin/age-keygen
-AGE_VERSION    := v1.2.1
+AGE_VERSION    := v1.4.0
 STAMP_AGE      := $(call STAMP_PATH_FROM_KEY,age)
 
 SOPS_VERSION := v3.13.3
