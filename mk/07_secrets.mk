@@ -266,7 +266,7 @@ secrets-edit:
 		true; \
 	}
 
-secrets-ready: $(STAMP_SOPS)
+secrets-ready: $(STAMP_SOPS) install-pkg-age
 	@if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "Error: cannot operate on non-existent file \"$(SECRETS_FILE)\""; \
 		echo "➡️ Initialize or restore your encrypted secrets file at $(SECRETS_FILE)"; \
