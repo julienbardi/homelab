@@ -241,7 +241,18 @@ EOF
         fi
 
         local ck="$KEY_DIR/clients/$name"
-        [[ ! -f "$ck.key" ]] && { umask 077; wg genkey | tee "$ck.key" | wg pubkey > "$ck.pub"; }
+        if [[ ! -f "$ck.key" && -f "$ck.pub" ]]; then
+            # BYOK profile: client enrolled via wg-add-peer-pubkey; it holds
+            # the private key, we only have its public half.
+            local pubkey; pubkey=$(<"$ck.pub")
+            if wg-revoke-is-blocked "$pubkey"; then
+                echo "❌ Peer '$name': public key is REVOKED — refusing to generate config." >&2
+                echo "   Remove the peer from clients.tsv or un-revoke deliberately." >&2
+                exit 1
+            fi
+        elif [[ ! -f "$ck.key" ]]; then
+            { umask 077; wg genkey | tee "$ck.key" | wg pubkey > "$ck.pub"; }
+        fi
 
         local ipv4; ipv4=$(alloc_client_ip_v4 "$iface" "$name")
         local o3 o4 host_hex
@@ -286,7 +297,10 @@ EOF
 		PSK_VALUE="$(<"$PSK_FILE")"
         # PSK_VALUE is now available for both router + client config blocks
 
-        install_content "$OUT_CLIENTS/$name.conf" "0600" <<EOF
+        # BYOK peers hold the private key themselves — we only render the
+        # router/NAS-side peer entry plus a client-side instruction file.
+        if [[ -f "$ck.key" ]]; then
+            install_content "$OUT_CLIENTS/$name.conf" "0600" <<EOF
 [Interface]
 # Device = ${name}
 PrivateKey = $(<"$ck.key")
@@ -328,6 +342,30 @@ AllowedIPs = $(
 )
 PersistentKeepalive = 25
 EOF
+        else
+            # BYOK: no client .conf (client already has the keypair). Emit an
+            # import snippet the user merges into the client-side config.
+            install_content "$OUT_CLIENTS/$name.byok.md" "0644" <<EOF
+# $name — BYOK profile (private key held by the client, not here)
+#
+# Tunnel address : ${ipv4}/32, ${ipv6}/128
+# Endpoint       : ${endpoint_host}:${IF_PORT[$iface]}
+# DNS            : ${WG_DOH_IPV4}, ${WG_DOH_IPV6}, ${WG_DNS_ROUTER_IPV4}, ${WG_DNS_NAS_IPV6}
+# Server pubkey  : $(<"$KEY_DIR/servers/$iface.pub")
+# PSK            : stored in SOPS (wireguard_psk_${name//-/_}); NOT printed here.
+#                  Retrieve with: sudo grep wireguard_psk_ /run/… or sops -d secrets.enc.yaml
+#
+# In the client's [Interface] use Address/DNS above plus the client's own
+# PrivateKey. In [Peer] use PublicKey/Endpoint above plus the PSK.
+# AllowedIPs (mode=${acc}): $(
+    if [[ "$acc" == "full" ]]; then
+        echo "0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1"
+    else
+        echo "$(ipv4_network "${IF_ADDR_V4[$iface]}"), ${IF_ADDR_V6[$iface]}, 10.89.12.0/24, fd89:7a3b:42c0::/64"
+    fi
+)
+EOF
+        fi
     # -------------------------------
     # Compute router AllowedIPs safely
     # -------------------------------
@@ -365,6 +403,22 @@ AllowedIPs = ${ROUTER_ALLOWEDIPS}"
         echo "❌ peer-map.tsv is empty — check clients.tsv and IF_ENABLED" >&2
         exit 1
     fi
+}
+
+# --- 2b. Revocation ---------------------------------------------------------
+# Blocklist of revoked client public keys (sha256 fingerprints, one per line,
+# with optional trailing comment). Managed by wg-revoke-peer. Enforced in
+# generate_configs(): a revoked BYOK pubkey can never be re-used or re-enrolled.
+
+REVOCATION_LIST="${WG_ROOT}/revoked-pubkeys.txt"
+
+wg_revoke_fingerprint() {
+    printf '%s' "$1" | sha256sum | cut -c1-16
+}
+
+wg-revoke-is-blocked() {
+    local fp; fp=$(wg_revoke_fingerprint "$1")
+    [[ -f "$REVOCATION_LIST" ]] && grep -qE "^${fp}([[:space:]]|$)" "$REVOCATION_LIST"
 }
 
 # --- 4. Firewall Generation -------------------------------------------------
