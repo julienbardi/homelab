@@ -10,7 +10,7 @@ PANGOLIN_SERVICE_SRC := $(REPO_ROOT)/config/systemd/pangolin-site-agent.service
 .PHONY: pangolin-install pangolin-enable pangolin-status pangolin-health pangolin-node-check
 
 pangolin-install: pangolin-node-check
-	@echo "📦 Installing Pangolin Site Agent..."
+	@$(call verbose_echo,📦 Installing Pangolin Site Agent...)
 	@$(run_as_root) sh -c 'mkdir -p $(PANGOLIN_DIR) && chmod 700 $(PANGOLIN_DIR)'
 
 	@if [ ! -f $(PANGOLIN_SECRET) ]; then \
@@ -19,13 +19,13 @@ pangolin-install: pangolin-node-check
 		exit 1; \
 	fi
 
-	@echo "⬇️  Installing Pangolin binary (IFC v2)..."
+	@$(call verbose_echo,⬇️  Installing Pangolin binary (IFC v2)...)
 	@$(run_as_root) $(INSTALL_URL_FILE_IF_CHANGED) \
 		"$(PANGOLIN_URL)" \
 		"$(PANGOLIN_BIN)" \
 		"root" "root" "0755"
 
-	@echo "⚙️ Installing systemd service..."
+	@$(call verbose_echo,⚙️ Installing systemd service...)
 	@$(run_as_root) $(INSTALL_FILES_IF_CHANGED) \
 		"$(PANGOLIN_SERVICE_SRC)" \
 		"$(PANGOLIN_SERVICE)" \
@@ -35,7 +35,7 @@ pangolin-install: pangolin-node-check
 	@echo "✅ Pangolin install complete"
 
 pangolin-enable: pangolin-install
-	@echo "🚀 Enabling Pangolin Site Agent..."
+	@$(call verbose_echo,🚀 Enabling Pangolin Site Agent...)
 	@$(run_as_root) systemctl enable --now pangolin-site-agent.service
 	@$(run_as_root) systemctl is-active --quiet pangolin-site-agent.service && \
 		echo "   ✅ Agent active" || echo "   ❌ Agent not running"

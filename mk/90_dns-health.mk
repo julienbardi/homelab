@@ -5,7 +5,7 @@
 dns-health: dns-suite
 
 dns-suite: deploy-unbound dnsdist-config check-dnsdist-listeners prereqs-ok /usr/local/bin/dns-suite.sh
-	@echo "📊 Running full DNS suite"
+	@$(call verbose_echo,📊 Running full DNS suite)
 	@/usr/local/bin/dns-suite.sh
 
 pre-reboot-check: dns-suite dnsdist-pre-reboot-check

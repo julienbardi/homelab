@@ -5,7 +5,7 @@
 
 .PHONY: router-firewall-hardened
 router-firewall-hardened: | router-ssh-check
-	@echo "🛡️ Validating router firewall invariants"
+	@$(call verbose_echo,🛡️ Validating router firewall invariants)
 	@$(call WITH_SECRETS, \
 		ssh "$(SSH_HOST_ROUTER)" '\
 			set -e; \

@@ -5,7 +5,7 @@
 
 .PHONY: router-disable-asus-ca
 router-disable-asus-ca: secrets-ready
-	@echo "🛡️ Disabling ASUS internal certificate generation"
+	@$(call verbose_echo,🛡️ Disabling ASUS internal certificate generation)
 	@$(call WITH_SECRETS, \
 		ssh "$(SSH_HOST_ROUTER)" ' \
 			set -e; \
