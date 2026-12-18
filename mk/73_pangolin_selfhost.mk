@@ -15,8 +15,7 @@ PANGOLIN_SELF_SERVICE_SRC := $(REPO_ROOT)/config/systemd/pangolin-site-agent-sel
 
 pangolin-selfhost-install:
 	@echo "📦 Installing *self-hosted* Pangolin Site Agent..."
-	@$(run_as_root) mkdir -p $(PANGOLIN_SELF_DIR)
-	@$(run_as_root) chmod 700 $(PANGOLIN_SELF_DIR)
+	@$(run_as_root) sh -c 'mkdir -p $(PANGOLIN_SELF_DIR) && chmod 700 $(PANGOLIN_SELF_DIR)'
 
 	@if [ ! -f $(PANGOLIN_SELF_SECRET) ]; then \
 		echo "❌ Missing self-hosted Pangolin site-secret"; \

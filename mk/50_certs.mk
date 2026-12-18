@@ -347,12 +347,12 @@ all-remote: \
 # Cert watchers
 # ============================================================
 setup-cert-watch-%: scripts/systemd/cert-reload@.service scripts/systemd/$*-cert.path
-	@$(run_as_root) install -m 0644 scripts/systemd/cert-reload@.service \
-		/etc/systemd/system/cert-reload@.service && \
-	$(run_as_root) install -m 0644 scripts/systemd/$*-cert.path \
-		/etc/systemd/system/$*-cert.path && \
-	$(run_as_root) systemctl daemon-reload && \
-	$(run_as_root) systemctl enable $*-cert.path
+	@$(run_as_root) sh -c '\
+		install -m 0644 scripts/systemd/cert-reload@.service /etc/systemd/system/cert-reload@.service && \
+		install -m 0644 scripts/systemd/$*-cert.path /etc/systemd/system/$*-cert.path && \
+		systemctl daemon-reload && \
+		systemctl enable $*-cert.path \
+	'
 
 setup-cert-watch-all: setup-cert-watch-caddy setup-cert-watch-dnsdist setup-cert-watch-headscale
 
