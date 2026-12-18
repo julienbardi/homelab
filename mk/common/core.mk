@@ -21,8 +21,7 @@ ensure-state-dirs:
 		echo "📁 Creating STAMP_DIR_ROOT: $(STAMP_DIR_ROOT)"; \
 		$(run_as_root) install -d -m 0755 -o $(ROOT_UID) -g $(ROOT_GID) "$(STAMP_DIR_ROOT)"; \
 	else \
-		$(run_as_root) chown "$(ROOT_UID):$(ROOT_GID)" "$(STAMP_DIR_ROOT)"; \
-		$(run_as_root) chmod 0755 "$(STAMP_DIR_ROOT)"; \
+		$(run_as_root) sh -c 'chown "$(ROOT_UID):$(ROOT_GID)" "$(STAMP_DIR_ROOT)" && chmod 0755 "$(STAMP_DIR_ROOT)"'; \
 	fi; \
 	\
 	# --- USER RUNTIME DIR --- \
@@ -30,8 +29,7 @@ ensure-state-dirs:
 		echo "📁 Creating RUNTIME_DIR: $(RUNTIME_DIR)"; \
 		install -d -m 0700 -o $(USER_UID) -g $(USER_GID) "$(RUNTIME_DIR)"; \
 	else \
-		$(run_as_root) chown "$(USER_UID):$(USER_GID)" "$(RUNTIME_DIR)"; \
-		$(run_as_root) chmod 0700 "$(RUNTIME_DIR)"; \
+		$(run_as_root) sh -c 'chown "$(USER_UID):$(USER_GID)" "$(RUNTIME_DIR)" && chmod 0700 "$(RUNTIME_DIR)"'; \
 	fi; \
 	\
 	# --- USER STAMP --- \
@@ -39,8 +37,7 @@ ensure-state-dirs:
 			echo "📁 Creating STAMP_DIR_USER: $(STAMP_DIR_USER)"; \
 			$(run_as_root) install -d -m 0700 -o "$$({ id -u 2>/dev/null || echo 1000; })" -g "$$({ id -g 2>/dev/null || echo 1000; })" "$(STAMP_DIR_USER)"; \
 	else \
-			$(run_as_root) chown "$$({ id -u 2>/dev/null || echo 1000; }):$$({ id -g 2>/dev/null || echo 1000; })" "$(STAMP_DIR_USER)"; \
-			$(run_as_root) chmod 700 "$(STAMP_DIR_USER)"; \
+			$(run_as_root) sh -c 'chown "$$({ id -u 2>/dev/null || echo 1000; }):$$({ id -g 2>/dev/null || echo 1000; })" "$(STAMP_DIR_USER)" && chmod 700 "$(STAMP_DIR_USER)"'; \
 	fi; \
 	}
 

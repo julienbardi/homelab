@@ -30,8 +30,7 @@ security-bootstrap: install-pkg-age $(run_as_root)
 			"# ------------------------------------------------------------" \
 			>> "$(SOPS_AGE_KEY_FILE)" \
 	'; \
-	$(run_as_root) chown $(ROOT_UID):$(ROOT_GID) "$(SOPS_AGE_KEY_FILE)"; \
-	$(run_as_root) chmod 600 "$(SOPS_AGE_KEY_FILE)"; \
+	$(run_as_root) sh -c 'chown $(ROOT_UID):$(ROOT_GID) "$(SOPS_AGE_KEY_FILE)" && chmod 600 "$(SOPS_AGE_KEY_FILE)"'; \
 	echo "✅ Identity created and locked to root."; \
 	echo "⚠️ ACTION REQUIRED: Copy the private key from $(SOPS_AGE_KEY_FILE) into KeePass NOW."; \
 	echo " Public Encryption Key:"; \
@@ -67,9 +66,7 @@ age-key-restore: $(run_as_root)
 			> "$(SOPS_AGE_KEY_FILE)" \
 	'; \
 	\
-	$(run_as_root) chown $(ROOT_UID):$(ROOT_GID) "$(SOPS_AGE_KEY_FILE)"; \
-	$(run_as_root) chmod 600 "$(SOPS_AGE_KEY_FILE)"; \
-	\
+	$(run_as_root) sh -c 'chown $(ROOT_UID):$(ROOT_GID) "$(SOPS_AGE_KEY_FILE)" && chmod 600 "$(SOPS_AGE_KEY_FILE)"'; \
 	echo "🔑 ACTION REQUIRED:"; \
 	echo "   Paste your AGE-SECRET-KEY from KeePassXC into:"; \
 	echo "     $(SOPS_AGE_KEY_FILE)"; \

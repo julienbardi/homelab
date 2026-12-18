@@ -11,8 +11,7 @@ PANGOLIN_SERVICE_SRC := $(REPO_ROOT)/config/systemd/pangolin-site-agent.service
 
 pangolin-install: pangolin-node-check
 	@echo "📦 Installing Pangolin Site Agent..."
-	@$(run_as_root) mkdir -p $(PANGOLIN_DIR)
-	@$(run_as_root) chmod 700 $(PANGOLIN_DIR)
+	@$(run_as_root) sh -c 'mkdir -p $(PANGOLIN_DIR) && chmod 700 $(PANGOLIN_DIR)'
 
 	@if [ ! -f $(PANGOLIN_SECRET) ]; then \
 		echo "❌ Missing Pangolin site-secret"; \
