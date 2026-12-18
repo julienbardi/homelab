@@ -395,7 +395,17 @@ jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-
 		"$(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh" \
 		/usr/local/bin/jellyfin-gpu-qsv-verify.sh
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-gpu-qsv-verify.sh
-	@$(run_as_root) pct exec $(JELLYFIN_CT) -- /usr/local/bin/jellyfin-gpu-qsv-verify.sh
+	@$(run_as_root) sh -eu -c '\
+		for attempt in 1 2 3; do \
+			rc=0; \
+			if ! pct exec $(JELLYFIN_CT) -- /usr/local/bin/jellyfin-gpu-qsv-verify.sh; then \
+				rc=$$?; \
+			fi; \
+			if [ "$$rc" -eq 0 ]; then exit 0; fi; \
+			if [ "$$rc" -ne 129 ] || [ "$$attempt" -eq 3 ]; then exit "$$rc"; fi; \
+			echo "⏳ pct exec killed (129) during parallel churn — retrying ($$attempt/3)"; \
+			sleep 5; \
+		done'
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
 		docker exec $(JELLYFIN_CONTAINER) \
 		test -c /dev/dri/renderD128
