@@ -26,7 +26,7 @@ ensure-wg-key-dirs:
 .PHONY: wg-psk-check
 wg-psk-check: secrets-ready
 	@$(call WITH_SECRETS, bash -euo pipefail -c '\
-		while IFS=$$'\''\t'\'' read -r name dev os iface mode lan enabled; do \
+		while IFS=$$'\''\t'\'' read -r name os iface mode lan enabled; do \
 			[ "$${name:-}" = "name" ] && continue; \
 			[ -n "$${name:-}" ] || continue; \
 			key="wireguard_psk_$$(printf "%s" "$$name" | tr "-" "_")"; \
@@ -41,13 +41,13 @@ wg-psk-check: secrets-ready
 
 # --------------------------------------------------------------------
 # Enroll a new WireGuard client: provisions PSK in SOPS and appends to clients.tsv
-# Usage: make wg-add-peer NAME=omen-julie-full [DEV=laptop] [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]
+# Usage: make wg-add-peer NAME=omen-julie-full [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]
 # --------------------------------------------------------------------
 
 .PHONY: wg-add-peer
 wg-add-peer: secrets-ready
 	@set -euo pipefail; \
-	[ -n "$(NAME)" ] || { echo "usage: make wg-add-peer NAME=<peer-name> [DEV=laptop] [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]"; exit 1; }; \
+	[ -n "$(NAME)" ] || { echo "usage: make wg-add-peer NAME=<peer-name> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]"; exit 1; }; \
 	grep -q "^$(NAME)$$(printf '\t')" "$(WG_ROOT)/input/clients.tsv" && { echo "❌ Peer $(NAME) already enrolled in clients.tsv"; exit 1; } || true; \
 	PSK="$$(wg genpsk)"; \
 	PLAIN="$$(mktemp /tmp/wg-add-peer.plain.XXXXXX)"; \
@@ -60,7 +60,7 @@ wg-add-peer: secrets-ready
 	$(SOPS_BIN) -d --input-type yaml --output-type yaml "$$ENC" >/dev/null || { echo "❌ Encrypted output failed validation — aborting, $(SECRETS_FILE) untouched"; exit 1; }; \
 	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
 	mv -f "$$ENC" "$(SECRETS_FILE)"; \
-	printf '%s\t%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(DEV)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
+	printf '%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
 	unset PSK; \
 	echo "✅ Peer $(NAME) enrolled: PSK provisioned in SOPS, row appended to clients.tsv"; \
 	echo "👉 Next: make wg-generate"
@@ -76,7 +76,7 @@ wg-render-psks: secrets-ready
 		PSK_DIR="$(WG_PSK_DIR)"; \
 		$(run_as_root) install -d -m 0700 -o $(ROOT_UID) -g $(ROOT_GID) "$$PSK_DIR"; \
 		\
-		while IFS=$$'\''\t'\'' read -r name dev os iface mode lan enabled; do \
+		while IFS=$$'\''\t'\'' read -r name os iface mode lan enabled; do \
 			[ "$${name:-}" = "name" ] && continue; \
 			[ -n "$${name:-}" ] || continue; \
 			\

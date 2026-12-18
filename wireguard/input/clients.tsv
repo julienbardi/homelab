@@ -1,5 +1,5 @@
-client	dev	os	iface	mode	lan	enabled
-wg7	laptop	linux	wg7	full	1	1
-acer-julie-full	laptop	windows	wg7	full	1	1
-acer-julie-split	laptop	windows	wg7	split	1	1
-omen-julie-full	laptop	windows	wg7	full	1	1
+client	os	iface	mode	lan	enabled
+wg7	linux	wg7	full	1	1
+acer-julie-full	windows	wg7	full	1	1
+acer-julie-split	windows	wg7	split	1	1
+omen-julie-full	windows	wg7	full	1	1
