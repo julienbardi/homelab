@@ -85,7 +85,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			config_login_token="$$jottacloud_login_token" >/dev/null; \
 		"$(RCLONE_BIN)" config show --config /tmp/homelab-jotta-exchange.conf > "$$rconf"; \
 		rm -f /tmp/homelab-jotta-exchange.conf; \
-		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
+		$(run_as_root) env KOPIA_PASSWORD="$$kopia_repo_password" \
 			"$$KOPIA_BIN" repository connect rclone \
 			--remote-path "jottacloud:KOPIA01" \
 			--embed-rclone-config "$$rconf" \
@@ -94,7 +94,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			--config-file /root/.config/kopia/repository.config; \
 		rm -f "$$pwfile"; \
 		echo "🔧 Setting default policy..."; \
-		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
+		$(run_as_root) env KOPIA_PASSWORD="$$kopia_repo_password" \
 			"$$KOPIA_BIN" --config-file /root/.config/kopia/repository.config \
 			policy set $(KOPIA_SNAPSHOT_DIR) \
 			--keep-daily 14 --keep-weekly 8 --keep-monthly 6 \
