@@ -1,0 +1,71 @@
+name: IPv6 Exposure Diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipv6-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Test external IPv6 connectivity and exposure
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import errno
+          import socket
+          import sys
+
+          target = "2a01:8b81:4800:3400:6e1f:f7ff:fe8d:9510"
+
+          def probe(address, port, timeout=5):
+              with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
+                  sock.settimeout(timeout)
+                  try:
+                      result = sock.connect_ex((address, port))
+                  except socket.timeout:
+                      return "TIMEOUT"
+                  except OSError as exc:
+                      return f"ERROR: {exc}"
+
+              if result == 0:
+                  return "OPEN"
+              if result == errno.ECONNREFUSED:
+                  return "REFUSED"
+              if result in (errno.ETIMEDOUT, errno.EAGAIN, errno.EWOULDBLOCK):
+                  return "TIMEOUT"
+              return f"ERROR: errno={result}"
+
+          print("Checking external IPv6 connectivity...", flush=True)
+          connectivity = probe("2606:4700:4700::1111", 443)
+          print(f"External IPv6 connectivity: {connectivity}", flush=True)
+
+          if connectivity != "OPEN":
+              sys.exit("INCONCLUSIVE: External IPv6 connectivity not established")
+
+          print(f"Testing pve IPv6: {target}", flush=True)
+
+          exposed = []
+          inconclusive = []
+
+          for port in (22, 8006):
+              result = probe(target, port)
+              print(f"TCP {port}: {result}", flush=True)
+
+              if result == "OPEN":
+                  exposed.append(port)
+              elif result.startswith("ERROR"):
+                  inconclusive.append(port)
+
+          if exposed:
+              sys.exit(f"EXPOSED: TCP ports {exposed}")
+
+          if inconclusive:
+              sys.exit(f"INCONCLUSIVE: TCP ports {inconclusive}")
+
+          print("PASS: Neither tested management port accepted a connection.")
+          PY
