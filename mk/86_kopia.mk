@@ -11,6 +11,11 @@ KOPIA_REQUIRED_SECRETS := kopia_repo_password jottacloud_login_token
 ###############################################################################
 # Install (packages)
 ###############################################################################
+# Debian's rclone is ancient (1.60) and rejects modern Jottacloud configs;
+# use the official static binary instead.
+RCLONE_VERSION := v1.71.2
+RCLONE_BIN     := /usr/local/bin/rclone
+
 .PHONY: kopia-install
 kopia-install: | $(run_as_root)
 	@if ! command -v kopia >/dev/null 2>&1; then \
@@ -25,11 +30,16 @@ kopia-install: | $(run_as_root)
 	else \
 		echo "🟢 kopia already installed: $$(kopia --version 2>/dev/null | head -1)"; \
 	fi
-	@if ! command -v rclone >/dev/null 2>&1; then \
-		echo "📦 Installing rclone..."; \
-		$(run_as_root) apt-get install -y -qq rclone; \
+	@if ! [ -x "$(RCLONE_BIN)" ] || ! "$(RCLONE_BIN)" version 2>/dev/null | grep -q "$(RCLONE_VERSION)"; then \
+		echo "📦 Installing rclone $(RCLONE_VERSION) to $(RCLONE_BIN)..."; \
+		curl -fsSL "https://downloads.rclone.org/$(RCLONE_VERSION)/rclone-$(RCLONE_VERSION)-linux-amd64.zip" -o /tmp/rclone.zip; \
+		$(run_as_root) unzip -o -q /tmp/rclone.zip -d /tmp/rclone-unzip; \
+		$(run_as_root) install -m 0755 "/tmp/rclone-unzip/rclone-$(RCLONE_VERSION)-linux-amd64/rclone" "$(RCLONE_BIN)"; \
+		rm -rf /tmp/rclone.zip /tmp/rclone-unzip; \
+	else \
+		echo "🟢 rclone already installed: $$($(RCLONE_BIN) version 2>/dev/null | head -1 | awk '{print $$2}')"; \
 	fi
-	@echo "✅ kopia ($$(kopia --version 2>/dev/null | awk '{print $$2}' | head -1)) + rclone ($$(rclone --version 2>/dev/null | head -1 | awk '{print $$2}')) ready"
+	@echo "✅ kopia ($$(kopia --version 2>/dev/null | awk '{print $$2}' | head -1)) + rclone ($$($(RCLONE_BIN) version 2>/dev/null | head -1 | awk '{print $$2}')) ready"
 
 ###############################################################################
 # Secret preflight
@@ -73,6 +83,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			"$$KOPIA_BIN" repository connect rclone \
 			--remote-path "jottacloud:KOPIA01" \
 			--embed-rclone-config "$$tmp" \
+			--rclone-exe "$(RCLONE_BIN)" \
 			--override-username pve \
 			--config-file /root/.config/kopia/repository.config; \
 		rm -f "$$pwfile"; \
