@@ -245,7 +245,10 @@ lint-makefile-strict:
 	fi
 
 # cspell:ignore configtest
-# Headscale config test (use run_as_root helper)
+# Headscale config test (use run_as_root helper).
+# headscale installs to /usr/local/bin, which is NOT in run-as-root's
+# hardened PATH (/usr/sbin:/usr/bin:/sbin:/bin) — resolve the absolute
+# path up front instead of relying on command lookup after escalation.
 lint-headscale:
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Linting /etc/headscale/config.yaml"; \
@@ -253,18 +256,23 @@ lint-headscale:
 	if [ -z "$(run_as_root)" ]; then \
 		echo "🔍 run_as_root helper not defined; skipping headscale configtest"; \
 	elif command -v headscale >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(run_as_root) headscale configtest --config /etc/headscale/config.yaml; \
-			if [ "$(VERBOSE)" -ge 1 ]; then \
-				echo "✅ Headscale config OK"; \
-			fi; \
-		else \
-			$(run_as_root) headscale configtest --config /etc/headscale/config.yaml >/dev/null 2>&1; \
-		fi; \
+		hs_bin="$$(command -v headscale)"; \
+	elif [ -x /usr/local/bin/headscale ]; then \
+		hs_bin="/usr/local/bin/headscale"; \
 	else \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🔍 headscale binary not found; skipping headscale configtest"; \
 		fi; \
+		exit 0; \
+	fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		$(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml; \
+		echo "✅ Headscale config OK"; \
+	else \
+		$(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml >/dev/null 2>&1 || { \
+			echo "❌ Headscale config invalid"; \
+			exit 1; \
+		}; \
 	fi
 
 # Headscale config validation (strict)
@@ -274,13 +282,17 @@ lint-headscale-strict:
 	fi; \
 	if [ -z "$(run_as_root)" ]; then \
 		echo "❌ run_as_root helper not defined"; exit 2; \
-	elif ! command -v headscale >/dev/null 2>&1; then \
-		echo "🔍 headscale binary not found; skipping headscale configtest"; \
+	elif command -v headscale >/dev/null 2>&1; then \
+		hs_bin="$$(command -v headscale)"; \
+	elif [ -x /usr/local/bin/headscale ]; then \
+		hs_bin="/usr/local/bin/headscale"; \
 	else \
-		$(run_as_root) headscale configtest --config /etc/headscale/config.yaml >/dev/null 2>&1 || { echo "❌ Headscale config invalid"; exit 1; }; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-				echo "✅ Headscale config OK"; \
-		fi; \
+		echo "🔍 headscale binary not found; skipping headscale configtest"; \
+		exit 0; \
+	fi; \
+	$(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml >/dev/null 2>&1 || { echo "❌ Headscale config invalid"; exit 1; }; \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "✅ Headscale config OK"; \
 	fi
 
 .PHONY: check-control-plane-reasoning
