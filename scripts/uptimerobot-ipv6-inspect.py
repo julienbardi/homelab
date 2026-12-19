@@ -1,131 +1,172 @@
 #!/usr/bin/env python3
-"""Read-only UptimeRobot v2 IPv6 monitor inspection."""
+"""Read-only UptimeRobot API v3 diagnostic."""
 
 import json
 import os
+import re
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 
-EXPECTED = {
+
+API_URL = "https://api.uptimerobot.com/v3"
+
+MONITORS = {
     805093605: 22,
     805093629: 2222,
     805093638: 8006,
 }
 
-API_URL = "https://api.uptimerobot.com/v2/getMonitors"
-
-# Diagnostic allowlist. Never print complete API records.
-SAFE_FIELDS = (
+FIELDS = (
     "id",
-    "friendly_name",
+    "friendlyName",
     "type",
     "status",
     "url",
     "port",
     "interval",
-    "sub_type",
-    "keyword_type",
-    "http_username",
-    "create_datetime",
+    "portAlertCondition",
 )
 
-# Exclude http_username from actual output to minimize disclosure.
-SAFE_FIELDS = tuple(
-    field for field in SAFE_FIELDS if field != "http_username"
-)
+CONFIG_FIELDS = ("ipVersion",)
+
+ERROR_CODE = re.compile(r"[0-9]{3}-[0-9]{3}")
 
 
 def fail(message):
-    print(f"INCONCLUSIVE: {message}", file=sys.stderr)
+    print(f"INCONCLUSIVE: {message}", file=sys.stderr, flush=True)
     sys.exit(1)
+
+
+def inspect_error(exc, monitor_id):
+    print(
+        f"Monitor {monitor_id}: HTTP {exc.code}",
+        flush=True,
+    )
+
+    try:
+        response = json.load(exc)
+    except (ValueError, UnicodeError):
+        fail("HTTP error response is not valid JSON")
+
+    if not isinstance(response, dict):
+        fail("Unexpected API error structure")
+
+    code = response.get("code")
+
+    if isinstance(code, str) and ERROR_CODE.fullmatch(code):
+        print(f"API error code: {code}", flush=True)
+    else:
+        print("API error code: unavailable", flush=True)
+
+    fail(f"monitor {monitor_id}: request rejected")
+
+
+def fetch_monitor(token, monitor_id):
+    endpoint = f"/monitors/{monitor_id}"
+
+    print(f"Request: GET {endpoint}", flush=True)
+
+    request = urllib.request.Request(
+        API_URL + endpoint,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            print(
+                f"HTTP status: {response.status}",
+                flush=True,
+            )
+
+            return json.load(response)
+
+    except urllib.error.HTTPError as exc:
+        inspect_error(exc, monitor_id)
+
+    except urllib.error.URLError:
+        fail(f"monitor {monitor_id}: network error")
+
+    except (ValueError, UnicodeError):
+        fail(f"monitor {monitor_id}: invalid JSON response")
+
+
+def inspect_monitor(monitor_id, expected_port, record):
+    if not isinstance(record, dict):
+        fail(f"monitor {monitor_id}: unexpected response structure")
+
+    print(f"Monitor ID requested: {monitor_id}", flush=True)
+    print(f"Expected TCP port: {expected_port}", flush=True)
+
+    output = {
+        field: record[field]
+        for field in FIELDS
+        if field in record
+        and isinstance(record[field], (str, int, float, bool, type(None)))
+    }
+
+    config = record.get("config")
+
+    if isinstance(config, dict):
+        output["config"] = {
+            field: config[field]
+            for field in CONFIG_FIELDS
+            if field in config
+            and isinstance(config[field], (str, int, float, bool, type(None)))
+        }
+
+    print(
+        "Documented monitor fields:",
+        json.dumps(output, sort_keys=True),
+        flush=True,
+    )
+
+    print(
+        "Returned field names:",
+        sorted(record.keys()),
+        flush=True,
+    )
+
+    if record.get("id") != monitor_id:
+        fail(f"monitor {monitor_id}: returned ID mismatch")
+
+    print(
+        f"Monitor {monitor_id}: ID verified",
+        flush=True,
+    )
 
 
 def main():
     token = os.environ.get("UPTIMEROBOT_TOKEN", "")
 
     if not token:
-        fail("missing read-only API secret")
+        fail("missing API credential")
 
-    payload = urllib.parse.urlencode({
-        "api_key": token,
-        "format": "json",
-        "monitors": "-".join(str(i) for i in EXPECTED),
-    }).encode("ascii")
+    print("UptimeRobot API v3 diagnostic", flush=True)
+    print("Authentication: Bearer token configured", flush=True)
+    print("Credential contents: not displayed", flush=True)
+    print(f"Requested monitors: {len(MONITORS)}", flush=True)
 
-    request = urllib.request.Request(
-        API_URL,
-        data=payload,
-        method="POST",
-        headers={
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "application/json",
-        },
-    )
+    for monitor_id, expected_port in MONITORS.items():
+        print(f"\nInspecting monitor {monitor_id}", flush=True)
 
-    try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            if response.status != 200:
-                fail(f"HTTP {response.status}")
+        record = fetch_monitor(token, monitor_id)
 
-            data = json.load(response)
-
-    except urllib.error.HTTPError as exc:
-        fail(f"HTTP {exc.code}")
-    except (urllib.error.URLError, ValueError):
-        fail("network or JSON parsing error")
-
-    if not isinstance(data, dict):
-        fail("unexpected response structure")
-
-    if data.get("stat") != "ok":
-        fail("API returned non-success status")
-
-    monitors = data.get("monitors")
-
-    if not isinstance(monitors, list):
-        fail("missing monitor list")
-
-    found = {}
-
-    for monitor in monitors:
-        if not isinstance(monitor, dict):
-            fail("unexpected monitor record")
-
-        monitor_id = monitor.get("id")
-
-        if monitor_id not in EXPECTED:
-            fail("unexpected monitor ID")
-
-        if monitor_id in found:
-            fail(f"duplicate monitor {monitor_id}")
-
-        found[monitor_id] = monitor
-
-    if set(found) != set(EXPECTED):
-        missing = sorted(set(EXPECTED) - set(found))
-        fail(f"missing expected monitors: {missing}")
-
-    for monitor_id, expected_port in EXPECTED.items():
-        monitor = found[monitor_id]
-
-        output = {
-            key: monitor[key]
-            for key in SAFE_FIELDS
-            if key in monitor
-        }
-
-        print(
-            f"Monitor {monitor_id}, expected TCP {expected_port}:",
-            flush=True,
+        inspect_monitor(
+            monitor_id,
+            expected_port,
+            record,
         )
-        print(json.dumps(output, sort_keys=True), flush=True)
 
     print(
-        "DIAGNOSTIC COMPLETE: "
-        "three monitor records inspected; "
-        "no security PASS asserted."
+        "\nDIAGNOSTIC COMPLETE: "
+        "monitor responses retrieved; "
+        "no security PASS asserted.",
+        flush=True,
     )
 
 
