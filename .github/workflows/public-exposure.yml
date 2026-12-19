@@ -64,7 +64,7 @@ jobs:
                       print(f'EXPOSED: {address}:{port}', flush=True)
                   elif result == errno.ECONNREFUSED:
                       print(f'REFUSED: {address}:{port}', flush=True)
-                  elif result == errno.ETIMEDOUT:
+                  elif result in (errno.ETIMEDOUT, errno.EAGAIN, errno.EWOULDBLOCK):
                       filtered.append(f'{address}:{port}')
                       print(f'FILTERED/TIMEOUT: {address}:{port}', flush=True)
                   else:
