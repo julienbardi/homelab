@@ -10,10 +10,22 @@
 	auto_https off
 	# PVE loopback is fully reliable; restrict admin API to localhost for security
 	admin 127.0.0.1:2019
+
+	# Only trust loopback for X-Forwarded-* headers. No downstream L7 proxy
+	# exists (the router DNATs at L4, preserving source IP), so any
+	# client-supplied X-Forwarded-For/Scheme from the wire is discarded
+	# instead of being forwarded to upstreams like Immich.
+	servers {
+		trusted_proxies static 127.0.0.1
+	}
 }
 
+# :80 redirect only for known hosts; anything else gets 403 instead of
+# echoing an attacker-controlled Host header into the Location.
 :80 {
-	redir https://{host}{uri} 308
+	@known_http host bardi.ch melina.bardi.ch router.bardi.ch dns.bardi.ch vpn.bardi.ch derp.bardi.ch qnap.bardi.ch apt.bardi.ch pve.bardi.ch netbird.bardi.ch auth.bardi.ch dsm.bardi.ch immich.bardi.ch fast.bardi.ch jellyfin.bardi.ch
+	redir @known_http https://{host}{uri} 308
+	respond 403
 }
 
 # Syncthing GUI
