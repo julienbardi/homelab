@@ -16,7 +16,20 @@
 # ============================================================================
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Locate the repo root. Order:
+#   1. explicit override: HOMELAB_ROOT=/path wg-menu.sh
+#   2. canonical env file installed by `make homelab-env`
+#   3. directory containing this script (repo checkout usage)
+if [[ -n "${HOMELAB_ROOT:-}" && -d "$HOMELAB_ROOT" ]]; then
+    REPO_ROOT="$HOMELAB_ROOT"
+elif [[ -r /etc/homelab/homelab-prefix.env ]]; then
+    # installed by `make homelab-prefix-env`; carries HOMELAB_ROOT
+    # shellcheck disable=SC1091
+    source /etc/homelab/homelab-prefix.env
+    REPO_ROOT="${HOMELAB_ROOT:?homelab-prefix.env lacks HOMELAB_ROOT}"
+else
+    REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
 cd "$REPO_ROOT"
 
 # ---------------------------------------------------------------------------
