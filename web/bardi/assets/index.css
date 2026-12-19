@@ -1,0 +1,93 @@
+* {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
+        position: relative;
+        background-color: #000;
+    }
+
+    /* Full-screen background image */
+    .background {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Dark overlay for better text readability */
+    .overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.25);
+    }
+
+    /* Centered welcome text */
+    .welcome {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: #ffffff;
+        font-size: 5rem;
+        font-weight: 700;
+        text-align: center;
+        text-shadow:
+            0 0 10px rgba(0,0,0,0.8),
+            0 0 20px rgba(0,0,0,0.6);
+        z-index: 2;
+    }
+
+    /* Bottom-right π logo */
+    .logo {
+        position: absolute;
+        right: 25px;
+        bottom: 25px;
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.15);
+        backdrop-filter: blur(4px);
+        color: white;
+        text-decoration: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 3rem;
+        font-weight: bold;
+        border: 1px solid rgba(255,255,255,0.3);
+        transition: all 0.3s ease;
+        z-index: 3;
+    }
+
+    .logo:hover {
+        background: rgba(255,255,255,0.9);
+        color: #000;
+        transform: scale(1.1);
+    }
+
+    /* Mobile support */
+    @media (max-width: 768px) {
+        .welcome {
+            font-size: 2.5rem;
+            width: 90%;
+        }
+
+        .logo {
+            width: 60px;
+            height: 60px;
+            font-size: 2.5rem;
+            right: 15px;
+            bottom: 15px;
+        }
+    }

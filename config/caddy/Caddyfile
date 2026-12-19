@@ -122,6 +122,9 @@ bardi.ch:8384 {
 
 		encode zstd gzip
 
+		# Enforced CSP for the static bardi.ch website.
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests"
+
 		header @bardi_assets {
 			Cache-Control "public, max-age=86400"
 		}
