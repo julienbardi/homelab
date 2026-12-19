@@ -1,0 +1,82 @@
+name: Public Exposure (IPv4)
+
+on:
+  schedule:
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-exposure
+  cancel-in-progress: false
+
+jobs:
+  forbidden-tcp:
+    name: Forbidden management TCP ports (IPv4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe public IPv4 endpoints
+        shell: bash
+        env:
+          TARGET_HOST: bardi.ch
+          FORBIDDEN_PORTS: '22 2222 5006 6690 8006 8080 8443'
+        run: |
+          python3 - <<'PY'
+          import errno
+          import ipaddress
+          import os
+          import socket
+          import sys
+
+          host = os.environ['TARGET_HOST']
+          ports = [int(port) for port in os.environ['FORBIDDEN_PORTS'].split()]
+          try:
+              addresses = sorted({item[4][0] for item in socket.getaddrinfo(
+                  host, None, socket.AF_INET, socket.SOCK_STREAM)})
+          except socket.gaierror as exc:
+              sys.exit(f'INCONCLUSIVE: IPv4 DNS lookup failed: {exc}')
+
+          if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+              sys.exit('INCONCLUSIVE: no exclusively public IPv4 A records')
+
+          print(f'Public IPv4 addresses for {host}: {", ".join(addresses)}', flush=True)
+          exposed = []
+          inconclusive = []
+          filtered = []
+          for address in addresses:
+              for port in ports:
+                  with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                      sock.settimeout(3)
+                      try:
+                          result = sock.connect_ex((address, port))
+                      except socket.timeout:
+                          filtered.append(f'{address}:{port}')
+                          print(f'FILTERED/TIMEOUT: {address}:{port}', flush=True)
+                          continue
+                      except OSError as exc:
+                          inconclusive.append(f'{address}:{port}: {exc}')
+                          continue
+                  if result == 0:
+                      exposed.append(f'{address}:{port}')
+                      print(f'EXPOSED: {address}:{port}', flush=True)
+                  elif result == errno.ECONNREFUSED:
+                      print(f'REFUSED: {address}:{port}', flush=True)
+                  elif result == errno.ETIMEDOUT:
+                      filtered.append(f'{address}:{port}')
+                      print(f'FILTERED/TIMEOUT: {address}:{port}', flush=True)
+                  else:
+                      inconclusive.append(f'{address}:{port}: errno={result}')
+                      print(f'INCONCLUSIVE: {address}:{port} errno={result}', flush=True)
+
+          if exposed:
+              sys.exit('FAIL: forbidden TCP ports accepted connections: ' + ', '.join(exposed))
+          if inconclusive:
+              sys.exit('INCONCLUSIVE: probe errors: ' + '; '.join(inconclusive))
+          print(f'PASS: none of {len(ports)} forbidden TCP ports accepted a connection on {len(addresses)} IPv4 address(es).')
+          if filtered:
+              print('NOTE: timeouts indicate no TCP handshake from this runner, not proof of universal filtering.')
+          print('SCOPE: IPv4 only; IPv6 and other host addresses are NOT tested.')
+          PY
