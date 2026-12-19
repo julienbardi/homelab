@@ -75,10 +75,9 @@ samba-status:
 		if [ "$${VERBOSE:-0}" = "1" ]; then \
 			avahi-browse -rt _smb._tcp 2>/dev/null || true; \
 		else \
-			echo "mDNS _smb._tcp advertisers (VERBOSE=1 for addresses):"; \
-			avahi-browse -rpt _smb._tcp 2>/dev/null \
-				| awk -F';' '$$1=="=" {print "  " $$4 "  " $$2 " (" $$3 ")"}' \
-				|| true; \
+			n=$$(avahi-browse -rpt _smb._tcp 2>/dev/null \
+				| awk -F';' '$$1=="="' | wc -l); \
+			echo "mDNS: $$n advertiser(s) (VERBOSE=1 to list)"; \
 		fi; \
 	else \
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
