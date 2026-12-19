@@ -1,0 +1,12 @@
+[Unit]
+Description=Homelab off-site Kopia snapshot of /tank/backups
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOMELAB_ROOT=/tank/julie/src/homelab
+Environment=SOPS_AGE_KEY_FILE=/etc/sops/keys/age.key
+ExecStart=/usr/local/bin/kopia-snapshot.sh
+Nice=10
+IOSchedulingClass=idle

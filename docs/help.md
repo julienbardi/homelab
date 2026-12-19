@@ -229,7 +229,7 @@ Verification:
 - `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment
 - `make netbird-backup` — Backup config
 - `make netbird-nuke` — ⚠️ Destructive removal
-- Backups land in `/tank/backups/netbird/netbird-<stamp>.tar.gz.age` (root-only). Off-site copy: Kopia on the workstation snapshots `\\pve\backup-netbird` (read-only Samba share, managed by `deploy-samba`).
+- Backups land in `/tank/backups/netbird/netbird-<stamp>.tar.gz.age` (root-only). Nightly 03:15 via `homelab-kopia-snapshot.timer`; off-site push to Jottacloud by Kopia (`make kopia-status`). Restore runbook: [netbird-restore-drill.md](netbird-restore-drill.md)
 
 ## Samba (pve)
 
@@ -237,6 +237,15 @@ Verification:
 - `make samba-status` — List configured shares + usershares
 - Shares: `[homes]` (julie), `[backup-netbird]` (read-only `/tank/backups/netbird`, for Kopia off-site), plus usershares (`share`)
 - Access: `\\pve\backup-netbird` or `\\10.89.12.4\backup-netbird` — LAN/WG only (nft guard on 445)
+
+## Kopia (off-site backups)
+
+- `make kopia-install` — Install kopia + rclone (apt repo)
+- `make kopia-secret-check` — Verify SOPS keys `kopia_repo_password`, `jottacloud_login_token`
+- `make kopia-repo-init` — One-time repo creation on Jottacloud (`jottacloud:homelab-backups/pve`) + default policy
+- `make kopia-snapshot` — Fresh netbird-backup, then Kopia upload of `/tank/backups`
+- `make kopia-install-units` — Install + enable nightly 03:15 timer
+- `make kopia-status` — Timer + last snapshots
 
 ## DNS — Unbound, dnsdist, dns-warm
 
