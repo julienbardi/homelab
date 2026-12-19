@@ -49,8 +49,11 @@ deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 .PHONY: deploy-mdns
 deploy-mdns: $(AVAHI_SMB_SRC) | $(run_as_root)
 	@if ! dpkg -s avahi-daemon >/dev/null 2>&1; then \
-		echo "📦 Installing avahi-daemon..."; \
-		$(run_as_root) apt-get install -y -qq avahi-daemon; \
+		echo "📦 Installing avahi-daemon + avahi-utils..."; \
+		$(run_as_root) apt-get install -y -qq avahi-daemon avahi-utils; \
+	elif ! command -v avahi-browse >/dev/null 2>&1; then \
+		echo "📦 Installing avahi-utils..."; \
+		$(run_as_root) apt-get install -y -qq avahi-utils; \
 	fi
 	@$(run_as_root) install -m 0644 -o root -g root \
 		"$(AVAHI_SMB_SRC)" "$(AVAHI_SMB_DEST)"
