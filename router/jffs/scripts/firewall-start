@@ -127,9 +127,16 @@ fi
 # This MUST run AFTER wg-firewall.sh because wg-firewall.sh rewrites
 # the FORWARD chain and would otherwise delete these rules.
 
-# Skip IPv6 scoping if ip6tables or FORWARD chain is not available
-if ! command -v ip6tables >/dev/null 2>&1 || \
-   ! ip6tables -S FORWARD >/dev/null 2>&1; then
+# Skip IPv6 scoping if ip6tables or FORWARD chain is not available.
+# Merlin keeps ip6tables in /usr/sbin, which is not always on the PATH of
+# SSH non-login shells — resolve explicitly before deciding to skip.
+if ! command -v ip6tables >/dev/null 2>&1 && [ ! -x /usr/sbin/ip6tables ]; then
+    # ip6tables absent — skip silently
+    exit 0
+fi
+IPT6=ip6tables
+command -v ip6tables >/dev/null 2>&1 || IPT6=/usr/sbin/ip6tables
+if ! "$IPT6" -S FORWARD >/dev/null 2>&1; then
     # IPv6 not ready in bootstrap context — skip silently
     exit 0
 fi
