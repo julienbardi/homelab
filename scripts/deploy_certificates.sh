@@ -22,8 +22,8 @@ source "$COMMON"
 # (run-as-root.sh) hardens PATH to /usr/sbin:/usr/bin:/sbin:/bin, so
 # /usr/local/bin binaries are invisible after escalation (same class
 # of bug as the headscale PATH failure fixed in PR #100).
-: "${INSTALL_FILE_IF_CHANGED:=/usr/local/bin/install_file_if_changed_v3.sh}"
-IFC_ENGINE="$INSTALL_FILE_IF_CHANGED"
+: "${INSTALL_FILES_IF_CHANGED:=/usr/local/bin/install_files_if_changed_v3.sh}"
+IFC_ENGINE="$INSTALL_FILES_IF_CHANGED"
 [[ -x "$IFC_ENGINE" ]] || { echo "❌ Error: IFC engine $IFC_ENGINE not found/executable" >&2; exit 1; }
 
 # --------------------------------------------------------------------
