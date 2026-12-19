@@ -1,6 +1,7 @@
 # Homelab
 
-[![CI](https://github.com/julienbardi/homelab/actions/workflows/ci.yml/badge.svg)](https://github.com/julienbardi/homelab/actions/workflows/ci.yml)
+[![CI](https://github.com/julienbardi/homelab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/julienbardi/homelab/actions/workflows/ci.yml)
+[![Website Security](https://github.com/julienbardi/homelab/actions/workflows/security-headers.yml/badge.svg?branch=main)](https://github.com/julienbardi/homelab/actions/workflows/security-headers.yml)
 
 ## Quick Start
 

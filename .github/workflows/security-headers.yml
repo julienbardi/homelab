@@ -1,0 +1,53 @@
+name: Website Security
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-security
+  cancel-in-progress: false
+
+jobs:
+  observatory:
+    name: Mozilla Observatory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        host:
+          - bardi.ch
+          - melina.bardi.ch
+
+    steps:
+      - name: Scan ${{ matrix.host }}
+        env:
+          HOST: ${{ matrix.host }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          curl --fail-with-body --silent --show-error \
+            --retry 2 \
+            --max-time 90 \
+            --request POST \
+            "https://observatory-api.mdn.mozilla.net/api/v2/scan?host=$HOST" \
+            -o result.json
+
+          jq -e '
+            .error == null and
+            (.grade == "A" or .grade == "A+") and
+            (.status_code == 200)
+          ' result.json >/dev/null || {
+            echo "Security scan failed for $HOST"
+            jq '{grade, score, error, status_code}' result.json
+            exit 1
+          }
+
+          jq -r '"Security scan passed: \(.grade) (\(.score))"' result.json
