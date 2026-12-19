@@ -13,9 +13,7 @@ KOPIA_REQUIRED_SECRETS := kopia_repo_password jottacloud_login_token
 ###############################################################################
 .PHONY: kopia-install
 kopia-install: | $(run_as_root)
-	@if command -v kopia >/dev/null 2>&1; then \
-		echo "🟢 kopia already installed: $$(kopia --version 2>/dev/null | head -1)"; \
-	else \
+	@if ! command -v kopia >/dev/null 2>&1; then \
 		echo "📦 Installing Kopia apt repository + package..."; \
 		$(run_as_root) install -d -m 0755 /etc/apt/keyrings; \
 		curl -fsSL https://packages.kopia.io/key.gpg \
@@ -23,12 +21,15 @@ kopia-install: | $(run_as_root)
 		echo "deb [signed-by=/etc/apt/keyrings/kopia.gpg] http://packages.kopia.io/apt/ stable main" \
 			| $(run_as_root) tee /etc/apt/sources.list.d/kopia.list >/dev/null; \
 		$(run_as_root) apt-get update -qq; \
-		$(run_as_root) apt-get install -y -qq kopia rclone; \
+		$(run_as_root) apt-get install -y -qq kopia; \
+	else \
+		echo "🟢 kopia already installed: $$(kopia --version 2>/dev/null | head -1)"; \
 	fi
-	@command -v rclone >/dev/null 2>&1 || { \
-		echo "❌ Missing rclone — install with: sudo apt-get install rclone"; \
-		exit 1; \
-	}
+	@if ! command -v rclone >/dev/null 2>&1; then \
+		echo "📦 Installing rclone..."; \
+		$(run_as_root) apt-get install -y -qq rclone; \
+	fi
+	@echo "✅ kopia ($$(kopia --version 2>/dev/null | awk '{print $$2}' | head -1)) + rclone ($$(rclone --version 2>/dev/null | head -1 | awk '{print $$2}')) ready"
 
 ###############################################################################
 # Secret preflight
