@@ -33,7 +33,8 @@ resolve_bin() {
 KOPIA_BIN=$(resolve_bin kopia "${KOPIA_BIN:-}") || fail 'kopia binary not found'
 RCLONE_BIN=$(resolve_bin rclone "${RCLONE_BIN:-}") || fail 'rclone binary not found'
 YQ_BIN=$(resolve_bin yq "${YQ_BIN:-}") || fail 'yq binary not found'
-for cmd in age flock sops; do
+SOPS_BIN=$(resolve_bin sops "${SOPS_BIN:-}") || fail 'sops binary not found'
+for cmd in age flock; do
     command -v "$cmd" >/dev/null 2>&1 || fail "Missing command: $cmd"
 done
 KOPIA_CONFIG=${KOPIA_CONFIG:-/root/.config/kopia/repository.config}
@@ -45,7 +46,7 @@ umask 077
 
 # --- 1. Secrets via SOPS (runtime-only) -------------------------------------
 [ -r "$SOPS_AGE_KEY_FILE" ] || fail 'Age identity unavailable'
-secrets=$(sops -d "$REPO_ROOT/secrets.enc.yaml" 2>/dev/null) || fail 'SOPS decrypt failed'
+secrets=$("$SOPS_BIN" -d "$REPO_ROOT/secrets.enc.yaml") || fail 'SOPS decrypt failed'
 kopia_repo_password=$(printf '%s\n' "$secrets" | "$YQ_BIN" '.kopia_repo_password // ""')
 [ -n "$kopia_repo_password" ] || fail 'Missing SOPS key: kopia_repo_password'
 export KOPIA_PASSWORD=$kopia_repo_password
