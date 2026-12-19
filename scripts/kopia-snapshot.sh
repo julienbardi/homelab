@@ -12,9 +12,18 @@ SNAPSHOT_DIR=${KOPIA_SNAPSHOT_DIR:-/tank/backups}
 REPO_ROOT=${HOMELAB_ROOT:?HOMELAB_ROOT is required}
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || fail 'Must run as root'
-for cmd in kopia rclone age flock sops yq make; do
+# Locate kopia reliably under sudo/systemd (may not be in secure_path)
+KOPIA_BIN=${KOPIA_BIN:-$(command -v kopia || true)}
+[ -n "$KOPIA_BIN" ] || for p in /usr/local/bin/kopia /usr/bin/kopia /opt/kopia/kopia; do
+    [ -x "$p" ] && KOPIA_BIN=$p && break
+done
+[ -n "$KOPIA_BIN" ] || fail 'kopia binary not found'
+RCLONE_BIN=${RCLONE_BIN:-$(command -v rclone || true)}
+[ -n "$RCLONE_BIN" ] || [ -x /usr/local/bin/rclone ] && RCLONE_BIN=${RCLONE_BIN:-/usr/local/bin/rclone}
+for cmd in age flock sops yq make; do
     command -v "$cmd" >/dev/null 2>&1 || fail "Missing command: $cmd"
 done
+KOPIA_CONFIG=${KOPIA_CONFIG:-/root/.config/kopia/repository.config}
 
 exec 9>/run/lock/kopia-snapshot.lock
 flock -n 9 || fail 'Kopia snapshot already running'
@@ -30,32 +39,19 @@ make -C "$REPO_ROOT" netbird-backup
 [ -r "$SOPS_AGE_KEY_FILE" ] || fail 'Age identity unavailable'
 secrets=$(sops -d "$REPO_ROOT/secrets.enc.yaml" 2>/dev/null) || fail 'SOPS decrypt failed'
 kopia_repo_password=$(printf '%s\n' "$secrets" | yq '.kopia_repo_password // ""')
-jottacloud_token=$(printf '%s\n' "$secrets" | yq '.jottacloud_login_token // ""')
 [ -n "$kopia_repo_password" ] || fail 'Missing SOPS key: kopia_repo_password'
-[ -n "$jottacloud_token" ] || fail 'Missing SOPS key: jottacloud_login_token'
 export KOPIA_PASSWORD=$kopia_repo_password
 
-# --- 3. rclone config in RAM (Jottacloud personal login token) --------------
-rclone_tmp=$(mktemp /run/kopia-rclone.conf.XXXXXX)
-trap 'rm -f -- "$rclone_tmp"' EXIT
-cat >"$rclone_tmp" <<EOF
-[jottacloud]
-type = jottacloud
-config_version = 1
-client_id = jottacli
-client_secret =
-token = $jottacloud_token
-EOF
-chmod 0600 "$rclone_tmp"
-
-# --- 4. Repo connected? ------------------------------------------------------
-if ! kopia repository status >/dev/null 2>&1; then
+# --- 3. Repo connected? ------------------------------------------------------
+# The connected repository carries the embedded rclone config from kopia-repo-init,
+# so no per-run rclone setup is needed here.
+if ! "$KOPIA_BIN" --config-file "$KOPIA_CONFIG" repository status >/dev/null 2>&1; then
     fail 'Kopia repository not connected — run: make kopia-repo-init'
 fi
 
-# --- 5. Snapshot --------------------------------------------------------------
+# --- 4. Snapshot --------------------------------------------------------------
 printf '==> Snapshotting %s to Jottacloud...\n' "$SNAPSHOT_DIR"
-kopia --config-file /root/.config/kopia/repository.config \
+"$KOPIA_BIN" --config-file "$KOPIA_CONFIG" \
     snapshot create "$SNAPSHOT_DIR"
 
 printf '✅ Kopia snapshot complete\n'
