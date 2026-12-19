@@ -61,7 +61,7 @@ render-netbird-config: enforce-groups | $(run_as_root)
 			echo "❌ Rendered NetBird config is empty"; \
 			exit 1; \
 		}; \
-		$(call install_file,"$$tmp",$(NETBIRD_CONFIG_FILE),$(shell id -u),admins,0640) || { \
+		$(call install_file,"$$tmp",$(NETBIRD_CONFIG_FILE),$(USER_UID),admins,0640) || { \
 			rc=$$?; \
 			[ "$$rc" -eq "$(INSTALL_IF_CHANGED_EXIT_CHANGED)" ] || exit "$$rc"; \
 		}; \
@@ -74,7 +74,7 @@ deploy-netbird-compose: \
 	@$(call require_file,$(NETBIRD_CONFIG_FILE))
 	@if [ "$(VERBOSE)" -ge "1" ]; then echo "📦 Checking NetBird compose + config changes..."; fi; \
 	changed=0; rc=0; \
-	$(call install_file,$(NETBIRD_COMPOSE_FILE),$(NETBIRD_COMPOSE_SHADOW),$(shell id -u),admins,0644) || rc=$$?; \
+	$(call install_file,$(NETBIRD_COMPOSE_FILE),$(NETBIRD_COMPOSE_SHADOW),$(USER_UID),admins,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
@@ -86,7 +86,7 @@ deploy-netbird-compose: \
 	fi; \
 	\
 	changed=0; rc=0; \
-	$(call install_file,$(NETBIRD_CONFIG_FILE),$(NETBIRD_CONFIG_SHADOW),$(shell id -u),$(shell id -g),0640) || rc=$$?; \
+	$(call install_file,$(NETBIRD_CONFIG_FILE),$(NETBIRD_CONFIG_SHADOW),$(USER_UID),$(USER_GID),0640) || rc=$$?; \
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
