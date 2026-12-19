@@ -9,8 +9,10 @@ SAMBA_CONF_SHADOW  := $(STAMP_DIR_ROOT)/smb.conf.shadow
 # Network sidebar (mDNS is case-preserving; the NetBIOS browse list is not —
 # see config/avahi/smb.service header). UDP 5353 stays LAN-only per
 # docs/nas-firewall-hardening.md.
-AVAHI_SMB_SRC  := $(REPO_ROOT)/config/avahi/smb.service
-AVAHI_SMB_DEST := /etc/avahi/services/smb.service
+AVAHI_SMB_SRC   := $(REPO_ROOT)/config/avahi/smb.service
+AVAHI_SMB_DEST  := /etc/avahi/services/smb.service
+AVAHI_CONF_SRC  := $(REPO_ROOT)/config/avahi/avahi-daemon.conf
+AVAHI_CONF_DEST := /etc/avahi/avahi-daemon.conf
 
 .PHONY: deploy-samba
 deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
@@ -47,7 +49,7 @@ deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 	fi
 
 .PHONY: deploy-mdns
-deploy-mdns: $(AVAHI_SMB_SRC) | $(run_as_root)
+deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) | $(run_as_root)
 	@if ! dpkg -s avahi-daemon >/dev/null 2>&1; then \
 		echo "📦 Installing avahi-daemon + avahi-utils..."; \
 		$(run_as_root) apt-get install -y -qq avahi-daemon avahi-utils; \
@@ -56,11 +58,12 @@ deploy-mdns: $(AVAHI_SMB_SRC) | $(run_as_root)
 		$(run_as_root) apt-get install -y -qq avahi-utils; \
 	fi
 	@$(run_as_root) install -m 0644 -o root -g root \
+		"$(AVAHI_CONF_SRC)" "$(AVAHI_CONF_DEST)"
+	@$(run_as_root) install -m 0644 -o root -g root \
 		"$(AVAHI_SMB_SRC)" "$(AVAHI_SMB_DEST)"
 	@$(run_as_root) systemctl enable --now avahi-daemon
-	@$(run_as_root) systemctl reload avahi-daemon 2>/dev/null || \
-		$(run_as_root) systemctl restart avahi-daemon
-	@echo "✅ mDNS SMB advertisement deployed (%h advertised via _smb._tcp)"
+	@$(run_as_root) systemctl restart avahi-daemon
+	@echo "✅ mDNS deployed — %h advertised via _smb._tcp on vmbr0 only"
 
 .PHONY: samba-status
 samba-status:
