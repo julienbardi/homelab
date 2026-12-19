@@ -63,7 +63,7 @@ deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) | $(run_as_root)
 		"$(AVAHI_SMB_SRC)" "$(AVAHI_SMB_DEST)"
 	@$(run_as_root) systemctl enable --now avahi-daemon
 	@$(run_as_root) systemctl restart avahi-daemon
-	@echo "✅ mDNS deployed — %h advertised via _smb._tcp on vmbr0 only"
+	@echo "✅ mDNS deployed — 'pve' advertised via _smb._tcp on vmbr0 only"
 
 .PHONY: samba-status
 samba-status:
@@ -77,7 +77,8 @@ samba-status:
 		else \
 			echo "mDNS _smb._tcp advertisers (VERBOSE=1 for addresses):"; \
 			avahi-browse -rpt _smb._tcp 2>/dev/null \
-				| awk '$$1=="=" {print "  " $$4 "  " $$5}' || true; \
+				| awk -F';' '$$1=="=" {print "  " $$4 "  " $$2 " (" $$3 ")"}' \
+				|| true; \
 		fi; \
 	else \
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
