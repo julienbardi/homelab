@@ -37,6 +37,8 @@ jobs:
               try:
                   with urllib.request.urlopen(req, timeout=15) as response:
                       record = json.load(response)
+              except urllib.error.HTTPError as exc:
+                  sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: HTTP {exc.code}')
               except (urllib.error.URLError, ValueError) as exc:
                   sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: {type(exc).__name__}')
               if not isinstance(record, dict):
