@@ -59,6 +59,9 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			exit 0; \
 		fi; \
 		echo "🔗 Connecting Kopia repository at jottacloud:KOPIA01..."; \
+		KOPIA_BIN=$$(command -v kopia || echo /usr/local/bin/kopia); \
+		$(run_as_root) "$$KOPIA_BIN" --help >/dev/null 2>&1 || \
+			KOPIA_BIN=/usr/bin/kopia; \
 		tmp=$$(mktemp); \
 		trap 'rm -f "$$tmp" "$$pwfile"' EXIT; \
 		printf '[jottacloud]\ntype = jottacloud\nclient_id = jottacli\ntoken = %s\n' \
@@ -67,14 +70,14 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 		printf '%s' "$$kopia_repo_password" > "$$pwfile"; \
 		chmod 0600 "$$tmp" "$$pwfile"; \
 		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
-			kopia repository connect rclone \
+			"$$KOPIA_BIN" repository connect rclone \
 			--remote-path "jottacloud:KOPIA01" \
 			--config-file /root/.config/kopia/repository.config \
 			--rclone-config "$$tmp"; \
 		rm -f "$$pwfile"; \
 		echo "🔧 Setting default policy..."; \
 		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
-			kopia --config-file /root/.config/kopia/repository.config \
+			"$$KOPIA_BIN" --config-file /root/.config/kopia/repository.config \
 			policy set $(KOPIA_SNAPSHOT_DIR) \
 			--keep-daily 14 --keep-weekly 8 --keep-monthly 6 \
 			--compression none --parallel 4; \
