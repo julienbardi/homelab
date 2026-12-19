@@ -101,7 +101,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			"$$KOPIA_BIN" --config-file /root/.config/kopia/repository.config \
 			policy set $(KOPIA_SNAPSHOT_DIR) \
 			--keep-daily 14 --keep-weekly 8 --keep-monthly 6 \
-			--compression none --parallel 4; \
+			--compression none; \
 		echo "✅ Kopia repository connected and policy set"; \
 	)
 
