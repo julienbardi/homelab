@@ -14,13 +14,15 @@ router-firewall-hardened: | router-ssh-check
 			fi; \
 			echo "🟢 firewall-start present"; \
 			\
-			if ! command -v ip6tables >/dev/null 2>&1; then \
+			if ! command -v ip6tables >/dev/null 2>&1 && [ ! -x /usr/sbin/ip6tables ]; then \
 				echo "❌ ip6tables missing on router"; exit 1; \
 			fi; \
+			IPT6=ip6tables; \
+			command -v ip6tables >/dev/null 2>&1 || IPT6=/usr/sbin/ip6tables; \
 			for ct in fd89:7a3b:42c0::24 fd89:7a3b:42c0::25; do \
-				if ! ip6tables -C FORWARD -i eth0 -d $$ct -j DROP 2>/dev/null; then \
+				if ! $$IPT6 -C FORWARD -i eth0 -d $$ct -j DROP 2>/dev/null; then \
 					echo "❌ Missing WAN IPv6 FORWARD guard for $$ct"; \
-					ip6tables -S FORWARD | grep $$ct || true; \
+					$$IPT6 -S FORWARD | grep $$ct || true; \
 					exit 1; \
 				fi; \
 			done; \

@@ -191,11 +191,13 @@ log "IPv6 WireGuard FORWARD scoping enforced"
 # container ports must not be reachable directly from WAN IPv6 (their ULA
 # targets are only reachable from LAN, but GUA-delegated hosts could route
 # in if upstream firewall policy loosens). Fail-closed additive rules.
-if command -v ip6tables >/dev/null 2>&1; then
+if command -v ip6tables >/dev/null 2>&1 || [ -x /usr/sbin/ip6tables ]; then
+    IPT6=ip6tables
+    command -v ip6tables >/dev/null 2>&1 || IPT6=/usr/sbin/ip6tables
     for ct in fd89:7a3b:42c0::24 fd89:7a3b:42c0::25; do
-        if ! ip6tables -C FORWARD -i eth0 -d "$ct" -j DROP 2>/dev/null; then
+        if ! "$IPT6" -C FORWARD -i eth0 -d "$ct" -j DROP 2>/dev/null; then
             log "blocking WAN IPv6 FORWARD to $ct"
-            ip6tables -I FORWARD -i eth0 -d "$ct" -j DROP
+            "$IPT6" -I FORWARD -i eth0 -d "$ct" -j DROP
         fi
     done
     log "media-stack IPv6 FORWARD guards enforced"
