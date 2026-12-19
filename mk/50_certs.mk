@@ -135,7 +135,8 @@ install-helpers: $(INSTALL_PATH)/common.sh \
 
 $(STAMP_PREPARE): \
 	$(CERTS_DEPLOY) \
-	$(STAMP_SOPS)
+	$(STAMP_SOPS) \
+	$(INSTALL_FILES_IF_CHANGED)
 	@$(call WITH_SECRETS, $(run_as_root) sh -c '\
 		set -euo pipefail; \
 		mkdir -p "$(dir $(STAMP_PREPARE))" "$(dir $(STAMP_CERTS_CANONICAL))"; \
