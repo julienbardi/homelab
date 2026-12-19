@@ -61,7 +61,10 @@ $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
 	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 # 3. IFC v3 (vector engine)
-$(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC) | $(INSTALL_FILE_IF_CHANGED_V3)
+# Note: no order-only prereq — INSTALL_FILE_IF_CHANGED_V3 is undefined
+# elsewhere in the build and the single-file engine (#2 above) carries
+# no ordering benefit here.
+$(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC)
 	@echo "🚀 Bootstrapping $(INSTALL_FILES_IF_CHANGED) ..."
 	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
