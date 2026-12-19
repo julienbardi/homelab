@@ -72,7 +72,8 @@ deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) prereqs-ok | $(run_as_root)
 	if [ $$changed -eq 1 ]; then \
 		echo "🔄 avahi config changed — installing and restarting avahi-daemon"; \
 		$(run_as_root) install -m 0644 -o root -g root \
-			"$(AVAHI_CONF_SHADOW)" "$(AVAHI_CONF_DEST)" \
+			"$(AVAHI_CONF_SHADOW)" "$(AVAHI_CONF_DEST)"; \
+		$(run_as_root) install -m 0644 -o root -g root \
 			"$(AVAHI_SMB_SHADOW)" "$(AVAHI_SMB_DEST)"; \
 		$(run_as_root) systemctl enable --now avahi-daemon; \
 		$(run_as_root) systemctl restart avahi-daemon; \
