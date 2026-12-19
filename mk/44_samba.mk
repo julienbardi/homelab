@@ -67,26 +67,26 @@ deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) | $(run_as_root)
 
 .PHONY: samba-status
 samba-status:
-	@testparm -s 2>/dev/null | grep -E '^\[' || true
-	@echo "---"
-	@$(run_as_root) net usershare list 2>/dev/null || true
-	@echo "---"
-	@if command -v avahi-browse >/dev/null 2>&1; then \
-		if [ "$${VERBOSE:-0}" = "1" ]; then \
-			avahi-browse -rt _smb._tcp 2>/dev/null || true; \
-		else \
-			if avahi-browse -rpt _smb._tcp 2>/dev/null \
-				| awk -F';' '$$4=="pve" {found=1} END {exit !found}'; then \
-				echo "✅ \\\\pve reachable via mDNS (VERBOSE=1 to list all)"; \
-			elif [ "$${MDNS_DEBUG:-0}" = "1" ]; then \
-				echo "--- debug: raw avahi-browse -rpt _smb._tcp ---"; \
-				avahi-browse -rpt _smb._tcp 2>/dev/null || true; \
-			else \
-				echo "❌ \\\\pve not found in mDNS browse"; \
-				echo "   retry in ~60s (registration propagates), then check:"; \
-				echo "     MDNS_DEBUG=1 make samba-status"; \
-			fi; \
-		fi; \
-	else \
+	@if ! command -v avahi-browse >/dev/null 2>&1; then \
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
+		exit 0; \
+	fi
+	@if [ "$${VERBOSE:-0}" = "1" ]; then \
+		testparm -s 2>/dev/null | grep -E '^\[' || true; \
+		echo "---"; \
+		$(run_as_root) net usershare list 2>/dev/null || true; \
+		echo "---"; \
+		avahi-browse -rt _smb._tcp 2>/dev/null || true; \
+	else \
+		if avahi-browse -rpt _smb._tcp 2>/dev/null \
+			| awk -F';' '$$4=="pve" {found=1} END {exit !found}'; then \
+			echo "✅ \\\\pve reachable via mDNS (VERBOSE=1 to list all)"; \
+		elif [ "$${MDNS_DEBUG:-0}" = "1" ]; then \
+			echo "--- debug: raw avahi-browse -rpt _smb._tcp ---"; \
+			avahi-browse -rpt _smb._tcp 2>/dev/null || true; \
+		else \
+			echo "❌ \\\\pve not found in mDNS browse"; \
+			echo "   retry in ~60s (registration propagates), then check:"; \
+			echo "     MDNS_DEBUG=1 make samba-status"; \
+		fi; \
 	fi
