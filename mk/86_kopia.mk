@@ -59,12 +59,13 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			exit 0; \
 		fi; \
 		echo "🔗 Connecting Kopia repository at jottacloud:KOPIA01..."; \
-		tmp=$$(umask 077 && mktemp /run/kopia-rclone.conf.XXXXXX); \
-		trap 'rm -f "$$tmp"' EXIT; \
+		tmp=$$(mktemp); \
+		trap 'rm -f "$$tmp" "$$pwfile"' EXIT; \
 		printf '[jottacloud]\ntype = jottacloud\nclient_id = jottacli\ntoken = %s\n' \
 			"$$jottacloud_login_token" > "$$tmp"; \
-		pwfile=$$(umask 077 && mktemp /run/kopia-pw.XXXXXX); \
+		pwfile=$$(mktemp); \
 		printf '%s' "$$kopia_repo_password" > "$$pwfile"; \
+		chmod 0600 "$$tmp" "$$pwfile"; \
 		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
 			kopia repository connect rclone \
 			--remote-path "jottacloud:KOPIA01" \
@@ -77,7 +78,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			policy set $(KOPIA_SNAPSHOT_DIR) \
 			--keep-daily 14 --keep-weekly 8 --keep-monthly 6 \
 			--compression none --parallel 4; \
-		echo "✅ Kopia repository initialized"; \
+		echo "✅ Kopia repository connected and policy set"; \
 	)
 
 ###############################################################################
