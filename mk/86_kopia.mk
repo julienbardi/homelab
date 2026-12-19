@@ -9,6 +9,11 @@ KOPIA_TIMER        := $(REPO_ROOT)/config/systemd/homelab-kopia-snapshot.timer
 # NOTE: no jottacloud_login_token — auth flows through root's interactive
 # rclone config (kopia-repo-init embeds it); the script never uses it.
 KOPIA_REQUIRED_SECRETS := kopia_repo_password
+# secrets.enc.yaml editing hint: leave kopia_repo_password UNQUOTED.
+# The value contains backslashes/apostrophes — double-quoted YAML treats \
+# as an escape (parse error), single-quoted requires '' doubling. A bare
+# scalar passes through literally, which is exactly what yq/KOPIA_PASSWORD
+# expects.
 
 ###############################################################################
 # Install (packages)
