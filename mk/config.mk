@@ -371,8 +371,12 @@ ROOT_GID    := $(word 4,$(subst :, ,$(ROOT_PASSWD)))
 ROOT_HOME   := $(word 6,$(subst :, ,$(ROOT_PASSWD)))
 
 # --- USER identity (1 syscall), also called OPERATOR ---
-USER_PASSWD := $(shell uid=$$(id -u); gid=$$(id -g); \
-	getent passwd $$uid 2>/dev/null || echo "user:x:$$uid:$$gid:user:$$HOME:/bin/sh")
+# Resolve identity for ACTUAL_USER (SUDO_USER when invoked under sudo),
+# NOT the effective uid: under `sudo make`, `id -u` is 0, which would make
+# user-level state dirs (STAMP_DIR_USER) root-owned and unusable by the
+# operator in subsequent non-sudo runs.
+USER_PASSWD := $(shell getent passwd $(ACTUAL_USER) 2>/dev/null || \
+	uid=$$(id -u); gid=$$(id -g); echo "user:x:$$uid:$$gid:user:$$HOME:/bin/sh")
 USER_UID    := $(word 3,$(subst :, ,$(USER_PASSWD)))
 USER_GID    := $(word 4,$(subst :, ,$(USER_PASSWD)))
 USER_HOME   := $(word 6,$(subst :, ,$(USER_PASSWD)))

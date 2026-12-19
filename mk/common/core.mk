@@ -24,14 +24,15 @@ ensure-state-dirs:
 		$(run_as_root) sh -c 'chown "$(ROOT_UID):$(ROOT_GID)" "$(STAMP_DIR_ROOT)" && chmod 0755 "$(STAMP_DIR_ROOT)"'; \
 	fi; \
 	\
-	# --- USER STAMP (parent of RUNTIME_DIR, must be processed first) --- \
+	# --- USER STAMP (parent of RUNTIME_DIR, must be processed first) ---
+	# Own it by the invoking operator ($(USER_UID)/$(USER_GID), derived from
+	# ACTUAL_USER), never the effective uid: under `sudo make` the escalated
+	# shell's `id -u` is 0, which would create a root-owned user stamp dir.
 	if [ ! -d "$(STAMP_DIR_USER)" ]; then \
 			echo "📁 Creating STAMP_DIR_USER: $(STAMP_DIR_USER)"; \
-			$(run_as_root) install -d -m 0700 -o "$$({ id -u 2>/dev/null || echo 1000; })" -g "$$({ id -g 2>/dev/null || echo 1000; })" "$(STAMP_DIR_USER)"; \
+			$(run_as_root) install -d -m 0700 -o $(USER_UID) -g $(USER_GID) "$(STAMP_DIR_USER)"; \
 	else \
-			uid="$$(id -u 2>/dev/null || echo 1000)"; \
-			gid="$$(id -g 2>/dev/null || echo 1000)"; \
-			$(run_as_root) sh -c "chown \"$${uid}:$${gid}\" \"$(STAMP_DIR_USER)\" && chmod 700 \"$(STAMP_DIR_USER)\""; \
+			$(run_as_root) sh -c 'chown "$(USER_UID):$(USER_GID)" "$(STAMP_DIR_USER)" && chmod 700 "$(STAMP_DIR_USER)"'; \
 	fi; \
 	\
 	# --- USER RUNTIME DIR --- \
