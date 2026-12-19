@@ -1,0 +1,144 @@
+:root {
+		--bg: #0f172a;
+		--surface: #1e293b;
+		--border: #334155;
+		--text: #f1f5f9;
+		--muted: #94a3b8;
+		--accent: #38bdf8;
+		--success: #22c55e;
+	}
+
+	* { box-sizing: border-box; }
+
+	body {
+		margin: 0;
+		font-family: system-ui, sans-serif;
+		background: var(--bg);
+		color: var(--text);
+		line-height: 1.6;
+		padding: 2rem;
+	}
+
+	.container {
+		max-width: 900px;
+		margin: 0 auto;
+	}
+
+	a {
+		color: var(--accent);
+	}
+
+	h1 {
+		margin-top: 0;
+	}
+
+	#progress {
+		color: var(--muted);
+		font-weight: 600;
+		margin-bottom: 1.5rem;
+	}
+
+	.step {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+	}
+
+	.step.done {
+		border-color: var(--success);
+	}
+
+	label {
+		cursor: pointer;
+		display: block;
+		font-weight: 700;
+		margin-bottom: 1rem;
+	}
+
+	code {
+		font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	}
+
+	.code-block {
+		position: relative;
+	}
+
+	pre {
+		overflow-x: auto;
+		padding: 1rem;
+		background: #000;
+		border-radius: 6px;
+		margin: 0;
+	}
+
+	.copy-btn {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+
+		display: flex;
+		align-items: center;
+		justify-content: center;
+
+		width: 32px;
+		height: 32px;
+
+		border: 1px solid var(--border);
+		border-radius: 6px;
+
+		background: rgba(30, 41, 59, 0.9);
+		color: var(--muted);
+
+		cursor: pointer;
+
+		transition:
+			background 0.15s ease,
+			color 0.15s ease,
+			border-color 0.15s ease;
+	}
+
+	.copy-btn:hover {
+		color: var(--accent);
+		border-color: var(--accent);
+		background: #0f172a;
+	}
+
+	.copy-btn.copied {
+		color: var(--success);
+		border-color: var(--success);
+	}
+
+	.copy-btn svg {
+		width: 16px;
+		height: 16px;
+		fill: currentColor;
+	}
+
+	.note {
+		color: var(--muted);
+		font-size: 0.95rem;
+		margin-top: 0.75rem;
+	}
+
+	.note code {
+		color: var(--text);
+	}
+    @media (max-width: 768px) {
+        body {
+            padding: 1rem;
+        }
+
+        .container {
+            max-width: 100%;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+        }
+
+        .step {
+            padding: 0.75rem;
+        }
+    }
