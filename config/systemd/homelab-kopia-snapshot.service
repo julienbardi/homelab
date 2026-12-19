@@ -10,6 +10,8 @@ Environment=SOPS_AGE_KEY_FILE=/etc/sops/keys/age.key
 # mirrors mk/config.mk SOPS_AGE_PUBKEY_EXPECTED; netbird-backup.sh verifies
 # the identity matches this recipient before snapshotting
 Environment=SOPS_AGE_PUBKEY_EXPECTED=age1rzyyxnn2ejkchp4jewdpw92av689wdtj2kgrv3ys4p3chn862vjqc3fs5n
+# unattended nightly job: no update-phone-home, no nag notices
+Environment=KOPIA_CHECK_FOR_UPDATES=false
 ExecStart=/usr/local/bin/kopia-snapshot.sh
 # NetBird backup freshness must not recurse into make; the script only
 # snapshots, so refresh the NetBird backup imperatively here.
