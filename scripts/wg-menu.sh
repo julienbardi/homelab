@@ -217,6 +217,18 @@ act_help() {
     wg-generate         regenerate configs, peer-map, firewall inputs
     wg-up               full converge: generate -> install -> up (router+NAS)
 
+  Onboarding a new machine:
+    1. Enroll the peer (option 3; BYOK via option 4 if the client made
+       its own keypair).
+    2. Generate configs (option 7).
+    3. Option 2 shows the client config / renders a scannable QR:
+       - Windows/macOS/Android/iPhone: official WireGuard app -> import
+         tunnel (or scan the QR).
+       - Linux (wg-quick): paste the conf into
+         /etc/wireguard/<iface>.conf, then: sudo wg-quick up <iface>
+    4. Import ONLY ONE tunnel at a time on a client; two active tunnels
+       to overlapping subnets will black-hole routes.
+
   Keys live in wireguard/keys/clients/, PSKs in SOPS (secrets.enc.yaml),
   server peers + peer-map in wireguard/output/.
 
@@ -230,14 +242,13 @@ EOF
 # ---------------------------------------------------------------------------
 MENU_ITEMS=(
     "1" "Status / overview"
-    "2" "List peers"
+    "2" "Show / QR a client config (onboarding)"
     "3" "Enroll peer (server-generated keypair)"
     "4" "Enroll peer (BYOK — client provides public key)"
     "5" "Revoke peer (permanent)"
     "6" "Show revocation list"
     "7" "Generate configs (wg-generate)"
     "8" "Deploy & converge (wg-up)"
-    "9" "Show / QR a client config"
     "h" "Help"
     "q" "Quit"
 )
@@ -264,14 +275,13 @@ while true; do
     printf '\n'
     case "$reply" in
         1) show_status ;;
-        2) peer_names | sed 's/^/  /' ;;
+        2) act_show_conf ;;
         3) act_add ;;
         4) act_add_byok ;;
         5) act_revoke ;;
         6) act_revoke_list ;;
         7) delegate wg-generate ;;
         8) delegate wg-up ;;
-        9) act_show_conf ;;
         h|H) act_help ;;
         q|Q) printf '%sBye.%s\n' "$GREEN" "$NC"; exit 0 ;;
         *) printf '%sUnknown option.%s\n' "$RED" "$NC"; sleep 1 ;;
