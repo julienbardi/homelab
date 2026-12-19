@@ -23,7 +23,8 @@ PREREQS_PACKAGES := \
 	util-linux \
 	imagemagick \
 	avahi-utils \
-	samba-common-bin
+	samba-common-bin \
+	ndisc6
 
 PREREQS_SOURCES := \
 	mk/00_prereqs.mk \

@@ -64,15 +64,26 @@ ensure-default-route: \
 	# ------------------------------------------------------------ \
 	\
 	# 1. Require IPv6 default route (router must advertise one for NAT66 to work) \
+	# RA-advertised default routes carry a finite lifetime; between expiry of \
+	# the previous RA and arrival of the next periodic RA the route table can \
+	# transiently have no default. Wait longer (30s), then actively solicit \
+	# one RS before failing, so a healthy router never flakes the converge. \
 	[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Waiting for IPv6 default route..."; \
 	route6_ready=0; \
-	for i in 1 2 3 4 5 6 7 8 9 10; do \
+	for i in 1 2 3 4 5 6; do \
 			if ip -6 route show default | grep -q .; then \
 					route6_ready=1; \
 					break; \
 			fi; \
-			sleep 1; \
+			sleep 5; \
 	done; \
+	if [ "$$route6_ready" -eq 0 ] && command -v rdisc6 >/dev/null 2>&1; then \
+			[ "$(VERBOSE)" -lt 1 ] || echo "📡 No RA-learned default route yet — soliciting router..."; \
+			$(run_as_root) rdisc6 -1 -w 3000 $(NAS_LAN_IFACE) >/dev/null 2>&1 || true; \
+			if ip -6 route show default | grep -q .; then \
+					route6_ready=1; \
+			fi; \
+	fi; \
 	if [ "$$route6_ready" -eq 0 ]; then \
 			echo "❌ No IPv6 default route detected after convergence wait"; \
 			echo "--- IPv6 addresses on $(NAS_LAN_IFACE) ---"; \
