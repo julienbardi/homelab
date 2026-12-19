@@ -242,7 +242,7 @@ Verification:
 
 - `make kopia-install` — Install kopia + rclone (apt repo)
 - `make kopia-secret-check` — Verify SOPS keys `kopia_repo_password`, `jottacloud_login_token`
-- `make kopia-repo-init` — One-time repo creation on Jottacloud (`jottacloud:homelab-backups/pve`) + default policy
+- `make kopia-repo-init` — One-time connect to existing repo `jottacloud:KOPIA01` + default policy
 - `make kopia-snapshot` — Fresh netbird-backup, then Kopia upload of `/tank/backups`
 - `make kopia-install-units` — Install + enable nightly 03:15 timer
 - `make kopia-status` — Timer + last snapshots
