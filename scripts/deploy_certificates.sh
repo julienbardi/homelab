@@ -18,6 +18,14 @@ source "$COMMON"
 # ACME_HOME, DOMAIN, SSL_CERT_ECC, SSL_CHAIN_ECC, SSL_KEY_ECC, SSL_CANONICAL_DIR
 # are all loaded from homelab.env via common.sh
 
+# Vectorized IFC engine: call by absolute path. The escalated shell
+# (run-as-root.sh) hardens PATH to /usr/sbin:/usr/bin:/sbin:/bin, so
+# /usr/local/bin binaries are invisible after escalation (same class
+# of bug as the headscale PATH failure fixed in PR #100).
+: "${INSTALL_FILE_IF_CHANGED:=/usr/local/bin/install_file_if_changed_v3.sh}"
+IFC_ENGINE="$INSTALL_FILE_IF_CHANGED"
+[[ -x "$IFC_ENGINE" ]] || { echo "❌ Error: IFC engine $IFC_ENGINE not found/executable" >&2; exit 1; }
+
 # --------------------------------------------------------------------
 # Environment + safety
 # --------------------------------------------------------------------
@@ -129,7 +137,7 @@ prepare() {
             changed=0
             rc=0
 
-            install_files_if_changed_v3.sh changed \
+            "$IFC_ENGINE" changed \
                 '' '' "$SSL_CHAIN_ECC"  '' '' "$SSL_CANONICAL_DIR/fullchain_ecc.pem"  root ssl-cert 0644 \
                 '' '' "$SSL_KEY_ECC"    '' '' "$SSL_CANONICAL_DIR/privkey_ecc.pem"    root ssl-cert 0640 \
                 '' '' "$SSL_CHAIN_RSA"  '' '' "$SSL_CANONICAL_DIR/fullchain_rsa.pem"  root root 0644 \
@@ -277,7 +285,7 @@ deploy_dnsdist() {
 
         changed=0
 
-        install_files_if_changed_v3.sh changed \
+        "$IFC_ENGINE" changed \
             \"\" \"\" \"$SSL_CANONICAL_DIR/fullchain_ecc.pem\" \"\" \"\" \"/etc/dnsdist/certs/fullchain.pem\" root _dnsdist 0644 \
             \"\" \"\" \"$SSL_CANONICAL_DIR/privkey_ecc.pem\"   \"\" \"\" \"/etc/dnsdist/certs/privkey.pem\"   root _dnsdist 0640
 
