@@ -7,7 +7,10 @@
      Advertising _smb._tcp via Avahi gives pve the same case-preserving
      presence. LAN-only: see docs/nas-firewall-hardening.md (UDP 5353). -->
 <service-group>
-  <name replace-wildcards="yes">%h</name>
+  <!-- Hardcoded lowercase: %h inherits OS-level registration quirks and
+       surfaced as "PVE" in browse output; mDNS names are case-preserving,
+       so pin the exact display name. -->
+  <name>pve</name>
   <service>
     <type>_smb._tcp</type>
     <port>445</port>

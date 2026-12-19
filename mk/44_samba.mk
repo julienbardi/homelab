@@ -72,7 +72,13 @@ samba-status:
 	@$(run_as_root) net usershare list 2>/dev/null || true
 	@echo "---"
 	@if command -v avahi-browse >/dev/null 2>&1; then \
-		avahi-browse -rt _smb._tcp 2>/dev/null || true; \
+		if [ "$${VERBOSE:-0}" = "1" ]; then \
+			avahi-browse -rt _smb._tcp 2>/dev/null || true; \
+		else \
+			echo "mDNS _smb._tcp advertisers (VERBOSE=1 for addresses):"; \
+			avahi-browse -rpt _smb._tcp 2>/dev/null \
+				| awk '$$1=="=" {print "  " $$4 "  " $$5}' || true; \
+		fi; \
 	else \
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
 	fi
