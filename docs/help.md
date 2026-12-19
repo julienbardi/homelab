@@ -229,6 +229,14 @@ Verification:
 - `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment
 - `make netbird-backup` — Backup config
 - `make netbird-nuke` — ⚠️ Destructive removal
+- Backups land in `/tank/backups/netbird/netbird-<stamp>.tar.gz.age` (root-only). Off-site copy: Kopia on the workstation snapshots `\\pve\backup-netbird` (read-only Samba share, managed by `deploy-samba`).
+
+## Samba (pve)
+
+- `make deploy-samba` — Validate + install `/etc/samba/smb.conf` from `config/smb.conf`, reload smbd
+- `make samba-status` — List configured shares + usershares
+- Shares: `[homes]` (julie), `[backup-netbird]` (read-only `/tank/backups/netbird`, for Kopia off-site), plus usershares (`share`)
+- Access: `\\pve\backup-netbird` or `\\10.89.12.4\backup-netbird` — LAN/WG only (nft guard on 445)
 
 ## DNS — Unbound, dnsdist, dns-warm
 
