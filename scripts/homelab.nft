@@ -144,15 +144,16 @@ table inet homelab_filter {
         # the default-deny input policy (Tier 2) in docs/nas-firewall-hardening.md.
         jump nas_telemetry
 
-        # Immich edge guard: Immich must only be reached via Caddy (10.89.12.4)
-        # or from trusted internal sources. Deny tcp/2283 (and udp, defensively)
-        # from anything else BEFORE policy-accept accepts it — closes the direct
-        # IPv6/GUA + LAN-v4 path that bypasses Caddy's TLS + immich_denied ACL.
-        # See immich/docker-compose.yml.in ports (also bound to specific IPs).
-        iifname { "eth0", "vmbr0" } ip  saddr != { 10.89.12.0/24, 10.7.0.0/24, 10.101.0.0/24, 100.64.0.0/10 }  tcp dport 2283 counter reject comment "sr:input-immich-edge-deny-v4"
-        iifname { "eth0", "vmbr0" } ip6 saddr != { fe80::/10, fd89:7a3b:42c0::/48, fd7a:115c:a1e0::/48 } tcp dport 2283 counter reject comment "sr:input-immich-edge-deny-v6"
-        iifname { "eth0", "vmbr0" } ip  saddr != { 10.89.12.0/24, 10.7.0.0/24, 10.101.0.0/24, 100.64.0.0/10 }  udp dport 2283 counter reject comment "sr:input-immich-edge-deny-udp-v4"
-        iifname { "eth0", "vmbr0" } ip6 saddr != { fe80::/10, fd89:7a3b:42c0::/48, fd7a:115c:a1e0::/48 } udp dport 2283 counter reject comment "sr:input-immich-edge-deny-udp-v6"
+        # Media stack edge guard: Immich/Jellyfin must only be reached via
+        # Caddy (10.89.12.4) or from trusted internal sources. Deny tcp/2283+
+        # 8096 (and udp, defensively) from anything else BEFORE policy-accept
+        # accepts it — closes the direct IPv6/GUA + LAN-v4 path that bypasses
+        # Caddy's TLS + *_denied ACLs. See immich/ and jellyfin/
+        # docker-compose.yml.in ports (also bound to specific IPs).
+        iifname { "eth0", "vmbr0" } ip  saddr != { 10.89.12.0/24, 10.7.0.0/24, 10.101.0.0/24, 100.64.0.0/10 }  tcp dport { 2283, 8096 } counter reject comment "sr:input-media-edge-deny-v4"
+        iifname { "eth0", "vmbr0" } ip6 saddr != { fe80::/10, fd89:7a3b:42c0::/48, fd7a:115c:a1e0::/48 } tcp dport { 2283, 8096 } counter reject comment "sr:input-media-edge-deny-v6"
+        iifname { "eth0", "vmbr0" } ip  saddr != { 10.89.12.0/24, 10.7.0.0/24, 10.101.0.0/24, 100.64.0.0/10 }  udp dport { 2283, 8096 } counter reject comment "sr:input-media-edge-deny-udp-v4"
+        iifname { "eth0", "vmbr0" } ip6 saddr != { fe80::/10, fd89:7a3b:42c0::/48, fd7a:115c:a1e0::/48 } udp dport { 2283, 8096 } counter reject comment "sr:input-media-edge-deny-udp-v6"
     }
 
     chain forward {
