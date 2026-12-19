@@ -78,13 +78,16 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 		pwfile=$$(mktemp); \
 		printf '%s' "$$kopia_repo_password" > "$$pwfile"; \
 		chmod 0600 "$$pwfile"; \
-		echo "🔑 Exchanging Jottacloud personal login token with rclone..."; \
-		RCLONE_CONFIG="/tmp/homelab-jotta-exchange.conf" \
-			"$(RCLONE_BIN)" config create jottacloud jottacloud \
-			config_type=standard \
-			config_login_token="$$jottacloud_login_token" >/dev/null; \
-		"$(RCLONE_BIN)" config show --config /tmp/homelab-jotta-exchange.conf > "$$rconf"; \
-		rm -f /tmp/homelab-jotta-exchange.conf; \
+		echo "🔑 Using root's rclone config (rclone config / validate with: rclone lsd jottacloud:KOPIA01)..."; \
+		rconf=$$(mktemp); \
+		if [ ! -f /root/.config/rclone/rclone.conf ]; then \
+			echo "❌ /root/.config/rclone/rclone.conf not found."; \
+			echo "   Create it once with: sudo rclone config  (remote name: jottacloud)"; \
+			echo "   then verify: sudo rclone lsd jottacloud:KOPIA01"; \
+			exit 1; \
+		fi; \
+		cp /root/.config/rclone/rclone.conf "$$rconf"; \
+		chmod 0600 "$$rconf"; \
 		$(run_as_root) env KOPIA_PASSWORD="$$kopia_repo_password" \
 			"$$KOPIA_BIN" repository connect rclone \
 			--remote-path "jottacloud:KOPIA01" \
