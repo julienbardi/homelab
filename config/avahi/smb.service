@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- mDNS advertisement for Samba on pve.
+     Windows' Network sidebar discovers hosts via mDNS/WS-Discovery, NOT the
+     legacy NetBIOS browse list — NetBIOS uppercases names on the wire, which
+     is why pve displayed as "PVE" while Synology (mDNS) showed lowercase.
+     Advertising _smb._tcp via Avahi gives pve the same case-preserving
+     presence. LAN-only: see docs/nas-firewall-hardening.md (UDP 5353). -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_smb._tcp</type>
+    <port>445</port>
+  </service>
+</service-group>

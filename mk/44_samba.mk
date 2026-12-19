@@ -5,6 +5,13 @@ SAMBA_CONF_SRC     := $(REPO_ROOT)/config/smb.conf
 SAMBA_CONF_DEST    := /etc/samba/smb.conf
 SAMBA_CONF_SHADOW  := $(STAMP_DIR_ROOT)/smb.conf.shadow
 
+# mDNS advertisement so the host shows its lowercase hostname in Windows'
+# Network sidebar (mDNS is case-preserving; the NetBIOS browse list is not —
+# see config/avahi/smb.service header). UDP 5353 stays LAN-only per
+# docs/nas-firewall-hardening.md.
+AVAHI_SMB_SRC  := $(REPO_ROOT)/config/avahi/smb.service
+AVAHI_SMB_DEST := /etc/avahi/services/smb.service
+
 .PHONY: deploy-samba
 deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 	@$(call require_file,$(SAMBA_CONF_SRC))
@@ -39,8 +46,27 @@ deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 		echo "🟢 smb.conf already up-to-date"; \
 	fi
 
+.PHONY: deploy-mdns
+deploy-mdns: $(AVAHI_SMB_SRC) | $(run_as_root)
+	@if ! dpkg -s avahi-daemon >/dev/null 2>&1; then \
+		echo "📦 Installing avahi-daemon..."; \
+		$(run_as_root) apt-get install -y -qq avahi-daemon; \
+	fi
+	@$(run_as_root) install -m 0644 -o root -g root \
+		"$(AVAHI_SMB_SRC)" "$(AVAHI_SMB_DEST)"
+	@$(run_as_root) systemctl enable --now avahi-daemon
+	@$(run_as_root) systemctl reload avahi-daemon 2>/dev/null || \
+		$(run_as_root) systemctl restart avahi-daemon
+	@echo "✅ mDNS SMB advertisement deployed (%h advertised via _smb._tcp)"
+
 .PHONY: samba-status
 samba-status:
 	@testparm -s 2>/dev/null | grep -E '^\[' || true
 	@echo "---"
 	@$(run_as_root) net usershare list 2>/dev/null || true
+	@echo "---"
+	@if command -v avahi-browse >/dev/null 2>&1; then \
+		avahi-browse -rt _smb._tcp 2>/dev/null || true; \
+	else \
+		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
+	fi

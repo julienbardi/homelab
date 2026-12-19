@@ -241,6 +241,7 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			router-certs-deploy \
 			nas-caddy \
 			deploy-samba \
+			deploy-mdns \
 			websites \
 			netbird-deploy \
 			immich-deploy \
