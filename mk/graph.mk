@@ -86,6 +86,7 @@ include $(REPO_ROOT)/mk/40_acme.mk
 include $(REPO_ROOT)/mk/40_code-server.mk
 include $(REPO_ROOT)/mk/40_iscsi-game-drive.mk
 include $(REPO_ROOT)/mk/40_nas-caddy.mk
+include $(REPO_ROOT)/mk/44_samba.mk
 include $(REPO_ROOT)/mk/42_bardi-web.mk
 include $(REPO_ROOT)/mk/43_melina-web.mk
 include $(REPO_ROOT)/mk/85_netbird.mk
@@ -238,6 +239,7 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			router-certs-prepare \
 			router-certs-deploy \
 			nas-caddy \
+			deploy-samba \
 			websites \
 			netbird-deploy \
 			immich-deploy \
