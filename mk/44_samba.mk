@@ -77,8 +77,13 @@ samba-status:
 		else \
 			if avahi-browse -rpt _smb._tcp 2>/dev/null | grep -qi ';pve;'; then \
 				echo "✅ \\\\pve reachable via mDNS (VERBOSE=1 to list all)"; \
+			elif [ "$${MDNS_DEBUG:-0}" = "1" ]; then \
+				echo "--- debug: raw avahi-browse -rpt _smb._tcp ---"; \
+				avahi-browse -rpt _smb._tcp 2>/dev/null || true; \
 			else \
-				echo "❌ \\\\pve not found in mDNS browse — run: sudo make deploy-mdns"; \
+				echo "❌ \\\\pve not found in mDNS browse"; \
+				echo "   retry in ~60s (registration propagates), then check:"; \
+				echo "     MDNS_DEBUG=1 make samba-status"; \
 			fi; \
 		fi; \
 	else \
