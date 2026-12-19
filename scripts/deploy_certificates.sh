@@ -137,7 +137,7 @@ prepare() {
             changed=0
             rc=0
 
-            "$IFC_ENGINE" changed \
+            \"$IFC_ENGINE\" changed \
                 '' '' "$SSL_CHAIN_ECC"  '' '' "$SSL_CANONICAL_DIR/fullchain_ecc.pem"  root ssl-cert 0644 \
                 '' '' "$SSL_KEY_ECC"    '' '' "$SSL_CANONICAL_DIR/privkey_ecc.pem"    root ssl-cert 0640 \
                 '' '' "$SSL_CHAIN_RSA"  '' '' "$SSL_CANONICAL_DIR/fullchain_rsa.pem"  root root 0644 \
@@ -285,7 +285,7 @@ deploy_dnsdist() {
 
         changed=0
 
-        "$IFC_ENGINE" changed \
+        \"$IFC_ENGINE\" changed \
             \"\" \"\" \"$SSL_CANONICAL_DIR/fullchain_ecc.pem\" \"\" \"\" \"/etc/dnsdist/certs/fullchain.pem\" root _dnsdist 0644 \
             \"\" \"\" \"$SSL_CANONICAL_DIR/privkey_ecc.pem\"   \"\" \"\" \"/etc/dnsdist/certs/privkey.pem\"   root _dnsdist 0640
 
