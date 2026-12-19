@@ -408,7 +408,7 @@ AllowedIPs = ${ROUTER_ALLOWEDIPS}"
 # --- 2b. Revocation ---------------------------------------------------------
 # Blocklist of revoked client public keys (sha256 fingerprints, one per line,
 # with optional trailing comment). Managed by wg-revoke-peer. Enforced in
-# generate_configs(): a revoked BYOK pubkey can never be re-used or re-enrolled.
+# generate_configs(): a revoked BYOK pubkey can never be reused or re-enrolled.
 
 REVOCATION_LIST="${WG_ROOT}/revoked-pubkeys.txt"
 

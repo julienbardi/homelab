@@ -110,6 +110,8 @@ ask_peer() {
 delegate() {
     local target="$1"; shift
     printf '\n%s▶ make %s%s\n' "$CYAN" "$target $*" "$NC"
+    # SC2016: literal text is intentional (no expansion wanted in the hint)
+    # shellcheck disable=SC2016
     printf '%s(menu exits; rerun `sudo scripts/wg-menu.sh` to return)%s\n\n' "$DIM" "$NC"
     exec make "$target" "$@"
 }
