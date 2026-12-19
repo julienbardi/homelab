@@ -11,82 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Test UptimeRobot v2 authentication
+      - uses: actions/checkout@v4
+
+      - name: Inspect IPv6 exposure monitors
         env:
           UPTIMEROBOT_TOKEN: ${{ secrets.UPTIMEROBOT_READONLY_API_KEY }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import urllib.error
-          import urllib.parse
-          import urllib.request
-
-          token = os.environ.get("UPTIMEROBOT_TOKEN", "")
-          if not token:
-              raise SystemExit("INCONCLUSIVE: missing API secret")
-
-          data = urllib.parse.urlencode({
-              "api_key": token,
-              "format": "json",
-          }).encode()
-
-          request = urllib.request.Request(
-              "https://api.uptimerobot.com/v2/getMonitors",
-              data=data,
-              method="POST",
-          )
-
-          try:
-              with urllib.request.urlopen(request, timeout=15) as response:
-                  print(f"UptimeRobot v2 HTTP {response.status}")
-          except urllib.error.HTTPError as exc:
-              raise SystemExit(
-                  f"INCONCLUSIVE: UptimeRobot v2 HTTP {exc.code}"
-              ) from None
-          except urllib.error.URLError as exc:
-              raise SystemExit(
-                  f"INCONCLUSIVE: UptimeRobot v2 {type(exc).__name__}"
-              ) from None
-          PY
-      - name: Inspect three read-only monitor records
-        shell: bash
-        env:
-          UPTIMEROBOT_TOKEN: ${{ secrets.UPTIMEROBOT_READONLY_API_KEY }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import sys
-          import urllib.error
-          import urllib.request
-
-          ids = {805093605: 22, 805093629: 2222, 805093638: 8006}
-          token = os.environ.get('UPTIMEROBOT_TOKEN', '')
-          if not token:
-              sys.exit('INCONCLUSIVE: missing read-only API secret')
-          fields = ('id', 'friendlyName', 'name', 'type', 'status', 'url',
-                    'port', 'interval', 'portAlertCondition', 'lastCheckTime')
-          config_fields = ('ipVersion', 'portAlertCondition')
-          for monitor_id, expected_port in ids.items():
-              req = urllib.request.Request(
-                  f'https://api.uptimerobot.com/v3/monitors/{monitor_id}',
-                  headers={'Authorization': f'Bearer {token}', 'Accept': 'application/json'})
-              try:
-                  with urllib.request.urlopen(req, timeout=15) as response:
-                      record = json.load(response)
-              except urllib.error.HTTPError as exc:
-                  sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: HTTP {exc.code}')
-              except (urllib.error.URLError, ValueError) as exc:
-                  sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: {type(exc).__name__}')
-              if not isinstance(record, dict):
-                  sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: unexpected JSON shape')
-              # Deliberately print only an allowlist, never the full API response.
-              output = {key: record[key] for key in fields if key in record}
-              config = record.get('config')
-              if isinstance(config, dict):
-                  output['config'] = {key: config[key] for key in config_fields if key in config}
-              print(f'Monitor {monitor_id}, expected TCP {expected_port}:', flush=True)
-              print(json.dumps(output, sort_keys=True, default=str), flush=True)
-              print('Top-level field names:', sorted(record.keys()), flush=True)
-          print('DIAGNOSTIC COMPLETE: schema inspection only; no security PASS asserted.')
-          PY
+        run: python3 scripts/uptimerobot-ipv6-inspect.py
