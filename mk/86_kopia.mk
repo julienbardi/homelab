@@ -115,9 +115,6 @@ kopia-snapshot: $(INSTALL_PATH)/kopia-snapshot.sh
 		SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)" \
 		$(INSTALL_PATH)/kopia-snapshot.sh
 
-$(INSTALL_PATH)/kopia-snapshot.sh: $(REPO_ROOT)/scripts/kopia-snapshot.sh | $(run_as_root)
-	@$(run_as_root) install -m 0755 "$(REPO_ROOT)/scripts/kopia-snapshot.sh" "$@"
-
 ###############################################################################
 # Units
 ###############################################################################
