@@ -171,21 +171,36 @@ act_revoke_list() {
 }
 
 act_show_conf() {
+    local confs=() label
+    if [[ -d wireguard/output/clients ]]; then
+        mapfile -t confs < <(find wireguard/output/clients -maxdepth 1 -name '*.conf' -printf '%f\n' | sort)
+    fi
+    if [[ ${#confs[@]} -eq 0 ]]; then
+        printf '\n  %s(no client configs — run option 7 first)%s\n' "$DIM" "$NC"
+        return
+    fi
     printf '\n%sGenerated client configs:%s\n' "$BOLD" "$NC"
-    if [[ -d wireguard/output/clients ]] && compgen -G 'wireguard/output/clients/*.conf' > /dev/null; then
-        ls -1 wireguard/output/clients/*.conf | sed 's/^/  /'
-        local conf
-        read -r -p "Show QR for which (name or full path, blank to skip): " conf
-        [[ -n "$conf" ]] || return
-        [[ -f "$conf" ]] || conf="wireguard/output/clients/${conf}.conf"
-        if [[ -f "$conf" ]]; then
-            printf '%s⚠ Displaying a private key — protect your screen.%s\n' "$YELLOW" "$NC"
-            qrencode -t ansiutf8 < "$conf" || cat "$conf"
-        else
-            printf '%sNo such config: %s%s\n' "$RED" "$conf" "$NC"
-        fi
+    local i=1
+    for c in "${confs[@]}"; do printf '  %2d) %s\n' "$i" "${c%.conf}"; ((i++)); done
+    local reply conf idx
+    read -r -p "Show QR for which [1-${#confs[@]}, blank to skip]: " reply
+    [[ -n "$reply" ]] || return
+    if [[ "$reply" =~ ^[0-9]+$ ]] && (( reply >= 1 && reply <= ${#confs[@]} )); then
+        idx=$((reply-1))
     else
-        printf '  %s(none — run option 7 first)%s\n' "$DIM" "$NC"
+        # allow typing the bare name as well
+        idx=-1
+        for i in "${!confs[@]}"; do
+            [[ "${confs[$i]}" == "${reply%.conf}.conf" ]] && { idx=$i; break; }
+        done
+    fi
+    (( idx >= 0 )) || { printf '%sNo such config: %s%s\n' "$RED" "$reply" "$NC"; return; }
+    conf="wireguard/output/clients/${confs[$idx]}"
+    printf '%s⚠ Displaying a private key — protect your screen.%s\n' "$YELLOW" "$NC"
+    if command -v qrencode >/dev/null; then
+        sudo cat "$conf" | qrencode -t ansiutf8
+    else
+        sudo cat "$conf"
     fi
 }
 
