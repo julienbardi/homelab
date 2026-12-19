@@ -197,9 +197,15 @@ act_show_conf() {
     (( idx >= 0 )) || { printf '%sNo such config: %s%s\n' "$RED" "$reply" "$NC"; return; }
     conf="wireguard/output/clients/${confs[$idx]}"
     printf '%s⚠ Displaying a private key — protect your screen.%s\n' "$YELLOW" "$NC"
-    if command -v qrencode >/dev/null; then
+    local mode
+    read -r -p "Display mode [t]ext or [q]r (t): " mode
+    mode="${mode:-t}"
+    if [[ "$mode" =~ ^[Qq] ]] && command -v qrencode >/dev/null; then
         sudo cat "$conf" | qrencode -t ansiutf8
     else
+        if [[ "$mode" =~ ^[Qq] ]]; then
+            printf '%sqrencode not installed — falling back to text.%s\n' "$YELLOW" "$NC"
+        fi
         sudo cat "$conf"
     fi
 }
