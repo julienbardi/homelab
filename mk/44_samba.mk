@@ -75,9 +75,11 @@ samba-status:
 		if [ "$${VERBOSE:-0}" = "1" ]; then \
 			avahi-browse -rt _smb._tcp 2>/dev/null || true; \
 		else \
-			n=$$(avahi-browse -rpt _smb._tcp 2>/dev/null \
-				| awk -F';' '$$1=="="' | wc -l); \
-			echo "mDNS: $$n advertiser(s) (VERBOSE=1 to list)"; \
+			if avahi-browse -rpt _smb._tcp 2>/dev/null | grep -qi ';pve;'; then \
+				echo "✅ \\\\pve reachable via mDNS (VERBOSE=1 to list all)"; \
+			else \
+				echo "❌ \\\\pve not found in mDNS browse — run: sudo make deploy-mdns"; \
+			fi; \
 		fi; \
 	else \
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
