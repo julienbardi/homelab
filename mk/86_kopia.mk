@@ -1,5 +1,7 @@
 # mk/86_kopia.mk — Included by top-level Makefile
-# Off-site backups: Kopia (pve) -> Jottacloud via rclone personal login token.
+# Off-site backups: Kopia (pve) joins the EXISTING repository at
+# jottacloud:KOPIA01 (same repo as the PC client) via rclone + the
+# Jottacloud personal login token.
 
 KOPIA_SNAPSHOT_DIR := /tank/backups
 KOPIA_UNIT         := $(REPO_ROOT)/config/systemd/homelab-kopia-snapshot.service
@@ -55,7 +57,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			echo "🟢 Kopia repository already connected"; \
 			exit 0; \
 		fi; \
-		echo "🔧 Creating Kopia repository on Jottacloud (rclone backend)..."; \
+		echo "🔗 Connecting Kopia repository at jottacloud:KOPIA01..."; \
 		tmp=$$(umask 077 && mktemp /run/kopia-rclone.conf.XXXXXX); \
 		trap 'rm -f "$$tmp"' EXIT; \
 		printf '[jottacloud]\ntype = jottacloud\nclient_id = jottacli\ntoken = %s\n' \
@@ -63,8 +65,8 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 		pwfile=$$(umask 077 && mktemp /run/kopia-pw.XXXXXX); \
 		printf '%s' "$$kopia_repo_password" > "$$pwfile"; \
 		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
-			kopia repository create rclone \
-			--remote-path "jottacloud:homelab-backups/pve" \
+			kopia repository connect rclone \
+			--remote-path "jottacloud:KOPIA01" \
 			--config-file /root/.config/kopia/repository.config \
 			--rclone-config "$$tmp"; \
 		rm -f "$$pwfile"; \
