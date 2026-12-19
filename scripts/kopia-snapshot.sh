@@ -12,15 +12,21 @@ SNAPSHOT_DIR=${KOPIA_SNAPSHOT_DIR:-/tank/backups}
 REPO_ROOT=${HOMELAB_ROOT:?HOMELAB_ROOT is required}
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || fail 'Must run as root'
-# Locate kopia reliably under sudo/systemd (may not be in secure_path)
-KOPIA_BIN=${KOPIA_BIN:-$(command -v kopia || true)}
-[ -n "$KOPIA_BIN" ] || for p in /usr/local/bin/kopia /usr/bin/kopia /opt/kopia/kopia; do
-    [ -x "$p" ] && KOPIA_BIN=$p && break
-done
-[ -n "$KOPIA_BIN" ] || fail 'kopia binary not found'
-RCLONE_BIN=${RCLONE_BIN:-$(command -v rclone || true)}
-[ -n "$RCLONE_BIN" ] || [ -x /usr/local/bin/rclone ] && RCLONE_BIN=${RCLONE_BIN:-/usr/local/bin/rclone}
-for cmd in age flock sops yq make; do
+# Resolve tools that may sit outside root's secure_path (sudo/systemd).
+resolve_bin() {
+    local name=$1 bin=${2:-} p
+    if [ -n "$bin" ] && [ -x "$bin" ]; then printf '%s\n' "$bin"; return 0; fi
+    bin=$(command -v "$name" 2>/dev/null || true)
+    [ -n "$bin" ] && { printf '%s\n' "$bin"; return 0; }
+    for p in /usr/local/bin "/root/bin" "/root/.local/bin" "$REPO_ROOT/.tools/bin" "$REPO_ROOT/bin"; do
+        [ -x "$p/$name" ] && { printf '%s\n' "$p/$name"; return 0; }
+    done
+    return 1
+}
+KOPIA_BIN=$(resolve_bin kopia "${KOPIA_BIN:-}") || fail 'kopia binary not found'
+RCLONE_BIN=$(resolve_bin rclone "${RCLONE_BIN:-}") || fail 'rclone binary not found'
+YQ_BIN=$(resolve_bin yq "${YQ_BIN:-}") || fail 'yq binary not found'
+for cmd in age flock sops make; do
     command -v "$cmd" >/dev/null 2>&1 || fail "Missing command: $cmd"
 done
 KOPIA_CONFIG=${KOPIA_CONFIG:-/root/.config/kopia/repository.config}
@@ -38,7 +44,7 @@ make -C "$REPO_ROOT" netbird-backup
 # --- 2. Secrets via SOPS (runtime-only) -------------------------------------
 [ -r "$SOPS_AGE_KEY_FILE" ] || fail 'Age identity unavailable'
 secrets=$(sops -d "$REPO_ROOT/secrets.enc.yaml" 2>/dev/null) || fail 'SOPS decrypt failed'
-kopia_repo_password=$(printf '%s\n' "$secrets" | yq '.kopia_repo_password // ""')
+kopia_repo_password=$(printf '%s\n' "$secrets" | "$YQ_BIN" '.kopia_repo_password // ""')
 [ -n "$kopia_repo_password" ] || fail 'Missing SOPS key: kopia_repo_password'
 export KOPIA_PASSWORD=$kopia_repo_password
 
