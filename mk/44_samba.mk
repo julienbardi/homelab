@@ -13,6 +13,8 @@ AVAHI_SMB_SRC   := $(REPO_ROOT)/config/avahi/smb.service
 AVAHI_SMB_DEST  := /etc/avahi/services/smb.service
 AVAHI_CONF_SRC  := $(REPO_ROOT)/config/avahi/avahi-daemon.conf
 AVAHI_CONF_DEST := /etc/avahi/avahi-daemon.conf
+AVAHI_CONF_SHADOW := $(STAMP_DIR_ROOT)/avahi-daemon.conf.shadow
+AVAHI_SMB_SHADOW := $(STAMP_DIR_ROOT)/smb.service.shadow
 
 .PHONY: deploy-samba
 deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
@@ -48,21 +50,35 @@ deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 		echo "🟢 smb.conf already up-to-date"; \
 	fi
 
+# prereqs-ok guarantees avahi-daemon/avahi-utils are installed (PREREQS_PACKAGES);
+# deploy-mdns only converges config + service state. Files install via the
+# IFC-v3 engine (shadow + change detection) like deploy-samba; restart only
+# fires when something actually changed.
 .PHONY: deploy-mdns
-deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) | $(run_as_root)
-	@if ! dpkg -s avahi-daemon >/dev/null 2>&1; then \
-		echo "📦 Installing avahi-daemon + avahi-utils..."; \
-		$(run_as_root) apt-get install -y -qq avahi-daemon avahi-utils; \
-	elif ! command -v avahi-browse >/dev/null 2>&1; then \
-		echo "📦 Installing avahi-utils..."; \
-		$(run_as_root) apt-get install -y -qq avahi-utils; \
+deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) prereqs-ok | $(run_as_root)
+	@changed=0; rc=0; \
+	$(call install_file,$(AVAHI_CONF_SRC),$(AVAHI_CONF_SHADOW),0,0,0644) || rc=$$?; \
+	case "$${rc:-0}" in \
+		0) ;; \
+		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
+		*) exit "$$rc" ;; \
+	esac; \
+	$(call install_file,$(AVAHI_SMB_SRC),$(AVAHI_SMB_SHADOW),0,0,0644) || rc=$$?; \
+	case "$${rc:-0}" in \
+		0) ;; \
+		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
+		*) exit "$$rc" ;; \
+	esac; \
+	if [ $$changed -eq 1 ]; then \
+		echo "🔄 avahi config changed — installing and restarting avahi-daemon"; \
+		$(run_as_root) install -m 0644 -o root -g root \
+			"$(AVAHI_CONF_SHADOW)" "$(AVAHI_CONF_DEST)" \
+			"$(AVAHI_SMB_SHADOW)" "$(AVAHI_SMB_DEST)"; \
+		$(run_as_root) systemctl enable --now avahi-daemon; \
+		$(run_as_root) systemctl restart avahi-daemon; \
+	else \
+		echo "🟢 avahi config already up-to-date"; \
 	fi
-	@$(run_as_root) install -m 0644 -o root -g root \
-		"$(AVAHI_CONF_SRC)" "$(AVAHI_CONF_DEST)"
-	@$(run_as_root) install -m 0644 -o root -g root \
-		"$(AVAHI_SMB_SRC)" "$(AVAHI_SMB_DEST)"
-	@$(run_as_root) systemctl enable --now avahi-daemon
-	@$(run_as_root) systemctl restart avahi-daemon
 	@echo "✅ mDNS deployed — 'pve' advertised via _smb._tcp on vmbr0 only"
 
 .PHONY: samba-status
