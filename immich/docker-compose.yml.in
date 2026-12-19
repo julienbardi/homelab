@@ -31,8 +31,14 @@ services:
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
+    # Bind ONLY to the ULA and the LAN v4 the Caddy proxy lives on. Never
+    # publish on 0.0.0.0/[::]: a delegated GUA would make Immich directly
+    # routable from the WAN, bypassing Caddy TLS + immich_denied ACL.
+    # Direct access stays possible only from LAN/ULA sources (firewalled by
+    # scripts/homelab.nft sr:input-immich-edge-deny).
     ports:
-      - '2283:2283'
+      - '10.89.12.25:2283:2283'
+      - '[fd89:7a3b:42c0::25]:2283:2283'
     depends_on:
       - redis
       - database
