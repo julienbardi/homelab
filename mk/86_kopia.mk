@@ -37,10 +37,10 @@ kopia-install: | $(run_as_root)
 kopia-secret-check:
 	@$(call WITH_SECRETS, \
 		for var in $(KOPIA_REQUIRED_SECRETS); do \
-			val=$$(eval echo "\$$$$$var"); \
+			val=$$(printf '%s' "$${!var:-}"); \
 			case "$$val" in ""|null) \
 				echo "❌ Missing SOPS key: $$var"; \
-				echo "   Add with: sops secrets.enc.yaml  (key: $$var)"; \
+				echo "   Add with: make secrets-edit  (key: $$var)"; \
 				exit 1; \
 			esac; \
 		done; \
