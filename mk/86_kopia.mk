@@ -6,7 +6,9 @@
 KOPIA_SNAPSHOT_DIR := /tank/backups
 KOPIA_UNIT         := $(REPO_ROOT)/config/systemd/homelab-kopia-snapshot.service
 KOPIA_TIMER        := $(REPO_ROOT)/config/systemd/homelab-kopia-snapshot.timer
-KOPIA_REQUIRED_SECRETS := kopia_repo_password jottacloud_login_token
+# NOTE: no jottacloud_login_token — auth flows through root's interactive
+# rclone config (kopia-repo-init embeds it); the script never uses it.
+KOPIA_REQUIRED_SECRETS := kopia_repo_password
 
 ###############################################################################
 # Install (packages)
