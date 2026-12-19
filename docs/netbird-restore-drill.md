@@ -43,6 +43,10 @@ kopia snapshot list /tank/backups
 kopia restore <snapshot-id> ./restored/
 ```
 
+Connect the repo from any machine with:
+`kopia repository connect rclone --remote-path "jottacloud:KOPIA01"`
+(plus rclone Jottacloud token + repo password, both in SOPS).
+
 Then decrypt the newest `netbird-*.tar.gz.age` (needs the age identity at
 `/etc/sops/keys/age.key`, restored separately with the host) and follow the
 local-restore procedure above.
