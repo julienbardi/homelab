@@ -255,7 +255,8 @@ secrets-edit:
 		trap 'rm -rf "$$lock_dir" 2>/dev/null || true' EXIT; \
 		echo "📝 Editing encrypted secrets with SOPS ($(SECRETS_FILE))"; \
 		status=0; \
-		EDITOR="$$([ -n "$$VISUAL" ] && echo "$$VISUAL" || ([ -n "$$SOPS_EDITOR" ] && echo "$$SOPS_EDITOR" || echo vi))" \
+		secrets_ed="$$([ -n "$${SOPS_EDITOR:-}" ] && printf '%s' "$$SOPS_EDITOR" || ([ -n "$${VISUAL:-}" ] && printf '%s' "$$VISUAL" || echo vi))"; \
+		EDITOR="$$secrets_ed" VISUAL="$$secrets_ed" SOPS_EDITOR="$$secrets_ed" \
 			TMPDIR="$(SECRETS_TMP_DIR)" $(SOPS_BIN) "$(SECRETS_FILE)" || status=$$?; \
 		if [ $$status -eq 200 ]; then \
 			status=0; \
