@@ -73,7 +73,7 @@ declare -A rendered_vals=()
         *) echo "ERROR: unexpected key from secrets file: $key" >&2; exit 1 ;;
     esac
     case "$value" in
-        *[!A-Za-z0-9.@_.-]*)
+        *[!-.A-Za-z0-9@_]*)
             echo "ERROR: rejecting unsafe value for $key" >&2
             exit 1
             ;;

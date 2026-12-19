@@ -190,11 +190,13 @@ housekeeping: \
 .PHONY: homelab-all
 homelab-all: \
 	lint \
+	prereqs-run \
 	host-sanity \
 	router-health \
 	verify-ipv6-invariants \
 	apt-proxy-auto-enable \
-	docker-prune-images
+	docker-prune-images \
+	samba-converge
 	@echo "🎉 Homelab fully converged."
 
 # Enforce strict DAG sequencing for parallel execution (-j)
@@ -232,6 +234,17 @@ wg-network-phase: nft-apply-phase
 
 # Phase 3: Services (Independent of each other)
 # router-caddy \ removed before nas-caddy \
+# Samba convergence: config deploy and mDNS advertisement run in parallel
+# (independent services — smbd vs avahi-daemon), then samba-status verifies
+# the pair as a unit: \\pve must be resolvable via mDNS before this phase
+# passes. Grouping prevents treating a half-converged state as success.
+# samba-status requires avahi-browse (avahi-utils) and testparm
+# (samba-common-bin). Both are part of PREREQS_PACKAGES (mk/prereqs-variables.mk),
+# so samba-converge waits for the prereqs-ok stamp before deploying.
+.PHONY: samba-converge
+samba-converge: prereqs-ok deploy-samba deploy-mdns samba-status
+	@echo "✅ Samba + mDNS advertisement converged"
+
 .PHONY: service-phase
 service-phase: | nft-confirm
 service-phase: install-systemd enable-systemd deploy-unbound monitoring \
@@ -240,8 +253,7 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			router-certs-prepare \
 			router-certs-deploy \
 			nas-caddy \
-			deploy-samba \
-			deploy-mdns \
+			samba-converge \
 			websites \
 			netbird-deploy \
 			immich-deploy \
