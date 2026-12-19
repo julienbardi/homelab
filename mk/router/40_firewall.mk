@@ -13,6 +13,18 @@ router-firewall-hardened: | router-ssh-check
 				echo "❌ Missing /jffs/scripts/firewall-start"; exit 1; \
 			fi; \
 			echo "🟢 firewall-start present"; \
+			\
+			if ! command -v ip6tables >/dev/null 2>&1; then \
+				echo "❌ ip6tables missing on router"; exit 1; \
+			fi; \
+			for ct in fd89:7a3b:42c0::24 fd89:7a3b:42c0::25; do \
+				if ! ip6tables -C FORWARD -i eth0 -d $$ct -j DROP 2>/dev/null; then \
+					echo "❌ Missing WAN IPv6 FORWARD guard for $$ct"; \
+					ip6tables -S FORWARD | grep $$ct || true; \
+					exit 1; \
+				fi; \
+			done; \
+			echo "🟢 media-stack IPv6 FORWARD guards present"; \
 		' \
 	)
 	@echo "🛡️ Router firewall hardened"

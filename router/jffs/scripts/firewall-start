@@ -185,6 +185,23 @@ fi
 log "IPv6 WireGuard FORWARD scoping enforced"
 
 # ------------------------------------------------------------
+# 4d. BLOCK WAN IPv6 FORWARD TO MEDIA STACK (defense in depth)
+# ------------------------------------------------------------
+# Mirrors the NAS nftables sr:input-media-edge-deny-* rules: Immich/Jellyfin
+# container ports must not be reachable directly from WAN IPv6 (their ULA
+# targets are only reachable from LAN, but GUA-delegated hosts could route
+# in if upstream firewall policy loosens). Fail-closed additive rules.
+if command -v ip6tables >/dev/null 2>&1; then
+    for ct in fd89:7a3b:42c0::24 fd89:7a3b:42c0::25; do
+        if ! ip6tables -C FORWARD -i eth0 -d "$ct" -j DROP 2>/dev/null; then
+            log "blocking WAN IPv6 FORWARD to $ct"
+            ip6tables -I FORWARD -i eth0 -d "$ct" -j DROP
+        fi
+    done
+    log "media-stack IPv6 FORWARD guards enforced"
+fi
+
+# ------------------------------------------------------------
 # 4c. IPv6 fallback default route
 # ------------------------------------------------------------
 # Merlin removes the IPv6 default route when ISP IPv6 PD is missing.
