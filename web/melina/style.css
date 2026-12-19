@@ -1,0 +1,34 @@
+:root {
+	--bg: #f8eef0;
+	--text: #683222;
+	--accent: #b44c6e;
+}
+
+body {
+	margin: 0;
+	font-family: system-ui, sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+
+main {
+	max-width: 900px;
+	margin: 0 auto;
+	padding: 2rem;
+	text-align: center;
+}
+
+img.hero {
+	max-width: 100%;
+	border-radius: 16px;
+	box-shadow: 0 10px 30px rgba(0,0,0,.15);
+}
+
+h1 {
+	font-size: 3rem;
+	margin: 1rem 0;
+}
+
+p {
+	font-size: 1.2rem;
+}

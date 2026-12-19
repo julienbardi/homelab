@@ -12,6 +12,7 @@ MELINA_WEB_HTML := \
 	index.html
 
 MELINA_WEB_ASSETS := \
+	style.css \
 	favicon.png \
 	favicon.ico \
 	artwork/self-portrait.jpg \
