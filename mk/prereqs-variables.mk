@@ -21,7 +21,9 @@ PREREQS_PACKAGES := \
 	ldnsutils \
 	coreutils \
 	util-linux \
-	imagemagick
+	imagemagick \
+	avahi-utils \
+	samba-common-bin
 
 PREREQS_SOURCES := \
 	mk/00_prereqs.mk \
