@@ -234,6 +234,7 @@ Verification:
 ## Samba (pve)
 
 - `make deploy-samba` — Validate + install `/etc/samba/smb.conf` from `config/smb.conf`, reload smbd
+- `make deploy-mdns` — Install avahi-daemon + advertise the host via mDNS `_smb._tcp` (lowercase hostname in Windows Network view; NetBIOS uppercases names on the wire)
 - `make samba-status` — List configured shares + usershares
 - Shares: `[homes]` (julie), `[backup-netbird]` (read-only `/tank/backups/netbird`, for Kopia off-site), plus usershares (`share`)
 - Access: `\\pve\backup-netbird` or `\\10.89.12.4\backup-netbird` — LAN/WG only (nft guard on 445)
