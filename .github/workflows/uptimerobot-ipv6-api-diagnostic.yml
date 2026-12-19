@@ -11,6 +11,43 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Test UptimeRobot v2 authentication
+        env:
+          UPTIMEROBOT_TOKEN: ${{ secrets.UPTIMEROBOT_READONLY_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          token = os.environ.get("UPTIMEROBOT_TOKEN", "")
+          if not token:
+              raise SystemExit("INCONCLUSIVE: missing API secret")
+
+          data = urllib.parse.urlencode({
+              "api_key": token,
+              "format": "json",
+          }).encode()
+
+          request = urllib.request.Request(
+              "https://api.uptimerobot.com/v2/getMonitors",
+              data=data,
+              method="POST",
+          )
+
+          try:
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  print(f"UptimeRobot v2 HTTP {response.status}")
+          except urllib.error.HTTPError as exc:
+              raise SystemExit(
+                  f"INCONCLUSIVE: UptimeRobot v2 HTTP {exc.code}"
+              ) from None
+          except urllib.error.URLError as exc:
+              raise SystemExit(
+                  f"INCONCLUSIVE: UptimeRobot v2 {type(exc).__name__}"
+              ) from None
+          PY
       - name: Inspect three read-only monitor records
         shell: bash
         env:
