@@ -2,13 +2,17 @@
 # ============================================================================
 # wg-menu.sh — amtm-style interactive menu for WireGuard peer lifecycle
 #
-# Wraps the make targets (single source of truth) in an interactive menu.
-# Run from the homelab root (as root is needed for some actions):
+#   sudo scripts/wg-menu.sh
 #
-#   sudo make wg-menu            # or: sudo scripts/wg-menu.sh
+# Read-only navigation (status, listing, help) happens entirely inside this
+# script — no make recursion. Mutating/enforcing actions (enroll, revoke,
+# generate, deploy) delegate to a SINGLE `exec make ...` invocation: the menu
+# process is replaced by make, so there is never make-inside-make. After the
+# action completes, simply rerun the menu (or chain via `&&`).
 #
-# Every action delegates to `make ...` so behavior, guards, SOPS round-trips,
-# and the revocation blocklist stay identical to the non-interactive flow.
+# Usage patterns:
+#   sudo scripts/wg-menu.sh              # interactive
+#   sudo scripts/wg-menu.sh --no-clear   # keep prior terminal scrollback
 # ============================================================================
 set -euo pipefail
 
@@ -35,35 +39,33 @@ press_enter() {
 }
 
 confirm() {
-    local prompt="$1"
-    local reply
+    local prompt="$1" reply
     read -r -p "$prompt [y/N]: " reply
     [[ "$reply" =~ ^[Yy]$ ]]
 }
 
-pause_fail() {
-    printf '\n%s%s Action failed — see output above.%s\n' "$BOLD" "$RED" "$NC"
-    press_enter
-}
-
-# Run a make target, reporting pass/fail without killing the menu.
-run_target() {
-    local desc="$1"; shift
-    printf '\n%s▶ %s%s\n' "$CYAN" "$desc" "$NC"
-    if make "$@"; then
-        printf '\n%s✔ %s%s\n' "$GREEN" "$desc" "$NC"
-    else
-        pause_fail
-    fi
-}
+abort_msg() { printf '%sAborted.%s\n' "$YELLOW" "$NC"; }
 
 # ---------------------------------------------------------------------------
-# Data readers (direct TSV reads; generation itself is still make's job)
+# Read-only status (pure awk/cat — no make)
 # ---------------------------------------------------------------------------
-peers_list() {
+show_status() {
+    printf '\n%sEnrolled peers (clients.tsv):%s\n' "$BOLD" "$NC"
     awk -F'\t' '$1 !~ /^#/ && $1 != "" && $1 != "client" {
-        printf "%s|%s|%s|%s|%s|%s\n", $1, $2, $3, $4, $5, $6
+        printf "  %-24s %-10s %-6s %-6s lan=%s enabled=%s\n", $1, $2, $3, $4, $5, $6
     }' wireguard/input/clients.tsv
+    printf '\n%sActive peer map (wireguard/output/peer-map.tsv):%s\n' "$BOLD" "$NC"
+    if [[ -s wireguard/output/peer-map.tsv ]]; then
+        column -t -s$'\t' wireguard/output/peer-map.tsv | sed 's/^/  /'
+    else
+        printf '  %s(no peer-map generated yet — run option 7)%s\n' "$DIM" "$NC"
+    fi
+    printf '\n%sRevoked keys:%s\n' "$BOLD" "$NC"
+    if [[ -f wireguard/revoked-pubkeys.txt ]]; then
+        sed 's/^/  /' wireguard/revoked-pubkeys.txt
+    else
+        printf '  %s(none)%s\n' "$DIM" "$NC"
+    fi
 }
 
 peer_names() {
@@ -88,48 +90,31 @@ ask_peer() {
     peer_names | grep -qx "$PEER_SELECTED" || { printf '%sUnknown peer: %s%s\n' "$RED" "$PEER_SELECTED" "$NC"; return 1; }
 }
 
-ask_param() {
-    local prompt="$1" default="${2:-}" var reply
-    read -r -p "$prompt${default:+ [$default]}: " reply
-    printf -v "$var_placeholder" '%s' "${reply:-$default}"
-}
-
-show_status() {
-    printf '\n%sEnrolled peers (clients.tsv):%s\n' "$BOLD" "$NC"
-    awk -F'\t' '$1 !~ /^#/ && $1 != "" && $1 != "client" {
-        printf "  %-24s %-10s %-6s %-6s lan=%s enabled=%s\n", $1, $2, $3, $4, $5, $6
-    }' wireguard/input/clients.tsv
-    printf '\n%sActive peer map (wireguard/output/peer-map.tsv):%s\n' "$BOLD" "$NC"
-    if [[ -s wireguard/output/peer-map.tsv ]]; then
-        column -t -s$'\t' wireguard/output/peer-map.tsv | sed 's/^/  /'
-    else
-        printf '  %s(no peer-map generated yet — run Generate configs)%s\n' "$DIM" "$NC"
-    fi
-    printf '\n%sRevoked keys:%s\n' "$BOLD" "$NC"
-    if [[ -f wireguard/revoked-pubkeys.txt ]]; then
-        sed 's/^/  /' wireguard/revoked-pubkeys.txt
-    else
-        printf '  %s(none)%s\n' "$DIM" "$NC"
-    fi
+# ---------------------------------------------------------------------------
+# Delegating action: exec make <target> <args...>
+# The shell process is REPLACED by make — this is the anti-recursion design.
+# ---------------------------------------------------------------------------
+delegate() {
+    local target="$1"; shift
+    printf '\n%s▶ make %s%s\n' "$CYAN" "$target $*" "$NC"
+    printf '%s(menu exits; rerun `sudo scripts/wg-menu.sh` to return)%s\n\n' "$DIM" "$NC"
+    exec make "$target" "$@"
 }
 
 # ---------------------------------------------------------------------------
 # Actions
 # ---------------------------------------------------------------------------
-act_status()      { show_status; }
-act_list()        { run_target "List peers" wg-list-peers; }
-
 act_add() {
     printf '\n%sEnroll a new peer (server generates the keypair)%s\n' "$BOLD" "$NC"
     local name os iface mode lan
     read -r -p "Profile name (e.g. phone-julie-full): " name
-    [[ -n "$name" ]] || { printf '%sAborted.%s\n' "$RED" "$NC"; return; }
+    [[ -n "$name" ]] || { abort_msg; return; }
     read -r -p "OS [windows|linux|android|iphone] (windows): " os;  os="${os:-windows}"
     read -r -p "Interface [wg7|wgs1] (wg7): " iface; iface="${iface:-wg7}"
     read -r -p "Mode [full|split] (full): " mode; mode="${mode:-full}"
     read -r -p "LAN access 0|1 (1): " lan; lan="${lan:-1}"
-    confirm "Enroll '$name' ($os/$iface/$mode/lan=$lan)?" || { printf '%sAborted.%s\n' "$YELLOW" "$NC"; return; }
-    run_target "Enroll $name" wg-add-peer NAME="$name" OS="$os" IFACE="$iface" MODE="$mode" LAN="$lan"
+    confirm "Enroll '$name' ($os/$iface/$mode/lan=$lan)?" || { abort_msg; return; }
+    delegate wg-add-peer NAME="$name" OS="$os" IFACE="$iface" MODE="$mode" LAN="$lan"
 }
 
 act_add_byok() {
@@ -139,13 +124,13 @@ act_add_byok() {
     local name pubkey os iface mode lan
     read -r -p "Profile name: " name
     read -r -p "Public key (44-char base64): " pubkey
-    [[ -n "$name" && -n "$pubkey" ]] || { printf '%sAborted.%s\n' "$RED" "$NC"; return; }
+    [[ -n "$name" && -n "$pubkey" ]] || { abort_msg; return; }
     read -r -p "OS [windows|linux|android|iphone] (windows): " os; os="${os:-windows}"
     read -r -p "Interface [wg7|wgs1] (wg7): " iface; iface="${iface:-wg7}"
     read -r -p "Mode [full|split] (full): " mode; mode="${mode:-full}"
     read -r -p "LAN access 0|1 (1): " lan; lan="${lan:-1}"
-    confirm "Enroll BYOK '$name' ($os/$iface/$mode/lan=$lan)?" || { printf '%sAborted.%s\n' "$YELLOW" "$NC"; return; }
-    run_target "Enroll BYOK $name" wg-add-peer-pubkey NAME="$name" PUBKEY="$pubkey" OS="$os" IFACE="$iface" MODE="$mode" LAN="$lan"
+    confirm "Enroll BYOK '$name' ($os/$iface/$mode/lan=$lan)?" || { abort_msg; return; }
+    delegate wg-add-peer-pubkey NAME="$name" PUBKEY="$pubkey" OS="$os" IFACE="$iface" MODE="$mode" LAN="$lan"
 }
 
 act_revoke() {
@@ -155,24 +140,28 @@ act_revoke() {
     read -r -p "Reason (optional, recorded in the blocklist): " reason
     printf '%sThis removes %s from clients.tsv, shreds its keys, and blocks its\n' "$YELLOW" "$peer"
     printf 'public key fingerprint permanently. The client loses tunnel access.%s\n' "$NC"
-    confirm "Really revoke '$peer'?" || { printf '%sAborted.%s\n' "$YELLOW" "$NC"; return; }
+    confirm "Really revoke '$peer'?" || { abort_msg; return; }
     if [[ -n "$reason" ]]; then
-        run_target "Revoke $peer" wg-revoke-peer NAME="$peer" REASON="$reason"
+        delegate wg-revoke-peer NAME="$peer" REASON="$reason"
     else
-        run_target "Revoke $peer" wg-revoke-peer NAME="$peer"
+        delegate wg-revoke-peer NAME="$peer"
     fi
 }
 
-act_revoke_list() { run_target "Revocation list" wg-revoke-list; }
-
-act_generate()    { run_target "Generate configs" wg-generate; }
-act_deploy()      { run_target "Deploy & converge (wg-up)" wg-up; }
+act_revoke_list() {
+    if [[ -f wireguard/revoked-pubkeys.txt ]]; then
+        printf '\n%sRevocation blocklist:%s\n' "$BOLD" "$NC"
+        sed 's/^/  /' wireguard/revoked-pubkeys.txt
+    else
+        printf '%s(none)%s\n' "$DIM" "$NC"
+    fi
+}
 
 act_show_conf() {
     printf '\n%sGenerated client configs:%s\n' "$BOLD" "$NC"
     if [[ -d wireguard/output/clients ]] && compgen -G 'wireguard/output/clients/*.conf' > /dev/null; then
         ls -1 wireguard/output/clients/*.conf | sed 's/^/  /'
-        local conf peer
+        local conf
         read -r -p "Show QR for which (name or full path, blank to skip): " conf
         [[ -n "$conf" ]] || return
         [[ -f "$conf" ]] || conf="wireguard/output/clients/${conf}.conf"
@@ -183,14 +172,15 @@ act_show_conf() {
             printf '%sNo such config: %s%s\n' "$RED" "$conf" "$NC"
         fi
     else
-        printf '  %s(none — run Generate configs first)%s\n' "$DIM" "$NC"
+        printf '  %s(none — run option 7 first)%s\n' "$DIM" "$NC"
     fi
 }
 
 act_help() {
     cat <<'EOF'
 
-  WireGuard lifecycle targets (also in docs/help.md):
+  WireGuard lifecycle (make targets — the menu delegates to them, it never
+  nests make):
     wg-add-peer         server-generated keypair + PSK in SOPS
     wg-add-peer-pubkey  BYOK: client-supplied public key + PSK in SOPS
     wg-revoke-peer      fingerprint into revoked-pubkeys.txt, shred, de-enroll
@@ -201,6 +191,9 @@ act_help() {
 
   Keys live in wireguard/keys/clients/, PSKs in SOPS (secrets.enc.yaml),
   server peers + peer-map in wireguard/output/.
+
+  Anti-recursion note: this menu is itself a plain script. Options that need
+  make use `exec make`, replacing this process — make never runs under make.
 EOF
 }
 
@@ -226,8 +219,11 @@ menu_line() {
     printf '  %s[%s]%s %-42s\n' "$CYAN" "$sel" "$NC" "$label"
 }
 
+NO_CLEAR=0
+[[ "${1:-}" == "--no-clear" ]] && NO_CLEAR=1
+
 while true; do
-    clear 2>/dev/null || true
+    (( NO_CLEAR )) || { clear 2>/dev/null || true; }
     header
     show_status
     hr
@@ -235,18 +231,18 @@ while true; do
         menu_line "${MENU_ITEMS[$i]}" "${MENU_ITEMS[$((i+1))]}"
     done
     hr
-    local_reply=""
-    read -r -n1 -p "Choose an option: " local_reply || true
+    reply=""
+    read -r -n1 -p "Choose an option: " reply || true
     printf '\n'
-    case "$local_reply" in
-        1) act_status ;;
-        2) act_list ;;
+    case "$reply" in
+        1) show_status ;;
+        2) peer_names | sed 's/^/  /' ;;
         3) act_add ;;
         4) act_add_byok ;;
         5) act_revoke ;;
         6) act_revoke_list ;;
-        7) act_generate ;;
-        8) act_deploy ;;
+        7) delegate wg-generate ;;
+        8) delegate wg-up ;;
         9) act_show_conf ;;
         h|H) act_help ;;
         q|Q) printf '%sBye.%s\n' "$GREEN" "$NC"; exit 0 ;;
