@@ -1,0 +1,53 @@
+name: UptimeRobot IPv6 API Diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-monitors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect three read-only monitor records
+        shell: bash
+        env:
+          UPTIMEROBOT_TOKEN: ${{ secrets.UPTIMEROBOT_READONLY_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          ids = {805093605: 22, 805093629: 2222, 805093638: 8006}
+          token = os.environ.get('UPTIMEROBOT_TOKEN', '')
+          if not token:
+              sys.exit('INCONCLUSIVE: missing read-only API secret')
+          fields = ('id', 'friendlyName', 'name', 'type', 'status', 'url',
+                    'port', 'interval', 'portAlertCondition', 'lastCheckTime')
+          config_fields = ('ipVersion', 'portAlertCondition')
+          for monitor_id, expected_port in ids.items():
+              req = urllib.request.Request(
+                  f'https://api.uptimerobot.com/v3/monitors/{monitor_id}',
+                  headers={'Authorization': f'Bearer {token}', 'Accept': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      record = json.load(response)
+              except (urllib.error.URLError, ValueError) as exc:
+                  sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: {type(exc).__name__}')
+              if not isinstance(record, dict):
+                  sys.exit(f'INCONCLUSIVE: monitor {monitor_id}: unexpected JSON shape')
+              # Deliberately print only an allowlist, never the full API response.
+              output = {key: record[key] for key in fields if key in record}
+              config = record.get('config')
+              if isinstance(config, dict):
+                  output['config'] = {key: config[key] for key in config_fields if key in config}
+              print(f'Monitor {monitor_id}, expected TCP {expected_port}:', flush=True)
+              print(json.dumps(output, sort_keys=True, default=str), flush=True)
+              print('Top-level field names:', sorted(record.keys()), flush=True)
+          print('DIAGNOSTIC COMPLETE: schema inspection only; no security PASS asserted.')
+          PY
