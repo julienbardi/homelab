@@ -1423,6 +1423,16 @@ Rules:
       `#$(MAKE) $(1)`
       `sh -c "make ..."`
 
+- The prohibition extends beyond recipes: scripts and programs shipped or
+  executed by this repository (e.g. `scripts/*.sh`, systemd `ExecStart`
+  commands) MUST NOT invoke `make` either. A build or pipeline step that
+  needs another target MUST express that as a make prerequisite in the
+  static DAG, never as an imperative call from inside a script.
+  (Historical drift: `kopia-snapshot.sh` once called
+  `make -C $REPO_ROOT netbird-backup`; this was corrected to a DAG edge
+  `kopia-snapshot: netbird-backup` plus a systemd `ExecStartPre`. Treat any
+  recurrence of script-level make invocation as the same violation.)
+
 - Rationale: Recursive Make destroys the single-pass DAG evaluation model,
   re-parses the entire repository in a new process, overrides or drops
   previously defined targets, and causes non-deterministic behavior such as
@@ -2158,6 +2168,12 @@ Structural enforcement:
 Recursive invocation discipline:
 
 - Makefile recipes MUST NOT invoke $(MAKE) or make recursively.
+- Scripts and programs executed by the repository (scripts/*.sh, systemd
+  ExecStart/ExecStartPre units) fall under the same prohibition: they MUST
+  NOT invoke make. Cross-step sequencing that lives outside a Makefile
+  recipe (e.g. a systemd service that needs another target's effect) MUST
+  be modeled with direct script execution (ExecStartPre) or explicit DAG
+  prerequisites, never with a make call.
 - All dependency relationships MUST be expressed in the static Make graph.
 - Control flow via recursive Make invocation is forbidden.
 - Capability checks and preflight validation MUST be modeled as explicit
