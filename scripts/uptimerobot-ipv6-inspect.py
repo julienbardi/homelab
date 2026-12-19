@@ -79,6 +79,18 @@ def main():
     if not isinstance(data, dict):
         fail("unexpected response structure")
 
+    print(
+        "API response top-level fields:",
+        sorted(str(key) for key in data.keys()),
+        flush=True,
+    )
+
+    print(
+        "API stat type:",
+        type(data.get("stat")).__name__,
+        flush=True,
+    )
+
     if data.get("stat") != "ok":
         fail("API returned non-success status")
 
