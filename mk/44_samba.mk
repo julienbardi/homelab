@@ -75,7 +75,8 @@ samba-status:
 		if [ "$${VERBOSE:-0}" = "1" ]; then \
 			avahi-browse -rt _smb._tcp 2>/dev/null || true; \
 		else \
-			if avahi-browse -rpt _smb._tcp 2>/dev/null | grep -qi ';pve;'; then \
+			if avahi-browse -rpt _smb._tcp 2>/dev/null \
+				| awk -F';' '$$4=="pve" {found=1} END {exit !found}'; then \
 				echo "✅ \\\\pve reachable via mDNS (VERBOSE=1 to list all)"; \
 			elif [ "$${MDNS_DEBUG:-0}" = "1" ]; then \
 				echo "--- debug: raw avahi-browse -rpt _smb._tcp ---"; \
