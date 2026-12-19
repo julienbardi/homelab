@@ -109,11 +109,14 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 # Snapshot (fresh netbird-backup + kopia upload)
 ###############################################################################
 .PHONY: kopia-snapshot
-kopia-snapshot:
+kopia-snapshot: $(INSTALL_PATH)/kopia-snapshot.sh
 	@$(run_as_root) env \
 		HOMELAB_ROOT="$(REPO_ROOT)" \
 		SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)" \
 		$(INSTALL_PATH)/kopia-snapshot.sh
+
+$(INSTALL_PATH)/kopia-snapshot.sh: $(REPO_ROOT)/scripts/kopia-snapshot.sh | $(run_as_root)
+	@$(run_as_root) install -m 0755 "$(REPO_ROOT)/scripts/kopia-snapshot.sh" "$@"
 
 ###############################################################################
 # Units
@@ -129,6 +132,13 @@ kopia-install-units: install-systemd | $(run_as_root)
 .PHONY: kopia-status
 kopia-status: | $(run_as_root)
 	@$(run_as_root) systemctl list-timers homelab-kopia-snapshot.timer --no-pager || true
-	@$(run_as_root) kopia --config-file /root/.config/kopia/repository.config \
-		snapshot list 2>/dev/null | tail -5 || \
-		echo "ℹ️ Repository not connected yet — run: make kopia-repo-init"
+	@if [ -f /root/.config/kopia/repository.config ]; then \
+		KOPIA_BIN=$$(command -v kopia || echo /usr/local/bin/kopia); \
+		$(run_as_root) "$$KOPIA_BIN" --config-file /root/.config/kopia/repository.config \
+			repository status >/dev/null 2>&1 \
+		&& echo "✅ Repository connected" \
+		|| echo "⚠️ Repository config exists but status check failed — run: sudo make kopia-repo-init"; \
+		echo "ℹ️ For snapshot list: sudo kopia --config-file /root/.config/kopia/repository.config snapshot list (provide password when prompted)"; \
+	else \
+		echo "ℹ️ Repository not connected yet — run: make kopia-repo-init"; \
+	fi
