@@ -48,8 +48,8 @@ while IFS= read -r line || [ -n "$line" ]; do
             key="${line%%=*}"
             value="${line#*=}"
             case "$value" in
-                # allow alnum, @, _, ., - (SC2102: explicit multi-char-free set)
-                *[!A-Za-z0-9.@_.\-]*)
+                # allow alnum, @, _, ., - (hyphen first: literal, no range)
+                *[!-.A-Za-z0-9@_]*)
                     log "ERROR: rejecting unsafe value for $key"
                     exit 1
                     ;;
