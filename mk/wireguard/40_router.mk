@@ -34,7 +34,7 @@ router-bootstrap-wg-keys:
 		echo "✅ Router WireGuard identity stored in NVRAM (wgs1_priv / wgs1_pub)."; \
 	'
 
-router-firewall: | wg-generate
+router-firewall: router-firewall-started | wg-generate
 	@echo "🛡️ [router] Installing firewall for WireGuard..."; \
 	$(call TMPFILE_BLOCK,"$(TMP_ROUTER_WG_FIREWALL)", \
 		umask 022; \
@@ -46,7 +46,10 @@ router-firewall: | wg-generate
 			$(ROUTER_HOST) $(ROUTER_SSH_PORT) "$(ROUTER_SCRIPTS)/wg-firewall.sh" \
 			"0" "0" "0755" || FEC=$$?; \
 		if [ "$$FEC" != "0" ] && [ "$$FEC" != "3" ]; then exit "$$FEC"; fi; \
-		ssh "$(SSH_HOST_ROUTER)" "$(ROUTER_SCRIPTS)/wg-firewall.sh" || true; \
+		ssh "$(SSH_HOST_ROUTER)" "$(ROUTER_SCRIPTS)/wg-firewall.sh" || { \
+				echo "❌ Failed to apply router WireGuard firewall" >&2; \
+				exit 1; \
+			}; \
 	)
 
 router-ensure-wg-dir:
