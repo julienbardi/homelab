@@ -72,8 +72,9 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
 			"$$KOPIA_BIN" repository connect rclone \
 			--remote-path "jottacloud:KOPIA01" \
-			--config-file /root/.config/kopia/repository.config \
-			--rclone-config "$$tmp"; \
+			--embed-rclone-config "$$tmp" \
+			--override-username pve \
+			--config-file /root/.config/kopia/repository.config; \
 		rm -f "$$pwfile"; \
 		echo "🔧 Setting default policy..."; \
 		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
