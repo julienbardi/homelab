@@ -8,5 +8,8 @@ Type=oneshot
 Environment=HOMELAB_ROOT=/tank/julie/src/homelab
 Environment=SOPS_AGE_KEY_FILE=/etc/sops/keys/age.key
 ExecStart=/usr/local/bin/kopia-snapshot.sh
+# NetBird backup freshness must not recurse into make; the script only
+# snapshots, so refresh the NetBird backup imperatively here.
+ExecStartPre=/usr/local/bin/netbird-backup.sh
 Nice=10
 IOSchedulingClass=idle

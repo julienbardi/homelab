@@ -107,9 +107,15 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 
 ###############################################################################
 # Snapshot (fresh netbird-backup + kopia upload)
+#
+# CONTRACT (Recursive Make is strictly forbidden): the NetBird backup is a
+# make-level prerequisite of this target, not a shell-out from the script.
+# Both targets already run via $(run_as_root) (order-only) and forward
+# SOPS_AGE_KEY_FILE to the netbird-backup.sh script, so kopia-snapshot's
+# recipe only needs HOMELAB_ROOT.
 ###############################################################################
 .PHONY: kopia-snapshot
-kopia-snapshot: $(INSTALL_PATH)/kopia-snapshot.sh
+kopia-snapshot: netbird-backup $(INSTALL_PATH)/kopia-snapshot.sh
 	@$(run_as_root) env \
 		HOMELAB_ROOT="$(REPO_ROOT)" \
 		SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)" \
