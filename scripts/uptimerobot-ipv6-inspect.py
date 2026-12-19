@@ -80,7 +80,16 @@ def main():
         fail("unexpected response structure")
 
     if data.get("stat") != "ok":
-        fail("API returned non-success status")
+        error = data.get("error")
+
+        if isinstance(error, dict):
+            code = error.get("code")
+            if isinstance(code, (int, str)):
+                code = str(code)
+                if code.isdigit() and len(code) <= 6:
+                    fail(f"API returned non-success status; error code {code}")
+
+        fail("API returned non-success status; no safe error code")
 
     monitors = data.get("monitors")
 
