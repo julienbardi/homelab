@@ -122,6 +122,19 @@ kopia-snapshot: netbird-backup $(INSTALL_PATH)/kopia-snapshot.sh
 		$(INSTALL_PATH)/kopia-snapshot.sh
 
 ###############################################################################
+# Snapshot in background (non-blocking trigger of the systemd unit)
+# Initial full snapshots upload tens of GB and take hours; the nightly
+# timer already runs detached, this target gives the same behavior for
+# manual runs instead of blocking a shell. Follow with:
+#   journalctl -u homelab-kopia-snapshot.service -f
+###############################################################################
+.PHONY: kopia-snapshot-bg
+kopia-snapshot-bg: kopia-install-units | $(run_as_root)
+	@$(run_as_root) systemctl start --no-block homelab-kopia-snapshot.service
+	@echo "🚀 Snapshot dispatched in background — follow with:"
+	@echo "   journalctl -u homelab-kopia-snapshot.service -f"
+
+###############################################################################
 # Units
 ###############################################################################
 .PHONY: kopia-install-units
