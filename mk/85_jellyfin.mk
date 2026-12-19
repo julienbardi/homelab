@@ -52,6 +52,9 @@ export JELLYFIN_CONFIG_DIR := /srv/jellyfin/config
 export JELLYFIN_CACHE_DIR := /srv/jellyfin/cache
 
 export JELLYFIN_HTTP_PORT := 8096
+# Jellyfin's web server can take ~30s to start accepting connections after
+# container start; service-verify retries against this URL before failing.
+export JELLYFIN_PROBE_URL := http://$(JELLYFIN_IPV4:%/24=%):$(JELLYFIN_HTTP_PORT)
 
 export JELLYFIN_DIR := jellyfin
 
@@ -364,10 +367,17 @@ jellyfin-service-verify: jellyfin-compose-up
 			exit 1; \
 		}'
 
-	@curl -fsSI \
-		"http://$(JELLYFIN_IPV4:%/24=%):$(JELLYFIN_HTTP_PORT)" \
-		>/dev/null || { \
-		echo "❌ Jellyfin HTTP endpoint unavailable"; \
+	@probe="$(JELLYFIN_PROBE_URL)"; \
+	ok=0; \
+	for i in 1 2 3 4 5 6; do \
+		if curl -fsSI "$$probe" >/dev/null 2>&1; then \
+			ok=1; \
+			break; \
+		fi; \
+		[ "$$i" -eq 6 ] || sleep 10; \
+	done; \
+	[ "$$ok" -eq 1 ] || { \
+		echo "❌ Jellyfin HTTP endpoint unavailable after retries: $$probe"; \
 		exit 1; \
 	}
 
