@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/julienbardi/homelab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/julienbardi/homelab/actions/workflows/ci.yml)
 [![Website Security](https://github.com/julienbardi/homelab/actions/workflows/security-headers.yml/badge.svg?branch=main)](https://github.com/julienbardi/homelab/actions/workflows/security-headers.yml)
+[![Public Exposure (IPv4)](https://github.com/julienbardi/homelab/actions/workflows/public-exposure.yml/badge.svg?branch=main)](https://github.com/julienbardi/homelab/actions/workflows/public-exposure.yml)
 
 ## Quick Start
 
