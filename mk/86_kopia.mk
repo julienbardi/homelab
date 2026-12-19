@@ -1,0 +1,106 @@
+# mk/86_kopia.mk — Included by top-level Makefile
+# Off-site backups: Kopia (pve) -> Jottacloud via rclone personal login token.
+
+KOPIA_SNAPSHOT_DIR := /tank/backups
+KOPIA_UNIT         := $(REPO_ROOT)/config/systemd/homelab-kopia-snapshot.service
+KOPIA_TIMER        := $(REPO_ROOT)/config/systemd/homelab-kopia-snapshot.timer
+KOPIA_REQUIRED_SECRETS := kopia_repo_password jottacloud_login_token
+
+###############################################################################
+# Install (packages)
+###############################################################################
+.PHONY: kopia-install
+kopia-install: | $(run_as_root)
+	@if command -v kopia >/dev/null 2>&1; then \
+		echo "🟢 kopia already installed: $$(kopia --version 2>/dev/null | head -1)"; \
+	else \
+		echo "📦 Installing Kopia apt repository + package..."; \
+		$(run_as_root) install -d -m 0755 /etc/apt/keyrings; \
+		curl -fsSL https://packages.kopia.io/key.gpg \
+			| $(run_as_root) tee /etc/apt/keyrings/kopia.gpg >/dev/null; \
+		echo "deb [signed-by=/etc/apt/keyrings/kopia.gpg] http://packages.kopia.io/apt/ stable main" \
+			| $(run_as_root) tee /etc/apt/sources.list.d/kopia.list >/dev/null; \
+		$(run_as_root) apt-get update -qq; \
+		$(run_as_root) apt-get install -y -qq kopia rclone; \
+	fi
+	@command -v rclone >/dev/null 2>&1 || { \
+		echo "❌ Missing rclone — install with: sudo apt-get install rclone"; \
+		exit 1; \
+	}
+
+###############################################################################
+# Secret preflight
+###############################################################################
+.PHONY: kopia-secret-check
+kopia-secret-check:
+	@$(call WITH_SECRETS, \
+		for var in $(KOPIA_REQUIRED_SECRETS); do \
+			val=$$(eval echo "\$$$$$var"); \
+			case "$$val" in ""|null) \
+				echo "❌ Missing SOPS key: $$var"; \
+				echo "   Add with: sops secrets.enc.yaml  (key: $$var)"; \
+				exit 1; \
+			esac; \
+		done; \
+		echo "✅ Kopia secrets present ($(KOPIA_REQUIRED_SECRETS))"; \
+	)
+
+###############################################################################
+# One-time repository init (idempotent — refuses if already connected)
+###############################################################################
+.PHONY: kopia-repo-init
+kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
+	@$(call WITH_SECRETS, \
+		if $(run_as_root) kopia repository status >/dev/null 2>&1; then \
+			echo "🟢 Kopia repository already connected"; \
+			exit 0; \
+		fi; \
+		echo "🔧 Creating Kopia repository on Jottacloud (rclone backend)..."; \
+		tmp=$$(umask 077 && mktemp /run/kopia-rclone.conf.XXXXXX); \
+		trap 'rm -f "$$tmp"' EXIT; \
+		printf '[jottacloud]\ntype = jottacloud\nclient_id = jottacli\ntoken = %s\n' \
+			"$$jottacloud_login_token" > "$$tmp"; \
+		pwfile=$$(umask 077 && mktemp /run/kopia-pw.XXXXXX); \
+		printf '%s' "$$kopia_repo_password" > "$$pwfile"; \
+		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
+			kopia repository create rclone \
+			--remote-path "jottacloud:homelab-backups/pve" \
+			--config-file /root/.config/kopia/repository.config \
+			--rclone-config "$$tmp"; \
+		rm -f "$$pwfile"; \
+		echo "🔧 Setting default policy..."; \
+		$(run_as_root) env KOPIA_PASSWORD_FILE="$$pwfile" \
+			kopia --config-file /root/.config/kopia/repository.config \
+			policy set $(KOPIA_SNAPSHOT_DIR) \
+			--keep-daily 14 --keep-weekly 8 --keep-monthly 6 \
+			--compression none --parallel 4; \
+		echo "✅ Kopia repository initialized"; \
+	)
+
+###############################################################################
+# Snapshot (fresh netbird-backup + kopia upload)
+###############################################################################
+.PHONY: kopia-snapshot
+kopia-snapshot:
+	@$(run_as_root) env \
+		HOMELAB_ROOT="$(REPO_ROOT)" \
+		SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)" \
+		$(INSTALL_PATH)/kopia-snapshot.sh
+
+###############################################################################
+# Units
+###############################################################################
+.PHONY: kopia-install-units
+kopia-install-units: install-systemd | $(run_as_root)
+	@$(run_as_root) install -m 0644 -o root -g root \
+		"$(KOPIA_UNIT)" "$(KOPIA_TIMER)" /etc/systemd/system/
+	@$(run_as_root) systemctl daemon-reload
+	@$(run_as_root) systemctl enable --now homelab-kopia-snapshot.timer
+	@echo "✅ homelab-kopia-snapshot.timer enabled"
+
+.PHONY: kopia-status
+kopia-status: | $(run_as_root)
+	@$(run_as_root) systemctl list-timers homelab-kopia-snapshot.timer --no-pager || true
+	@$(run_as_root) kopia --config-file /root/.config/kopia/repository.config \
+		snapshot list 2>/dev/null | tail -5 || \
+		echo "ℹ️ Repository not connected yet — run: make kopia-repo-init"
