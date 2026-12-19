@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only UptimeRobot API v3 diagnostic."""
+"""Read-only strict UptimeRobot API v3 monitor validation."""
 
 import json
 import os
@@ -10,62 +10,31 @@ import urllib.request
 
 
 API_URL = "https://api.uptimerobot.com/v3"
+TARGET = "bardi.ch"
 
+# Monitor ID: (TCP port, IP version, expected port state)
 MONITORS = {
-    805093605: 22,
-    805093629: 2222,
-    805093638: 8006,
+    805093605: (22, "ipv6Only", "CLOSED"),
+    805093629: (2222, "ipv6Only", "CLOSED"),
+    805093638: (8006, "ipv6Only", "CLOSED"),
+    805094356: (80, "ipv6Only", "OPEN"),
+    805094500: (53, "ipv6Only", "CLOSED"),
+    805094532: (443, "ipv4Only", "OPEN"),
 }
 
-FIELDS = (
-    "id",
-    "friendlyName",
-    "type",
-    "status",
-    "url",
-    "port",
-    "interval",
-    "portAlertCondition",
-)
-
-CONFIG_FIELDS = ("ipVersion",)
+# HTTPS availability monitor.
+# IP version is intentionally not asserted.
+HTTP_MONITORS = {
+    805094353: "https://bardi.ch",
+}
 
 ERROR_CODE = re.compile(r"[0-9]{3}-[0-9]{3}")
 
 
-def fail(message):
-    print(f"INCONCLUSIVE: {message}", file=sys.stderr, flush=True)
-    sys.exit(1)
-
-
-def inspect_error(exc, monitor_id):
-    print(
-        f"Monitor {monitor_id}: HTTP {exc.code}",
-        flush=True,
-    )
-
-    try:
-        response = json.load(exc)
-    except (ValueError, UnicodeError):
-        fail("HTTP error response is not valid JSON")
-
-    if not isinstance(response, dict):
-        fail("Unexpected API error structure")
-
-    code = response.get("code")
-
-    if isinstance(code, str) and ERROR_CODE.fullmatch(code):
-        print(f"API error code: {code}", flush=True)
-    else:
-        print("API error code: unavailable", flush=True)
-
-    fail(f"monitor {monitor_id}: request rejected")
-
-
 def fetch_monitor(token, monitor_id):
-    endpoint = f"/monitors/{monitor_id}"
+    """Retrieve one monitor without exposing credentials."""
 
-    print(f"Request: GET {endpoint}", flush=True)
+    endpoint = f"/monitors/{monitor_id}"
 
     request = urllib.request.Request(
         API_URL + endpoint,
@@ -78,97 +47,228 @@ def fetch_monitor(token, monitor_id):
 
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            print(
-                f"HTTP status: {response.status}",
-                flush=True,
-            )
+            if response.status != 200:
+                return None, f"unexpected HTTP status {response.status}"
 
-            return json.load(response)
+            return json.load(response), None
 
     except urllib.error.HTTPError as exc:
-        inspect_error(exc, monitor_id)
+        code = None
+
+        try:
+            error = json.load(exc)
+
+            if isinstance(error, dict):
+                value = error.get("code")
+
+                if isinstance(value, str):
+                    if ERROR_CODE.fullmatch(value):
+                        code = value
+
+        except (ValueError, UnicodeError, OSError):
+            pass
+
+        finally:
+            exc.close()
+
+        detail = f"HTTP {exc.code}"
+
+        if code:
+            detail += f", API error {code}"
+
+        return None, detail
 
     except urllib.error.URLError:
-        fail(f"monitor {monitor_id}: network error")
+        return None, "network error"
 
     except (ValueError, UnicodeError):
-        fail(f"monitor {monitor_id}: invalid JSON response")
+        return None, "invalid JSON response"
+
+    except OSError:
+        return None, "I/O error"
 
 
-def inspect_monitor(monitor_id, expected_port, record):
+def validate_common(monitor_id, record):
+    """Validate fields common to all monitor types."""
+
     if not isinstance(record, dict):
-        fail(f"monitor {monitor_id}: unexpected response structure")
+        return "INCONCLUSIVE", "unexpected response structure"
 
-    print(f"Monitor ID requested: {monitor_id}", flush=True)
-    print(f"Expected TCP port: {expected_port}", flush=True)
+    returned_id = record.get("id")
 
-    output = {
-        field: record[field]
-        for field in FIELDS
-        if field in record
-        and isinstance(record[field], (str, int, float, bool, type(None)))
-    }
+    if type(returned_id) is not int:
+        return "INCONCLUSIVE", "invalid monitor ID type"
+
+    if returned_id != monitor_id:
+        return "INCONCLUSIVE", "monitor ID mismatch"
+
+    status = record.get("status")
+
+    if status not in ("UP", "DOWN"):
+        return "INCONCLUSIVE", "unexpected monitor status"
+
+    return "PASS", "common fields verified"
+
+
+def validate_port(monitor_id, record, expected):
+    """Validate TCP monitor configuration and reported state."""
+
+    port, ip_version, expected_state = expected
+
+    result, reason = validate_common(monitor_id, record)
+
+    if result != "PASS":
+        return result, reason
+
+    if record.get("type") != "PORT":
+        return "INCONCLUSIVE", "monitor type mismatch"
+
+    if record.get("url") != TARGET:
+        return "INCONCLUSIVE", "monitor target mismatch"
+
+    returned_port = record.get("port")
+
+    if type(returned_port) is not int:
+        return "INCONCLUSIVE", "invalid TCP port type"
+
+    if returned_port != port:
+        return "INCONCLUSIVE", "TCP port mismatch"
 
     config = record.get("config")
 
-    if isinstance(config, dict):
-        output["config"] = {
-            field: config[field]
-            for field in CONFIG_FIELDS
-            if field in config
-            and isinstance(config[field], (str, int, float, bool, type(None)))
-        }
+    if not isinstance(config, dict):
+        return "INCONCLUSIVE", "missing IP configuration"
 
-    print(
-        "Documented monitor fields:",
-        json.dumps(output, sort_keys=True),
-        flush=True,
+    if config.get("ipVersion") != ip_version:
+        return "INCONCLUSIVE", "IP version mismatch"
+
+    expected_alert = (
+        "OPEN"
+        if expected_state == "CLOSED"
+        else "CLOSED"
     )
 
-    print(
-        "Returned field names:",
-        sorted(record.keys()),
-        flush=True,
+    if record.get("portAlertCondition") != expected_alert:
+        return "INCONCLUSIVE", "alert condition mismatch"
+
+    status = record["status"]
+
+    description = (
+        f"TCP {port} {ip_version}: "
+        f"expected {expected_state}, "
+        f"monitor reports {status}"
     )
 
-    if record.get("id") != monitor_id:
-        fail(f"monitor {monitor_id}: returned ID mismatch")
+    if status == "DOWN":
+        return "FAIL", description
 
-    print(
-        f"Monitor {monitor_id}: ID verified",
-        flush=True,
-    )
+    return "PASS", description
+
+
+def validate_http(monitor_id, record, expected_url):
+    """Validate HTTPS availability monitor."""
+
+    result, reason = validate_common(monitor_id, record)
+
+    if result != "PASS":
+        return result, reason
+
+    if record.get("type") != "HTTP":
+        return "INCONCLUSIVE", "HTTP monitor type mismatch"
+
+    if record.get("url") != expected_url:
+        return "INCONCLUSIVE", "HTTP monitor URL mismatch"
+
+    status = record["status"]
+
+    if status == "DOWN":
+        return "FAIL", "HTTPS availability monitor reports DOWN"
+
+    return "PASS", "HTTPS availability monitor reports UP"
 
 
 def main():
     token = os.environ.get("UPTIMEROBOT_TOKEN", "")
 
     if not token:
-        fail("missing API credential")
+        print(
+            "INCONCLUSIVE: missing API credential",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2
 
-    print("UptimeRobot API v3 diagnostic", flush=True)
+    print("UptimeRobot API v3 strict validation", flush=True)
     print("Authentication: Bearer token configured", flush=True)
     print("Credential contents: not displayed", flush=True)
-    print(f"Requested monitors: {len(MONITORS)}", flush=True)
 
-    for monitor_id, expected_port in MONITORS.items():
-        print(f"\nInspecting monitor {monitor_id}", flush=True)
+    total = len(MONITORS) + len(HTTP_MONITORS)
 
-        record = fetch_monitor(token, monitor_id)
+    print(f"Requested monitors: {total}", flush=True)
 
-        inspect_monitor(
-            monitor_id,
-            expected_port,
-            record,
+    results = []
+
+    for monitor_id, expected in MONITORS.items():
+        record, error = fetch_monitor(token, monitor_id)
+
+        if error:
+            result = "INCONCLUSIVE"
+            reason = error
+        else:
+            result, reason = validate_port(
+                monitor_id,
+                record,
+                expected,
+            )
+
+        results.append(result)
+
+        print(
+            f"{result}: monitor {monitor_id}: {reason}",
+            flush=True,
         )
 
-    print(
-        "\nDIAGNOSTIC COMPLETE: "
-        "monitor responses retrieved; "
-        "no security PASS asserted.",
-        flush=True,
-    )
+    for monitor_id, expected_url in HTTP_MONITORS.items():
+        record, error = fetch_monitor(token, monitor_id)
+
+        if error:
+            result = "INCONCLUSIVE"
+            reason = error
+        else:
+            result, reason = validate_http(
+                monitor_id,
+                record,
+                expected_url,
+            )
+
+        results.append(result)
+
+        print(
+            f"{result}: monitor {monitor_id}: {reason}",
+            flush=True,
+        )
+
+    print("\nSUMMARY", flush=True)
+
+    for state in ("PASS", "FAIL", "INCONCLUSIVE"):
+        count = results.count(state)
+
+        print(
+            f"{state}: {count}",
+            flush=True,
+        )
+
+    if "INCONCLUSIVE" in results:
+        print("OVERALL: INCONCLUSIVE", flush=True)
+        return 2
+
+    if "FAIL" in results:
+        print("OVERALL: FAIL", flush=True)
+        return 1
+
+    print("OVERALL: PASS", flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

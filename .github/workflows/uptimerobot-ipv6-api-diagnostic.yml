@@ -2,6 +2,8 @@ name: UptimeRobot IPv6 API Diagnostic
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
 
 permissions:
   contents: read
@@ -10,10 +12,11 @@ jobs:
   inspect-monitors:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Inspect IPv6 exposure monitors
+      - name: Validate UptimeRobot monitors
         env:
           UPTIMEROBOT_TOKEN: ${{ secrets.UPTIMEROBOT_READONLY_API_KEY }}
         run: python3 scripts/uptimerobot-ipv6-inspect.py
