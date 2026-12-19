@@ -12,8 +12,14 @@ services:
     devices:
       - /dev/dri:/dev/dri
 
+    # Bind ONLY to the static ULA and LAN v4 the Caddy proxy lives on. Never
+    # publish on 0.0.0.0/[::]: a delegated GUA would make Jellyfin directly
+    # routable from the WAN, bypassing Caddy TLS + jellyfin_denied ACL.
+    # Direct access stays possible only from LAN/ULA sources (firewalled by
+    # scripts/homelab.nft sr:input-media-edge-deny-*).
     ports:
-      - "8096:8096"
+      - "10.89.12.24:8096:8096"
+      - "[fd89:7a3b:42c0::24]:8096:8096"
 
     volumes:
       - /srv/jellyfin/config:/config
