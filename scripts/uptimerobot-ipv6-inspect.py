@@ -1,154 +1,274 @@
 #!/usr/bin/env python3
-"""Read-only UptimeRobot v2 IPv6 monitor inspection."""
+"""Read-only strict UptimeRobot API v3 monitor validation."""
 
 import json
 import os
+import re
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 
-EXPECTED = {
-    805093605: 22,
-    805093629: 2222,
-    805093638: 8006,
+
+API_URL = "https://api.uptimerobot.com/v3"
+TARGET = "bardi.ch"
+
+# Monitor ID: (TCP port, IP version, expected port state)
+MONITORS = {
+    805093605: (22, "ipv6Only", "CLOSED"),
+    805093629: (2222, "ipv6Only", "CLOSED"),
+    805093638: (8006, "ipv6Only", "CLOSED"),
+    805094356: (80, "ipv6Only", "OPEN"),
+    805094500: (53, "ipv6Only", "CLOSED"),
+    805094532: (443, "ipv4Only", "OPEN"),
 }
 
-API_URL = "https://api.uptimerobot.com/v2/getMonitors"
+# HTTPS availability monitor.
+# IP version is intentionally not asserted.
+HTTP_MONITORS = {
+    805094353: "https://bardi.ch",
+}
 
-# Diagnostic allowlist. Never print complete API records.
-SAFE_FIELDS = (
-    "id",
-    "friendly_name",
-    "type",
-    "status",
-    "url",
-    "port",
-    "interval",
-    "sub_type",
-    "keyword_type",
-    "http_username",
-    "create_datetime",
-)
-
-# Exclude http_username from actual output to minimize disclosure.
-SAFE_FIELDS = tuple(
-    field for field in SAFE_FIELDS if field != "http_username"
-)
+ERROR_CODE = re.compile(r"[0-9]{3}-[0-9]{3}")
 
 
-def fail(message):
-    print(f"INCONCLUSIVE: {message}", file=sys.stderr)
-    sys.exit(1)
+def fetch_monitor(token, monitor_id):
+    """Retrieve one monitor without exposing credentials."""
+
+    endpoint = f"/monitors/{monitor_id}"
+
+    request = urllib.request.Request(
+        API_URL + endpoint,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            if response.status != 200:
+                return None, f"unexpected HTTP status {response.status}"
+
+            return json.load(response), None
+
+    except urllib.error.HTTPError as exc:
+        code = None
+
+        try:
+            error = json.load(exc)
+
+            if isinstance(error, dict):
+                value = error.get("code")
+
+                if isinstance(value, str):
+                    if ERROR_CODE.fullmatch(value):
+                        code = value
+
+        except (ValueError, UnicodeError, OSError):
+            pass
+
+        finally:
+            exc.close()
+
+        detail = f"HTTP {exc.code}"
+
+        if code:
+            detail += f", API error {code}"
+
+        return None, detail
+
+    except urllib.error.URLError:
+        return None, "network error"
+
+    except (ValueError, UnicodeError):
+        return None, "invalid JSON response"
+
+    except OSError:
+        return None, "I/O error"
+
+
+def validate_common(monitor_id, record):
+    """Validate fields common to all monitor types."""
+
+    if not isinstance(record, dict):
+        return "INCONCLUSIVE", "unexpected response structure"
+
+    returned_id = record.get("id")
+
+    if type(returned_id) is not int:
+        return "INCONCLUSIVE", "invalid monitor ID type"
+
+    if returned_id != monitor_id:
+        return "INCONCLUSIVE", "monitor ID mismatch"
+
+    status = record.get("status")
+
+    if status not in ("UP", "DOWN"):
+        return "INCONCLUSIVE", "unexpected monitor status"
+
+    return "PASS", "common fields verified"
+
+
+def validate_port(monitor_id, record, expected):
+    """Validate TCP monitor configuration and reported state."""
+
+    port, ip_version, expected_state = expected
+
+    result, reason = validate_common(monitor_id, record)
+
+    if result != "PASS":
+        return result, reason
+
+    if record.get("type") != "PORT":
+        return "INCONCLUSIVE", "monitor type mismatch"
+
+    if record.get("url") != TARGET:
+        return "INCONCLUSIVE", "monitor target mismatch"
+
+    returned_port = record.get("port")
+
+    if type(returned_port) is not int:
+        return "INCONCLUSIVE", "invalid TCP port type"
+
+    if returned_port != port:
+        return "INCONCLUSIVE", "TCP port mismatch"
+
+    config = record.get("config")
+
+    if not isinstance(config, dict):
+        return "INCONCLUSIVE", "missing IP configuration"
+
+    if config.get("ipVersion") != ip_version:
+        return "INCONCLUSIVE", "IP version mismatch"
+
+    expected_alert = (
+        "OPEN"
+        if expected_state == "CLOSED"
+        else "CLOSED"
+    )
+
+    if record.get("portAlertCondition") != expected_alert:
+        return "INCONCLUSIVE", "alert condition mismatch"
+
+    status = record["status"]
+
+    description = (
+        f"TCP {port} {ip_version}: "
+        f"expected {expected_state}, "
+        f"monitor reports {status}"
+    )
+
+    if status == "DOWN":
+        return "FAIL", description
+
+    return "PASS", description
+
+
+def validate_http(monitor_id, record, expected_url):
+    """Validate HTTPS availability monitor."""
+
+    result, reason = validate_common(monitor_id, record)
+
+    if result != "PASS":
+        return result, reason
+
+    if record.get("type") != "HTTP":
+        return "INCONCLUSIVE", "HTTP monitor type mismatch"
+
+    if record.get("url") != expected_url:
+        return "INCONCLUSIVE", "HTTP monitor URL mismatch"
+
+    status = record["status"]
+
+    if status == "DOWN":
+        return "FAIL", "HTTPS availability monitor reports DOWN"
+
+    return "PASS", "HTTPS availability monitor reports UP"
 
 
 def main():
     token = os.environ.get("UPTIMEROBOT_TOKEN", "")
 
     if not token:
-        fail("missing read-only API secret")
-
-    payload = urllib.parse.urlencode({
-        "api_key": token,
-        "format": "json",
-        "monitors": "-".join(str(i) for i in EXPECTED),
-    }).encode("ascii")
-
-    request = urllib.request.Request(
-        API_URL,
-        data=payload,
-        method="POST",
-        headers={
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "application/json",
-        },
-    )
-
-    try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            if response.status != 200:
-                fail(f"HTTP {response.status}")
-
-            data = json.load(response)
-
-    except urllib.error.HTTPError as exc:
-        fail(f"HTTP {exc.code}")
-    except (urllib.error.URLError, ValueError):
-        fail("network or JSON parsing error")
-
-    if not isinstance(data, dict):
-        fail("unexpected response structure")
-
-    print(
-        "API response top-level fields:",
-        sorted(str(key) for key in data.keys()),
-        flush=True,
-    )
-
-    print(
-        "API stat type:",
-        type(data.get("stat")).__name__,
-        flush=True,
-    )
-
-    if data.get("stat") != "ok":
-        error = data.get("error")
-
-        if isinstance(error, dict):
-            code = error.get("code")
-            if isinstance(code, (int, str)):
-                code = str(code)
-                if code.isdigit() and len(code) <= 6:
-                    fail(f"API returned non-success status; error code {code}")
-
-        fail("API returned non-success status; no safe error code")
-
-    monitors = data.get("monitors")
-
-    if not isinstance(monitors, list):
-        fail("missing monitor list")
-
-    found = {}
-
-    for monitor in monitors:
-        if not isinstance(monitor, dict):
-            fail("unexpected monitor record")
-
-        monitor_id = monitor.get("id")
-
-        if monitor_id not in EXPECTED:
-            fail("unexpected monitor ID")
-
-        if monitor_id in found:
-            fail(f"duplicate monitor {monitor_id}")
-
-        found[monitor_id] = monitor
-
-    if set(found) != set(EXPECTED):
-        missing = sorted(set(EXPECTED) - set(found))
-        fail(f"missing expected monitors: {missing}")
-
-    for monitor_id, expected_port in EXPECTED.items():
-        monitor = found[monitor_id]
-
-        output = {
-            key: monitor[key]
-            for key in SAFE_FIELDS
-            if key in monitor
-        }
-
         print(
-            f"Monitor {monitor_id}, expected TCP {expected_port}:",
+            "INCONCLUSIVE: missing API credential",
+            file=sys.stderr,
             flush=True,
         )
-        print(json.dumps(output, sort_keys=True), flush=True)
+        return 2
 
-    print(
-        "DIAGNOSTIC COMPLETE: "
-        "three monitor records inspected; "
-        "no security PASS asserted."
-    )
+    print("UptimeRobot API v3 strict validation", flush=True)
+    print("Authentication: Bearer token configured", flush=True)
+    print("Credential contents: not displayed", flush=True)
+
+    total = len(MONITORS) + len(HTTP_MONITORS)
+
+    print(f"Requested monitors: {total}", flush=True)
+
+    results = []
+
+    for monitor_id, expected in MONITORS.items():
+        record, error = fetch_monitor(token, monitor_id)
+
+        if error:
+            result = "INCONCLUSIVE"
+            reason = error
+        else:
+            result, reason = validate_port(
+                monitor_id,
+                record,
+                expected,
+            )
+
+        results.append(result)
+
+        print(
+            f"{result}: monitor {monitor_id}: {reason}",
+            flush=True,
+        )
+
+    for monitor_id, expected_url in HTTP_MONITORS.items():
+        record, error = fetch_monitor(token, monitor_id)
+
+        if error:
+            result = "INCONCLUSIVE"
+            reason = error
+        else:
+            result, reason = validate_http(
+                monitor_id,
+                record,
+                expected_url,
+            )
+
+        results.append(result)
+
+        print(
+            f"{result}: monitor {monitor_id}: {reason}",
+            flush=True,
+        )
+
+    print("\nSUMMARY", flush=True)
+
+    for state in ("PASS", "FAIL", "INCONCLUSIVE"):
+        count = results.count(state)
+
+        print(
+            f"{state}: {count}",
+            flush=True,
+        )
+
+    if "INCONCLUSIVE" in results:
+        print("OVERALL: INCONCLUSIVE", flush=True)
+        return 2
+
+    if "FAIL" in results:
+        print("OVERALL: FAIL", flush=True)
+        return 1
+
+    print("OVERALL: PASS", flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
