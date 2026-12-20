@@ -266,7 +266,7 @@ NVIDIA RTX 3090, 24 GB VRAM, 64 GB RAM) runs `meta/muse-glimmer-1.5`
 
 | Parameter | Value |
 |---|---|
-| Context length | 65536 |
+| Context length | 131072 |
 | GPU offload | Maximum (52 layers) |
 | Max concurrent predictions | 1 |
 | Flash Attention | Auto |
@@ -302,7 +302,7 @@ make lmstudio-windows-check
    ```
 
    The script reads `models.json` (the authoritative descriptor) and runs
-   `lms load meta/muse-glimmer-1.5 --context-length 65536 --gpu max
+   `lms load meta/muse-glimmer-1.5 --context-length 131072 --gpu max
    --parallel 1` and then `lms ps`. Before a real load, the script checks
    whether the model is already running (via `lms ps --json`, with a text
    fallback) and fails safely without unloading or replacing it if it is

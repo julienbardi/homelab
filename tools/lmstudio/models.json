@@ -15,7 +15,7 @@
       "id": "meta/muse-glimmer-1.5",
       "name": "Muse Glimmer 1.5",
       "quantization": "Q4_K",
-      "contextLength": 65536,
+      "contextLength": 131072,
       "gpuOffload": "max",
       "gpuOffloadLayers": 52,
       "parallel": 1,
