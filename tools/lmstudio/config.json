@@ -1,0 +1,43 @@
+[
+  {
+    "name": "Homelab Bardi",
+    "vendor": "customendpoint",
+    "apiType": "chat-completions",
+    "models": [
+      {
+        "id": "qwen/qwen3-coder-30b",
+        "name": "Qwen 3 Coder 30B (Local)",
+        "url": "http://10.89.12.50:1234/v1/chat/completions",
+        "toolCalling": true,
+        "vision": false,
+        "maxInputTokens": 28672,
+        "maxOutputTokens": 4096
+      },
+      {
+        "id": "meta/muse-glimmer-1.5",
+        "name": "Muse Glimmer 1.5 30B (Local)",
+        "url": "http://10.89.12.50:1234/v1/chat/completions",
+        "toolCalling": true,
+        "vision": true,
+        "maxInputTokens": 61440,
+        "maxOutputTokens": 4096
+      }
+    ]
+  },
+  {
+    "name": "Proton Lumo",
+    "vendor": "customendpoint",
+    "apiType": "chat-completions",
+    "models": [
+      {
+        "id": "lumo-max",
+        "name": "Lumo Max",
+        "url": "https://lumo-api.proton.me/v1/chat/completions",
+        "toolCalling": true,
+        "vision": false,
+        "maxInputTokens": 128000,
+        "maxOutputTokens": 8192
+      }
+    ]
+  }
+]
