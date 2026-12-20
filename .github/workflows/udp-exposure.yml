@@ -1,6 +1,10 @@
 name: UDP Exposure (IPv4 + IPv6)
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/udp-exposure.yml'
+      - 'scripts/udp-exposure-check.py'
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
