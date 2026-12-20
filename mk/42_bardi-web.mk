@@ -38,10 +38,10 @@ BARDI_WEB_FILES := \
 
 
 $(BARDI_FAVICON_PNG): $(BARDI_LOGO)
-	@magick "$<" -resize 192x192 "$@"
+	@magick "$<" -resize 192x192 -strip "$@"
 
 $(BARDI_FAVICON_ICO): $(BARDI_LOGO) mk/42_bardi-web.mk
-	@magick "$<" -define icon:auto-resize=16,32,48 "$@"
+	@magick "$<" -define icon:auto-resize=16,32,48 -strip "$@"
 
 
 BARDI_HERO_JPG  := $(BARDI_WEB_SRC)/assets/unterlunnern.jpg
