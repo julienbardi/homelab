@@ -20,6 +20,7 @@ MONITORS = {
     805094356: (80, "ipv6Only", "OPEN"),
     805094500: (53, "ipv6Only", "CLOSED"),
     805094532: (443, "ipv4Only", "OPEN"),
+    805097073: (443, "ipv6Only", "OPEN"),
 }
 
 # HTTPS availability monitor.
