@@ -20,7 +20,18 @@ jobs:
           import socket
           import sys
 
-          target = "2a01:8b81:4800:3400:6e1f:f7ff:fe8d:9510"
+          try:
+              targets = sorted({
+                  result[4][0]
+                  for result in socket.getaddrinfo(
+                      "bardi.ch", None, socket.AF_INET6, socket.SOCK_STREAM
+                  )
+              })
+          except OSError as exc:
+              sys.exit(f"INCONCLUSIVE: Unable to resolve bardi.ch over IPv6: {exc}")
+
+          if not targets:
+              sys.exit("INCONCLUSIVE: bardi.ch has no IPv6 address")
 
           def probe(address, port, timeout=5):
               with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
@@ -47,25 +58,35 @@ jobs:
           if connectivity != "OPEN":
               sys.exit("INCONCLUSIVE: External IPv6 connectivity not established")
 
-          print(f"Testing pve IPv6: {target}", flush=True)
-
           exposed = []
+          unavailable = []
           inconclusive = []
 
-          for port in (22, 8006):
-              result = probe(target, port)
-              print(f"TCP {port}: {result}", flush=True)
+          for target in targets:
+              print(f"Testing bardi.ch IPv6: {target}", flush=True)
 
-              if result == "OPEN":
-                  exposed.append(port)
-              elif result.startswith("ERROR"):
-                  inconclusive.append(port)
+              for port in (80, 443):
+                  result = probe(target, port)
+                  print(f"TCP {port}: {result}", flush=True)
+                  if result != "OPEN":
+                      unavailable.append((target, port, result))
+
+              for port in (22, 8006):
+                  result = probe(target, port)
+                  print(f"TCP {port}: {result}", flush=True)
+                  if result == "OPEN":
+                      exposed.append((target, port))
+                  elif result.startswith("ERROR"):
+                      inconclusive.append((target, port, result))
+
+          if unavailable:
+              sys.exit(f"UNAVAILABLE: IPv6 web ports {unavailable}")
 
           if exposed:
-              sys.exit(f"EXPOSED: TCP ports {exposed}")
+              sys.exit(f"EXPOSED: IPv6 management ports {exposed}")
 
           if inconclusive:
-              sys.exit(f"INCONCLUSIVE: TCP ports {inconclusive}")
+              sys.exit(f"INCONCLUSIVE: IPv6 management ports {inconclusive}")
 
-          print("PASS: Neither tested management port accepted a connection.")
+          print("PASS: TCP 80/443 are reachable; TCP 22/8006 remain closed.")
           PY

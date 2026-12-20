@@ -211,6 +211,111 @@ if command -v ip6tables >/dev/null 2>&1 || [ -x /usr/sbin/ip6tables ]; then
 fi
 
 # ------------------------------------------------------------
+# 4e. PUBLIC IPV6 WEB ACCESS TO PVE
+# ------------------------------------------------------------
+# Permit only WAN TCP 80/443 to PVE's stable interface identifier.
+# The public prefix changes; never persist a complete GUA.
+#
+# This section runs after wg-firewall.sh and the media-stack guards.
+# An empty HOMELAB_WEB6 chain grants no access.
+# The router's FORWARD default DROP remains unchanged.
+
+PVE6_IID="6e1f:f7ff:fe8d:9510"
+WEB6_CHAIN="HOMELAB_WEB6"
+
+# Ensure the dedicated chain exists.
+"$IPT6" -N "$WEB6_CHAIN" 2>/dev/null || \
+    "$IPT6" -S "$WEB6_CHAIN" >/dev/null
+
+# Fail closed first: remove previously authorized destinations.
+"$IPT6" -F "$WEB6_CHAIN"
+
+# Remove all existing jumps so their position can be reconciled.
+while "$IPT6" -C FORWARD -j "$WEB6_CHAIN" 2>/dev/null; do
+    "$IPT6" -D FORWARD -j "$WEB6_CHAIN"
+done
+
+# Discover the public LAN prefix.
+# Reject missing or multiple GUA candidates.
+PVE6_PREFIX=""
+
+GUA_LIST="$(
+    ip -6 -o addr show dev br0 scope global |
+        awk '$3 == "inet6" && $4 ~ /^[23]/ {print $4}'
+)"
+
+GUA_COUNT="$(printf '%s\n' "$GUA_LIST" | sed '/^$/d' | wc -l | tr -d ' ')"
+
+if [ "$GUA_COUNT" -eq 1 ]; then
+    GUA="$GUA_LIST"
+
+    # The router's observed LAN address format is:
+    # xxxx:xxxx:xxxx:xxxx::1/56
+    case "$GUA" in
+        *::1/56)
+            PVE6_PREFIX="${GUA%%::*}"
+            ;;
+    esac
+fi
+
+# Validate exactly four hexadecimal hextets.
+if [ -n "$PVE6_PREFIX" ]; then
+    if ! printf '%s\n' "$PVE6_PREFIX" |
+        awk -F: '
+            NF != 4 { exit 1 }
+            {
+                for (i = 1; i <= 4; i++) {
+                    if (length($i) < 1 || length($i) > 4 ||
+                        $i ~ /[^0-9a-fA-F]/) {
+                        exit 1
+                    }
+                }
+            }
+        '
+    then
+        PVE6_PREFIX=""
+    fi
+fi
+
+if [ -z "$PVE6_PREFIX" ]; then
+    log "ERROR: public IPv6 LAN prefix unavailable or ambiguous"
+    log "HOMELAB_WEB6 remains empty (fail closed)"
+elif
+    PVE6_ADDR="${PVE6_PREFIX}:${PVE6_IID}"
+    ip -6 route get "$PVE6_ADDR" 2>/dev/null | grep -q ' dev br0'
+then
+    # Populate the dedicated chain only when the target is routed on the LAN.
+    "$IPT6" -A "$WEB6_CHAIN" \
+        -i eth0 -o br0 \
+        -d "$PVE6_ADDR/128" \
+        -p tcp \
+        -m multiport --dports 80,443 \
+        -m conntrack --ctstate NEW \
+        -j ACCEPT
+
+    # Insert the jump before the terminal DROP.
+    "$IPT6" -I FORWARD 1 -j "$WEB6_CHAIN"
+
+    # Verify the installed permission.
+    if ! "$IPT6" -C "$WEB6_CHAIN" \
+        -i eth0 -o br0 \
+        -d "$PVE6_ADDR/128" \
+        -p tcp \
+        -m multiport --dports 80,443 \
+        -m conntrack --ctstate NEW \
+        -j ACCEPT
+    then
+        log "ERROR: IPv6 web-forwarding verification failed"
+        "$IPT6" -F "$WEB6_CHAIN"
+        exit 1
+    fi
+
+    log "IPv6 web forwarding enabled: WAN TCP 80/443 to $PVE6_ADDR"
+else
+    log "ERROR: PVE IPv6 destination is not routed through br0"
+fi
+
+# ------------------------------------------------------------
 # 4c. IPv6 fallback default route
 # ------------------------------------------------------------
 # Merlin removes the IPv6 default route when ISP IPv6 PD is missing.
