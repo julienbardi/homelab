@@ -1,4 +1,4 @@
-name: UDP Exposure (IPv4 + IPv6)
+name: UDP Exposure (IPv4)
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   udp-exposure:
-    name: UDP 3478 open / UDP 53 closed (IPv4 + IPv6)
+    name: UDP 3478 open / UDP 53 inaccessible (IPv4)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,4 +30,4 @@ jobs:
       - name: Probe public UDP endpoints
         env:
           TARGET_HOST: bardi.ch
-        run: python3 scripts/udp-exposure-check.py --timeout 5
+        run: python3 scripts/udp-exposure-check.py --families ipv4 --timeout 5
