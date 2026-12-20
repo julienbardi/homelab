@@ -249,10 +249,12 @@ GUA_COUNT="$(printf '%s\n' "$GUA_LIST" | sed '/^$/d' | wc -l | tr -d ' ')"
 if [ "$GUA_COUNT" -eq 1 ]; then
     GUA="$GUA_LIST"
 
-    # The router's observed LAN address format is:
-    # xxxx:xxxx:xxxx:xxxx::1/56
+    # The ISP delegates a /56, but Merlin installs the br0 address as
+    # xxxx:xxxx:xxxx:xxxx::1/64 (first /64 of the delegation). Accept
+    # either suffix; the PVE address is derived from the first four
+    # hextets, which are identical in both forms.
     case "$GUA" in
-        *::1/56)
+        *::1/56|*::1/64)
             PVE6_PREFIX="${GUA%%::*}"
             ;;
     esac
