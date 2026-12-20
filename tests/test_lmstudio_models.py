@@ -287,6 +287,38 @@ class _FakeResponse(io.StringIO):
         return False
 
 
+class FailErrorCodeTests(unittest.TestCase):
+    """fail() must only ever print fixed messages, never caller data."""
+
+    def test_fail_prints_fixed_message_and_returns_1(self):
+        stderr = io.StringIO()
+        with mock.patch.object(sys, "stderr", stderr):
+            self.assertEqual(lmstudio_models.fail("missing_token"), 1)
+        self.assertEqual(
+            stderr.getvalue(),
+            "ERROR: LM_STUDIO_API_TOKEN is not configured\n",
+        )
+
+    def test_fail_unknown_code_falls_back_to_generic_message(self):
+        stderr = io.StringIO()
+        with mock.patch.object(sys, "stderr", stderr):
+            self.assertEqual(lmstudio_models.fail("attacker-controlled"), 1)
+        self.assertNotIn("attacker-controlled", stderr.getvalue())
+        self.assertIn("ERROR:", stderr.getvalue())
+
+    def test_load_json_missing_file_raises_fixed_code(self):
+        with self.assertRaises(lmstudio_models.ValidationError) as ctx:
+            lmstudio_models.load_json("/nonexistent/models.json", "descriptor")
+        self.assertEqual(ctx.exception.code, "file_not_found")
+
+    def test_scan_for_secrets_returns_fixed_code(self):
+        self.assertEqual(
+            lmstudio_models.scan_for_secrets({"note": "api_key=hunter2"}),
+            "credential_in_descriptor",
+        )
+        self.assertIsNone(lmstudio_models.scan_for_secrets({"id": "model"}))
+
+
 class VerifyLiveTests(unittest.TestCase):
     def test_verify_live_reports_unverified_gpu_offload(self):
         def fake_urlopen(request, timeout=None):

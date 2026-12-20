@@ -33,11 +33,36 @@ ALLOWED_GPU_OFFLOAD = {"max", "off"}
 
 
 class ValidationError(Exception):
-    """Raised when a file cannot be loaded or validated."""
+    """Raised when a file cannot be loaded or validated.
+
+    Carries only a fixed error code (see ERROR_MESSAGES); never file
+    contents, paths, or exception text, so callers can report it safely.
+    """
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
 
 
-def fail(message):
-    print(f"ERROR: {message}", file=sys.stderr)
+# Fixed, non-sensitive messages keyed by error code. Logging sinks only
+# ever receive these literals, never arbitrary file contents, exception
+# text, API response values, URLs, or credentials.
+ERROR_MESSAGES = {
+    "file_not_found": "ERROR: required file not found",
+    "invalid_json": "ERROR: required file is not valid JSON",
+    "unreadable_file": "ERROR: required file cannot be read",
+    "credential_in_descriptor": "ERROR: descriptor appears to contain a credential",
+    "missing_token": "ERROR: LM_STUDIO_API_TOKEN is not configured",
+    "http_error": "ERROR: LM Studio API request failed with an HTTP error",
+    "connection_error": "ERROR: LM Studio API request failed",
+    "invalid_json_response": "ERROR: LM Studio API returned invalid JSON",
+    "generic_failure": "ERROR: LM Studio validation or verification failed",
+}
+
+
+def fail(code):
+    """Report a failure using only a fixed message for ``code``."""
+    print(ERROR_MESSAGES.get(code, ERROR_MESSAGES["generic_failure"]), file=sys.stderr)
     return 1
 
 
@@ -46,11 +71,11 @@ def load_json(path, label):
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
     except FileNotFoundError:
-        raise ValidationError(f"{label} not found: {path}") from None
-    except json.JSONDecodeError as exc:
-        raise ValidationError(f"{label} is not valid JSON: {path}: {exc}") from None
-    except OSError as exc:
-        raise ValidationError(f"cannot read {label} {path}: {exc}") from None
+        raise ValidationError("file_not_found") from None
+    except json.JSONDecodeError:
+        raise ValidationError("invalid_json") from None
+    except OSError:
+        raise ValidationError("unreadable_file") from None
 
 
 def is_positive_int(value):
@@ -115,12 +140,15 @@ def validate_descriptor(data):
     return errors
 
 
-def scan_for_secrets(data, path):
-    """Reject plaintext credentials anywhere in the descriptor."""
+def scan_for_secrets(data):
+    """Reject plaintext credentials anywhere in the descriptor.
+
+    Returns a fixed error code, or None when no credential is found.
+    """
     text = json.dumps(data, sort_keys=True)
     for pattern in SECRET_PATTERNS:
         if pattern.search(text):
-            return f"descriptor {path} appears to contain a credential"
+            return "credential_in_descriptor"
     return None
 
 
@@ -259,9 +287,7 @@ def compare_live_state(descriptor, payload):
 def verify_live(descriptor, base_url):
     token = os.environ.get("LM_STUDIO_API_TOKEN")
     if not token:
-        return fail(
-            "LM_STUDIO_API_TOKEN is not set; refusing to call the authenticated API"
-        )
+        return fail("missing_token")
     url = base_url.rstrip("/") + "/api/v1/models"
     request = urllib.request.Request(
         url, headers={"Authorization": f"Bearer {token}"}, method="GET"
@@ -270,11 +296,11 @@ def verify_live(descriptor, base_url):
         with urllib.request.urlopen(request, timeout=10) as response:
             payload = json.load(response)
     except urllib.error.HTTPError:
-        return fail(f"GET {url} failed with HTTP error")
+        return fail("http_error")
     except urllib.error.URLError:
-        return fail(f"GET {url} failed")
+        return fail("connection_error")
     except json.JSONDecodeError:
-        return fail(f"GET {url} returned invalid JSON")
+        return fail("invalid_json_response")
 
     problems, unverified = compare_live_state(descriptor, payload)
     for note in unverified:
@@ -311,9 +337,9 @@ def main(argv=None):
     try:
         descriptor = load_json(args.descriptor, "descriptor")
     except ValidationError as exc:
-        return fail(str(exc))
+        return fail(exc.code)
 
-    secret_error = scan_for_secrets(descriptor, args.descriptor)
+    secret_error = scan_for_secrets(descriptor)
     if secret_error:
         return fail(secret_error)
 
@@ -322,7 +348,7 @@ def main(argv=None):
         try:
             vscode_config = load_json(args.vscode_config, "VS Code config")
         except ValidationError as exc:
-            return fail(str(exc))
+            return fail(exc.code)
         errors.extend(cross_check_vscode_config(descriptor, vscode_config))
     if errors:
         for error in errors:
