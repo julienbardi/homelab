@@ -98,12 +98,25 @@ iptables -I INPUT 1 -j HOMELAB_INPUT
 ip6tables -D INPUT -j HOMELAB_INPUT 2>/dev/null || true
 ip6tables -I INPUT 1 -j HOMELAB_INPUT
 
-# 4b. Router-local DNS (router Caddy retired: 80/443 now DNAT to NAS)
+# 4b. Router-local DNS access policy
+#
+# Allow DNS from the LAN (br0) and router-hosted WireGuard (wgs1).
+# Deny DNS arriving from the public WAN (eth0).
+# NetBird and Tailscale clients access PVE DNS through their
+# existing network paths; no router-local VPN interfaces are required.
+# Apply to both IPv4 and IPv6, TCP and UDP.
 
-iptables -A HOMELAB_INPUT -p udp --dport 53 -j ACCEPT
-iptables -A HOMELAB_INPUT -p tcp --dport 53 -j ACCEPT
-ip6tables -A HOMELAB_INPUT -p udp --dport 53 -j ACCEPT
-ip6tables -A HOMELAB_INPUT -p tcp --dport 53 -j ACCEPT
+for proto in udp tcp; do
+	# Trusted interfaces
+	iptables -A HOMELAB_INPUT -i br0 -p "$$proto" --dport 53 -j ACCEPT
+	iptables -A HOMELAB_INPUT -i wgs1 -p "$$proto" --dport 53 -j ACCEPT
+	ip6tables -A HOMELAB_INPUT -i br0 -p "$$proto" --dport 53 -j ACCEPT
+	ip6tables -A HOMELAB_INPUT -i wgs1 -p "$$proto" --dport 53 -j ACCEPT
+
+	# Public WAN
+	iptables -A HOMELAB_INPUT -i eth0 -p "$$proto" --dport 53 -j DROP
+	ip6tables -A HOMELAB_INPUT -i eth0 -p "$$proto" --dport 53 -j DROP
+done
 
 # 5. NetBird / Traefik (NAS 10.89.12.4)
 iptables -t nat -A HOMELAB_NAT -p tcp --dport 80   -j DNAT --to-destination $(LAN_NAS):80
