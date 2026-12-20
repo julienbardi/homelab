@@ -33,6 +33,14 @@
 
 IF="br0"
 
+refresh_firewall() {
+    if [ -x /jffs/scripts/firewall-start ] &&
+        ! /jffs/scripts/firewall-start
+    then
+        logger -t ipv6-lan "ERROR: firewall refresh failed after prefix update"
+    fi
+}
+
 PREFIX="$(nvram get ipv6_prefix)"
 PLEN="$(nvram get ipv6_prefix_length)"
 
@@ -43,6 +51,7 @@ ip -6 addr flush dev "$IF" scope global
 if [ -z "$PREFIX" ] || [ -z "$PLEN" ]; then
     logger -t ipv6-lan "No IPv6 prefix in nvram, skipping GUA config on $IF"
     killall -HUP dnsmasq 2>/dev/null || true
+    refresh_firewall
     exit 0
 fi
 
@@ -68,3 +77,6 @@ fi
 
 # Restart dnsmasq so RA/DHCPv6 see the new prefix
 killall -HUP dnsmasq 2>/dev/null || true
+
+# Refresh the public web-forwarding destination after the prefix changes.
+refresh_firewall
