@@ -23,10 +23,10 @@ MELINA_WEB_FILES := \
 	$(MELINA_WEB_ASSETS)
 
 $(MELINA_WEB_SRC)/favicon.png: $(MELINA_LOGO) mk/43_melina-web.mk
-	@magick "$<" -resize 192x192 "$@"
+	@magick "$<" -resize 192x192 -strip "$@"
 
 $(MELINA_WEB_SRC)/favicon.ico: $(MELINA_LOGO)
-	@magick "$<" -define icon:auto-resize=16,32,48 "$@"
+	@magick "$<" -define icon:auto-resize=16,32,48 -strip "$@"
 
 MELINA_PORTRAIT_JPG  := $(MELINA_WEB_SRC)/artwork/self-portrait.jpg
 MELINA_PORTRAIT_WEBP := $(MELINA_WEB_SRC)/artwork/self-portrait.webp
