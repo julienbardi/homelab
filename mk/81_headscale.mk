@@ -95,7 +95,7 @@ headscale: \
 	headscale-restart \
 	headscale-verify
 	@$(run_as_root) systemctl is-active --quiet headscale \
-		&& echo "✔  Headscale running"
+		&& echo "✅  Headscale running"
 	@echo "ℹ️  For detailed Headscale status:"
 	@echo "      sudo systemctl status headscale"
 	@echo "      sudo journalctl -u headscale -n 200"

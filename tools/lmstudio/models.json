@@ -18,17 +18,22 @@
       "contextLength": 131072,
       "gpuOffload": "max",
       "gpuOffloadLayers": 52,
-      "parallel": 1,
+      "parallel": 2,
       "flashAttention": "auto",
       "offloadKvCacheToGpu": true,
       "cudaRuntime": "2.89.0",
+      "inference": {
+        "reasoningEffort": "medium",
+        "thinkingBudget": 2048
+      },
       "verifiedTokensPerSecond": 35.31,
       "notes": [
         "flashAttention 'auto' is the LM Studio UI value. GET /api/v1/models reports flash_attention as the string 'auto'; the REST POST load endpoint only accepts a boolean, and the boolean mapping for 'auto' is unverified, so do not translate it.",
         "parallel and gpuOffload are not settable via the REST POST /api/v1/models/load endpoint (verified against the v1 docs). They are set via the local lms CLI: lms load --parallel <count> and --gpu max (verified against the installed Windows lms CLI). GET /api/v1/models does not expose the GPU layer count, so gpuOffload/gpuOffloadLayers cannot be verified via the API.",
         "offloadKvCacheToGpu is reported by GET /api/v1/models as offload_kv_cache_to_gpu and is verified by lmstudio-windows-verify-live.",
         "cudaRuntime is preserved as-is; do not change it without explicit approval.",
-        "Persistence across LM Studio/Windows restarts is unverified. See tools/lmstudio/README.md section 10."
+        "Persistence across LM Studio/Windows restarts is unverified. See tools/lmstudio/README.md section 10.",
+        "inference.reasoningEffort and inference.thinkingBudget are inference-time (per-request) settings, not load-time settings. They do not require a model reload and are not exposed by GET /api/v1/models, so lmstudio-windows-verify-live reports them as UNVERIFIED rather than claiming a match."
       ]
     }
   ]

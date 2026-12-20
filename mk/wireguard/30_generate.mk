@@ -63,7 +63,7 @@ wg-add-peer: secrets-ready
 	printf '%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
 	unset PSK; \
 	echo "✅ Peer $(NAME) enrolled: PSK provisioned in SOPS, row appended to clients.tsv"; \
-	echo "👉 Next: make wg-generate"
+	echo "➡️ Next: make wg-generate"
 
 # --------------------------------------------------------------------
 # Enroll a BYOK peer: the client supplies its own public key (we never see
@@ -100,7 +100,7 @@ wg-add-peer-pubkey: secrets-ready
 	printf '%s\t%s\t%s\t%s\t%s\t1\n' '$(NAME)' '$(OS)' '$(IFACE)' '$(MODE)' '$(LAN)' >> "$(WG_ROOT)/input/clients.tsv"; \
 	unset PSK KPUB; \
 	echo "✅ BYOK peer $(NAME) enrolled: pubkey accepted (fp $$FP), PSK provisioned in SOPS, row appended"; \
-	echo "👉 Next: make wg-generate (client keeps its own private key; a .byok.md import guide is emitted)"
+	echo "➡️ Next: make wg-generate (client keeps its own private key; a .byok.md import guide is emitted)"
 
 # --------------------------------------------------------------------
 # Revoke a peer by NAME: fingerprints its public key into the revocation
@@ -138,7 +138,7 @@ wg-revoke-peer:
 	unset KPUB; \
 	echo "✅ Peer $(NAME) REVOKED: fingerprint $$FP added to revoked-pubkeys.txt"; \
 	echo "   clients.tsv row removed, key material shredded, PSK dropped from SOPS"; \
-	echo "👉 Next: make wg-generate && deploy — the peer disappears from peer-map/server configs"
+	echo "➡️ Next: make wg-generate && deploy — the peer disappears from peer-map/server configs"
 
 # --------------------------------------------------------------------
 # List revoked public keys

@@ -109,7 +109,7 @@ netbird-deploy: docker-daemon deploy-nas-caddyfile deploy-netbird-compose
 		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 NetBird already up-to-date"; \
 	else \
 		$(call WITH_SECRETS, \
-			echo "🧹 Cleaning up any existing NetBird stack..."; \
+			echo " Cleaning up any existing NetBird stack..."; \
 			$(COMPOSE_NETBIRD) down --remove-orphans 2>/dev/null || true; \
 			\
 			export LAN_ROUTER="$(LAN_ROUTER)"; \

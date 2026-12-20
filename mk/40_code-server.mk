@@ -175,7 +175,7 @@ vscode-server-prune:
 	ls -1dt "$(VSCODE_SERVER_ROOT_DIR)"/cli/servers/Stable-* 2>/dev/null | \
 	tail -n +3 | xargs -r rm -rf'
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🧹 Pruning old VS Code Server versions (keep newest 2)"; \
+		echo " Pruning old VS Code Server versions (keep newest 2)"; \
 		echo; \
 		echo "👤 User VS Code Server:"; \
 		du -sh "$(VSCODE_SERVER_USER_DIR)" 2>/dev/null || true; \

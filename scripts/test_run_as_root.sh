@@ -85,7 +85,7 @@ if [ "$output" = "bar" ]; then
   pass "inherited env preserve"
 else
   # Diagnostic: show what sudo -E and the wrapper report (helpful for debugging)
-  log "� ️  --preserve did not forward environment in this run (observed: '$output')"
+  log "📁 ️  --preserve did not forward environment in this run (observed: '$output')"
   log "Diagnostic: sudo -E env | grep FOO -> $(sudo -E env 2>/dev/null | grep -E '^FOO=' || echo '<none>')"
   # If run_as_root is available as a function in this shell, show its env too
   if command -v run_as_root >/dev/null 2>&1; then

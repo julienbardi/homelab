@@ -163,7 +163,7 @@ secrets-dump:
 	@set -euo pipefail; \
 	if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "❌ Secrets file not found: $(SECRETS_FILE)"; \
-		echo "👉 To restore secrets:"; \
+		echo "➡️ To restore secrets:"; \
 		echo "   1. Retrieve the encrypted backup attachment from your KeePass secure database."; \
 		echo "   2. Save it locally to: $(SECRETS_FILE)"; \
 		echo "   3. Decrypt or edit using: sops $(SECRETS_FILE)"; \
@@ -181,7 +181,7 @@ secrets-export:
 	@set -euo pipefail; \
 	if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "❌ Secrets file not found: $(SECRETS_FILE)"; \
-		echo "👉 To restore secrets:"; \
+		echo "➡️ To restore secrets:"; \
 		echo "   1. Retrieve the encrypted backup attachment from your KeePass secure database."; \
 		echo "   2. Save it locally to: $(SECRETS_FILE)"; \
 		echo "   3. Decrypt or edit using: sops $(SECRETS_FILE)"; \

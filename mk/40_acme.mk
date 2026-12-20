@@ -290,7 +290,7 @@ acme-migrate-and-deploy:
 		echo "🚚 Migrating legacy ACME state"; \
 		cp -rf /root/.acme.sh/* "$(ACME_HOME)"; \
 		$(call acme_fix_perms,$(ACME_HOME)); \
-		echo "🧹 Clearing canonical TLS store"; \
+		echo " Clearing canonical TLS store"; \
 		rm -rf /var/lib/ssl/canonical/*; \
 		echo "🚀 Forcing full certificate redeploy"; \
 		"$(CERTS_DEPLOY)" renew; \

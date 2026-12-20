@@ -30,6 +30,7 @@ SECRET_PATTERNS = [
 
 ALLOWED_FLASH_ATTENTION = {"auto", "enabled", "disabled", "true", "false"}
 ALLOWED_GPU_OFFLOAD = {"max", "off"}
+ALLOWED_REASONING_EFFORT = {"low", "medium", "high"}
 
 
 class ValidationError(Exception):
@@ -44,19 +45,28 @@ class ValidationError(Exception):
         self.code = code
 
 
+# Icons from the canonical whitelist in mk/00_icons.mk (APPROVED_ICONS).
+# Only approved icons may be used; `make check-icons` enforces this for
+# .mk/.sh files, and the same set is used here for consistency.
+ICON_OK = "✅"
+ICON_ERROR = "❌"
+ICON_WARNING = "⚠️"
+ICON_INFO = "ℹ️"
+ICON_CHECK = "🔍"
+
 # Fixed, non-sensitive messages keyed by error code. Logging sinks only
 # ever receive these literals, never arbitrary file contents, exception
 # text, API response values, URLs, or credentials.
 ERROR_MESSAGES = {
-    "file_not_found": "ERROR: required file not found",
-    "invalid_json": "ERROR: required file is not valid JSON",
-    "unreadable_file": "ERROR: required file cannot be read",
-    "credential_in_descriptor": "ERROR: descriptor appears to contain a credential",
-    "missing_token": "ERROR: LM_STUDIO_API_TOKEN is not configured",
-    "http_error": "ERROR: LM Studio API request failed with an HTTP error",
-    "connection_error": "ERROR: LM Studio API request failed",
-    "invalid_json_response": "ERROR: LM Studio API returned invalid JSON",
-    "generic_failure": "ERROR: LM Studio validation or verification failed",
+    "file_not_found": f"{ICON_ERROR} ERROR: required file not found",
+    "invalid_json": f"{ICON_ERROR} ERROR: required file is not valid JSON",
+    "unreadable_file": f"{ICON_ERROR} ERROR: required file cannot be read",
+    "credential_in_descriptor": f"{ICON_ERROR} ERROR: descriptor appears to contain a credential",
+    "missing_token": f"{ICON_ERROR} ERROR: LM_STUDIO_API_TOKEN is not configured",
+    "http_error": f"{ICON_ERROR} ERROR: LM Studio API request failed with an HTTP error",
+    "connection_error": f"{ICON_ERROR} ERROR: LM Studio API request failed",
+    "invalid_json_response": f"{ICON_ERROR} ERROR: LM Studio API returned invalid JSON",
+    "generic_failure": f"{ICON_ERROR} ERROR: LM Studio validation or verification failed",
 }
 
 
@@ -137,6 +147,19 @@ def validate_descriptor(data):
             errors.append(f"{prefix}.cudaRuntime must be a non-empty string")
         if not isinstance(model.get("offloadKvCacheToGpu"), bool):
             errors.append(f"{prefix}.offloadKvCacheToGpu must be a boolean")
+        inference = model.get("inference")
+        if not isinstance(inference, dict):
+            errors.append(f"{prefix}.inference must be an object")
+        else:
+            if inference.get("reasoningEffort") not in ALLOWED_REASONING_EFFORT:
+                errors.append(
+                    f"{prefix}.inference.reasoningEffort must be one of "
+                    f"{sorted(ALLOWED_REASONING_EFFORT)}"
+                )
+            if not is_positive_int(inference.get("thinkingBudget")):
+                errors.append(
+                    f"{prefix}.inference.thinkingBudget must be a positive integer"
+                )
     return errors
 
 
@@ -281,35 +304,83 @@ def compare_live_state(descriptor, payload):
             f"{model.get('gpuOffloadLayers')} layers) is not exposed by "
             "GET /api/v1/models; UNVERIFIED"
         )
+        # Inference-time settings are per-request and not exposed by
+        # GET /api/v1/models; never claim them verified from a load check.
+        inference = model.get("inference") or {}
+        unverified.append(
+            f"{model_id}: inference.reasoningEffort "
+            f"({inference.get('reasoningEffort')}) and "
+            f"inference.thinkingBudget ({inference.get('thinkingBudget')}) "
+            "are per-request settings not exposed by GET /api/v1/models; "
+            "UNVERIFIED"
+        )
     return problems, unverified
 
 
-def verify_live(descriptor, base_url):
+def verify_live(descriptor, base_url, quiet=False):
+    payload, error_code = fetch_live_payload(base_url)
+    if error_code:
+        return fail(error_code)
+    problems, unverified = compare_live_state(descriptor, payload)
+    if not quiet:
+        for note in unverified:
+            print(f"{ICON_WARNING} UNVERIFIED: {note}")
+    if problems:
+        for problem in problems:
+            print(f"{ICON_ERROR} MISMATCH: {problem}")
+        return 1
+    print(f"{ICON_OK} OK: live state matches descriptor")
+    return 0
+
+
+def fetch_live_payload(base_url):
+    """Single authenticated GET /api/v1/models. Returns (payload, error_code)."""
     token = os.environ.get("LM_STUDIO_API_TOKEN")
     if not token:
-        return fail("missing_token")
+        return None, "missing_token"
     url = base_url.rstrip("/") + "/api/v1/models"
     request = urllib.request.Request(
         url, headers={"Authorization": f"Bearer {token}"}, method="GET"
     )
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
-            payload = json.load(response)
+            return json.load(response), None
     except urllib.error.HTTPError:
-        return fail("http_error")
+        return None, "http_error"
     except urllib.error.URLError:
-        return fail("connection_error")
+        return None, "connection_error"
     except json.JSONDecodeError:
-        return fail("invalid_json_response")
+        return None, "invalid_json_response"
 
+
+def plan(descriptor, base_url, quiet=False):
+    """Read-only reconciliation plan. Never loads, unloads, or restarts.
+
+    Load-time drift (context_length, parallel, flash_attention,
+    quantization, offload_kv_cache_to_gpu) can only be fixed by a
+    Windows-local `lms load` reload, which this function never performs.
+    Inference-time drift is per-request and needs no reload. GPU offload
+    and inference settings are not exposed by the API, so they are
+    reported UNVERIFIED, never assumed in sync.
+    """
+    payload, error_code = fetch_live_payload(base_url)
+    if error_code:
+        return fail(error_code)
     problems, unverified = compare_live_state(descriptor, payload)
-    for note in unverified:
-        print(f"UNVERIFIED: {note}")
+    if not quiet:
+        for note in unverified:
+            print(f"{ICON_WARNING} UNVERIFIED: {note}")
     if problems:
         for problem in problems:
-            print(f"MISMATCH: {problem}")
+            print(f"{ICON_WARNING} DRIFT: {problem}")
+        print(
+            f"{ICON_INFO} PLAN: load-time drift detected. No change made. "
+            "Reload on the Windows host only, with explicit approval, "
+            "via tools/lmstudio/load-muse-glimmer.ps1 after "
+            "-EstimateOnly. Inference-time settings need no reload."
+        )
         return 1
-    print("OK: live state matches descriptor")
+    print(f"{ICON_OK} PLAN: no load-time drift; no action required (no reload).")
     return 0
 
 
@@ -328,9 +399,23 @@ def main(argv=None):
         help="Also GET /api/v1/models and compare observed vs. desired state",
     )
     parser.add_argument(
+        "--plan",
+        action="store_true",
+        help="Read-only: validate, then GET /api/v1/models and report "
+        "whether a load-time reload would be needed. Never loads, "
+        "unloads, or restarts a model.",
+    )
+    parser.add_argument(
         "--base-url",
         default="http://10.89.12.50:1234",
         help="LM Studio base URL for --verify-live",
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Suppress informational output (UNVERIFIED notes and the "
+        "descriptor-valid line). Errors, mismatches, drift, and the "
+        "final verdict always print. Make passes this unless VERBOSE >= 1.",
     )
     args = parser.parse_args(argv)
 
@@ -352,12 +437,15 @@ def main(argv=None):
         errors.extend(cross_check_vscode_config(descriptor, vscode_config))
     if errors:
         for error in errors:
-            print(f"ERROR: {error}", file=sys.stderr)
+            print(f"{ICON_ERROR} ERROR: {error}", file=sys.stderr)
         return 1
 
-    print(f"OK: {args.descriptor} is valid")
+    if not args.quiet:
+        print(f"{ICON_OK} OK: {args.descriptor} is valid")
+    if args.plan:
+        return plan(descriptor, args.base_url, quiet=args.quiet)
     if args.verify_live:
-        return verify_live(descriptor, args.base_url)
+        return verify_live(descriptor, args.base_url, quiet=args.quiet)
     return 0
 
 
