@@ -211,9 +211,9 @@ if command -v ip6tables >/dev/null 2>&1 || [ -x /usr/sbin/ip6tables ]; then
 fi
 
 # ------------------------------------------------------------
-# 4e. PUBLIC IPV6 WEB ACCESS TO PVE
+# 4e. PUBLIC IPV6 WEB AND NETBIRD STUN ACCESS TO PVE
 # ------------------------------------------------------------
-# Permit only WAN TCP 80/443 to PVE's stable interface identifier.
+# Permit WAN TCP 80/443 and UDP 3478 to PVE's stable interface identifier.
 # The public prefix changes; never persist a complete GUA.
 #
 # This section runs after wg-firewall.sh and the media-stack guards.
@@ -293,10 +293,17 @@ then
         -m conntrack --ctstate NEW \
         -j ACCEPT
 
+    "$IPT6" -A "$WEB6_CHAIN" \
+        -i eth0 -o br0 \
+        -d "$PVE6_ADDR/128" \
+        -p udp --dport 3478 \
+        -m conntrack --ctstate NEW \
+        -j ACCEPT
+
     # Insert the jump before the terminal DROP.
     "$IPT6" -I FORWARD 1 -j "$WEB6_CHAIN"
 
-    # Verify the installed permission.
+    # Verify the installed permissions.
     if ! "$IPT6" -C "$WEB6_CHAIN" \
         -i eth0 -o br0 \
         -d "$PVE6_ADDR/128" \
@@ -310,7 +317,19 @@ then
         exit 1
     fi
 
-    log "IPv6 web forwarding enabled: WAN TCP 80/443 to $PVE6_ADDR"
+    if ! "$IPT6" -C "$WEB6_CHAIN" \
+        -i eth0 -o br0 \
+        -d "$PVE6_ADDR/128" \
+        -p udp --dport 3478 \
+        -m conntrack --ctstate NEW \
+        -j ACCEPT
+    then
+        log "ERROR: IPv6 UDP/3478 forwarding verification failed"
+        "$IPT6" -F "$WEB6_CHAIN"
+        exit 1
+    fi
+
+    log "IPv6 forwarding enabled: WAN TCP 80/443 and UDP 3478 to $PVE6_ADDR"
 else
     log "ERROR: PVE IPv6 destination is not routed through br0"
 fi

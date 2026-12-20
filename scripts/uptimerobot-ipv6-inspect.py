@@ -13,15 +13,24 @@ API_URL = "https://api.uptimerobot.com/v3"
 TARGET = "bardi.ch"
 
 # Monitor ID: (TCP port, IP version, expected port state)
-MONITORS = {
+TCP_MONITORS = {
     805093605: (22, "ipv6Only", "CLOSED"),
     805093629: (2222, "ipv6Only", "CLOSED"),
     805093638: (8006, "ipv6Only", "CLOSED"),
     805094529: (80, "ipv4Only", "OPEN"),
     805094356: (80, "ipv6Only", "OPEN"),
+    805097170: (21, "ipv4Only", "OPEN"),
+    805097172: (21, "ipv6Only", "OPEN"),
     805094500: (53, "ipv6Only", "CLOSED"),
+    805097150: (53, "ipv4Only", "CLOSED"),
     805094532: (443, "ipv4Only", "OPEN"),
     805097073: (443, "ipv6Only", "OPEN"),
+}
+
+# Monitor ID: (UDP port, IP version, expected port state)
+UDP_MONITORS = {
+    805097210: (3478, "ipv4Only", "OPEN"),
+    805097215: (3478, "ipv6Only", "OPEN"),
 }
 
 # HTTPS availability monitor.
@@ -167,6 +176,55 @@ def validate_port(monitor_id, record, expected):
     return "PASS", description
 
 
+def validate_udp(monitor_id, record, expected):
+    """Validate UDP monitor configuration and reported state."""
+
+    port, ip_version, expected_state = expected
+
+    result, reason = validate_common(monitor_id, record)
+
+    if result != "PASS":
+        return result, reason
+
+    if record.get("type") != "UDP":
+        return "INCONCLUSIVE", "UDP monitor type mismatch"
+
+    if record.get("url") != TARGET:
+        return "INCONCLUSIVE", "monitor target mismatch"
+
+    returned_port = record.get("port")
+
+    if type(returned_port) is not int:
+        return "INCONCLUSIVE", "invalid UDP port type"
+
+    if returned_port != port:
+        return "INCONCLUSIVE", "UDP port mismatch"
+
+    config = record.get("config")
+
+    if not isinstance(config, dict):
+        return "INCONCLUSIVE", "missing IP configuration"
+
+    if config.get("ipVersion") != ip_version:
+        return "INCONCLUSIVE", "IP version mismatch"
+
+    status = record["status"]
+
+    description = (
+        f"UDP {port} {ip_version}: "
+        f"expected {expected_state}, "
+        f"monitor reports {status}"
+    )
+
+    if expected_state == "OPEN" and status == "DOWN":
+        return "FAIL", description
+
+    if expected_state == "CLOSED" and status == "UP":
+        return "FAIL", description
+
+    return "PASS", description
+
+
 def validate_http(monitor_id, record, expected_url):
     """Validate HTTPS availability monitor."""
 
@@ -204,13 +262,13 @@ def main():
     print("Authentication: Bearer token configured", flush=True)
     print("Credential contents: not displayed", flush=True)
 
-    total = len(MONITORS) + len(HTTP_MONITORS)
+    total = len(TCP_MONITORS) + len(UDP_MONITORS) + len(HTTP_MONITORS)
 
     print(f"Requested monitors: {total}", flush=True)
 
     results = []
 
-    for monitor_id, expected in MONITORS.items():
+    for monitor_id, expected in TCP_MONITORS.items():
         record, error = fetch_monitor(token, monitor_id)
 
         if error:
@@ -218,6 +276,26 @@ def main():
             reason = error
         else:
             result, reason = validate_port(
+                monitor_id,
+                record,
+                expected,
+            )
+
+        results.append(result)
+
+        print(
+            f"{result}: monitor {monitor_id}: {reason}",
+            flush=True,
+        )
+
+    for monitor_id, expected in UDP_MONITORS.items():
+        record, error = fetch_monitor(token, monitor_id)
+
+        if error:
+            result = "INCONCLUSIVE"
+            reason = error
+        else:
+            result, reason = validate_udp(
                 monitor_id,
                 record,
                 expected,
