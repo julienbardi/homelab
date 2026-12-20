@@ -17,6 +17,7 @@ MONITORS = {
     805093605: (22, "ipv6Only", "CLOSED"),
     805093629: (2222, "ipv6Only", "CLOSED"),
     805093638: (8006, "ipv6Only", "CLOSED"),
+    805094529: (80, "ipv4Only", "OPEN"),
     805094356: (80, "ipv6Only", "OPEN"),
     805094500: (53, "ipv6Only", "CLOSED"),
     805094532: (443, "ipv4Only", "OPEN"),
