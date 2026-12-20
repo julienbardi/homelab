@@ -33,5 +33,5 @@ prereqs-tailscale-install: $(TAILSCALE_KEYRING)
 		$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get update -qq; \
 		$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get install -y tailscale tailscale-archive-keyring; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "✔️ Tailscale already installed"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then echo "✅️ Tailscale already installed"; fi; \
 	fi

@@ -38,7 +38,7 @@ ACTUAL_RESPONSE = {
                     "id": "meta/muse-glimmer-1.5",
                     "config": {
                         "context_length": 131072,
-                        "parallel": 1,
+                        "parallel": 2,
                         "flash_attention": "auto",
                         "offload_kv_cache_to_gpu": True,
                     },
@@ -64,9 +64,11 @@ class CompareLiveStateTests(unittest.TestCase):
             self.descriptor, self.payload
         )
         self.assertEqual(problems, [])
-        self.assertEqual(len(unverified), 1)
+        self.assertEqual(len(unverified), 2)
         self.assertIn("gpuOffload", unverified[0])
         self.assertIn("UNVERIFIED", unverified[0])
+        self.assertIn("inference", unverified[1])
+        self.assertIn("UNVERIFIED", unverified[1])
 
     def test_context_length_mismatch(self):
         self.payload["models"][0]["loaded_instances"][0]["config"][
@@ -76,7 +78,7 @@ class CompareLiveStateTests(unittest.TestCase):
         self.assertTrue(any("context_length" in p for p in problems))
 
     def test_parallel_mismatch(self):
-        self.payload["models"][0]["loaded_instances"][0]["config"]["parallel"] = 2
+        self.payload["models"][0]["loaded_instances"][0]["config"]["parallel"] = 1
         problems, _ = lmstudio_models.compare_live_state(self.descriptor, self.payload)
         self.assertTrue(any("parallel" in p for p in problems))
 
@@ -195,6 +197,38 @@ class ValidateDescriptorTests(unittest.TestCase):
         descriptor["models"][0]["parallel"] = 2
         self.assertEqual(lmstudio_models.validate_descriptor(descriptor), [])
 
+    def test_inference_missing_rejected(self):
+        descriptor = load_descriptor()
+        del descriptor["models"][0]["inference"]
+        errors = lmstudio_models.validate_descriptor(descriptor)
+        self.assertTrue(any("inference" in e for e in errors))
+
+    def test_inference_reasoning_effort_invalid_rejected(self):
+        descriptor = load_descriptor()
+        descriptor["models"][0]["inference"]["reasoningEffort"] = "extreme"
+        errors = lmstudio_models.validate_descriptor(descriptor)
+        self.assertTrue(any("reasoningEffort" in e for e in errors))
+
+    def test_inference_thinking_budget_zero_rejected(self):
+        descriptor = load_descriptor()
+        descriptor["models"][0]["inference"]["thinkingBudget"] = 0
+        errors = lmstudio_models.validate_descriptor(descriptor)
+        self.assertTrue(any("thinkingBudget" in e for e in errors))
+
+    def test_inference_thinking_budget_boolean_rejected(self):
+        descriptor = load_descriptor()
+        descriptor["models"][0]["inference"]["thinkingBudget"] = True
+        errors = lmstudio_models.validate_descriptor(descriptor)
+        self.assertTrue(any("thinkingBudget" in e for e in errors))
+
+    def test_inference_valid_values_accepted(self):
+        descriptor = load_descriptor()
+        descriptor["models"][0]["inference"] = {
+            "reasoningEffort": "high",
+            "thinkingBudget": 4096,
+        }
+        self.assertEqual(lmstudio_models.validate_descriptor(descriptor), [])
+
 
 class PowerShellLoaderTests(unittest.TestCase):
     """Structural checks for tools/lmstudio/load-muse-glimmer.ps1.
@@ -296,7 +330,7 @@ class FailErrorCodeTests(unittest.TestCase):
             self.assertEqual(lmstudio_models.fail("missing_token"), 1)
         self.assertEqual(
             stderr.getvalue(),
-            "ERROR: LM_STUDIO_API_TOKEN is not configured\n",
+            "❌ ERROR: LM_STUDIO_API_TOKEN is not configured\n",
         )
 
     def test_fail_unknown_code_falls_back_to_generic_message(self):
@@ -341,6 +375,69 @@ class VerifyLiveTests(unittest.TestCase):
                 lmstudio_models.verify_live(load_descriptor(), "http://10.89.12.50:1234"),
                 1,
             )
+
+
+class PlanTests(unittest.TestCase):
+    """--plan is read-only: it must never issue a non-GET request."""
+
+    def _run_plan(self, payload):
+        def fake_urlopen(request, timeout=None):
+            self.assertEqual(request.get_method(), "GET")
+            return _FakeResponse(json.dumps(payload))
+
+        with mock.patch.dict(os.environ, {"LM_STUDIO_API_TOKEN": "test-token"}), mock.patch.object(
+            lmstudio_models.urllib.request, "urlopen", fake_urlopen
+        ):
+            return lmstudio_models.plan(load_descriptor(), "http://10.89.12.50:1234")
+
+    def test_plan_in_sync_reports_no_action(self):
+        self.assertEqual(self._run_plan(copy.deepcopy(ACTUAL_RESPONSE)), 0)
+
+    def test_plan_drift_reports_reload_needed_without_changing(self):
+        payload = copy.deepcopy(ACTUAL_RESPONSE)
+        payload["models"][0]["loaded_instances"][0]["config"]["context_length"] = 32768
+        self.assertEqual(self._run_plan(payload), 1)
+
+    def test_plan_requires_token(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(
+                lmstudio_models.plan(load_descriptor(), "http://10.89.12.50:1234"),
+                1,
+            )
+
+
+class QuietTests(unittest.TestCase):
+    """--quiet suppresses UNVERIFIED notes but never errors or verdicts."""
+
+    def _run(self, func, payload, quiet):
+        def fake_urlopen(request, timeout=None):
+            return _FakeResponse(json.dumps(payload))
+
+        stdout = io.StringIO()
+        with mock.patch.dict(os.environ, {"LM_STUDIO_API_TOKEN": "test-token"}), mock.patch.object(
+            lmstudio_models.urllib.request, "urlopen", fake_urlopen
+        ), mock.patch.object(sys, "stdout", stdout):
+            rc = func(load_descriptor(), "http://10.89.12.50:1234", quiet=quiet)
+        return rc, stdout.getvalue()
+
+    def test_verify_live_quiet_hides_unverified(self):
+        rc, out = self._run(lmstudio_models.verify_live, copy.deepcopy(ACTUAL_RESPONSE), True)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("UNVERIFIED", out)
+        self.assertIn("OK: live state matches descriptor", out)
+
+    def test_verify_live_verbose_shows_unverified(self):
+        rc, out = self._run(lmstudio_models.verify_live, copy.deepcopy(ACTUAL_RESPONSE), False)
+        self.assertEqual(rc, 0)
+        self.assertIn("UNVERIFIED", out)
+
+    def test_plan_quiet_still_reports_drift(self):
+        payload = copy.deepcopy(ACTUAL_RESPONSE)
+        payload["models"][0]["loaded_instances"][0]["config"]["context_length"] = 32768
+        rc, out = self._run(lmstudio_models.plan, payload, True)
+        self.assertEqual(rc, 1)
+        self.assertNotIn("UNVERIFIED", out)
+        self.assertIn("DRIFT", out)
 
 
 if __name__ == "__main__":

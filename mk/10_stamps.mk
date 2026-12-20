@@ -67,7 +67,7 @@ stamps-doctor:
 			fail=1; \
 		fi; \
 	done < <(find "$(STAMP_DIR_ROOT)" -type f -name '*.stamp' | sort); \
-	echo "🔎 stamps-doctor: validated $$n stamp file(s)"; \
+	echo "🔍 stamps-doctor: validated $$n stamp file(s)"; \
 	exit "$$fail"
 
 # ------------------------------------------------------------
