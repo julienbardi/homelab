@@ -23,7 +23,7 @@ deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 		echo "❌ Missing required tool: testparm (install samba-common-bin)"; \
 		exit 1; \
 	fi
-	@echo "🔎 Validating Samba config..."
+	@echo "🔍 Validating Samba config..."
 	@testparm -s --suppress-prompt "$(SAMBA_CONF_SRC)" >/dev/null || { \
 		echo "❌ smb.conf failed validation — refusing to deploy"; \
 		exit 1; \

@@ -21,23 +21,23 @@ router-health: router-ssh-check router-bootstrap-primitives
 			echo "✖  Firewall     WAN HTTPS exposed"; \
 			exit 1; \
 		else \
-			echo "✔  Firewall     WAN HTTPS blocked"; \
+			echo "✅  Firewall     WAN HTTPS blocked"; \
 		fi; \
 		if wg show wgs1 >/dev/null 2>&1; then \
-			echo "✔  WireGuard    wgs1 interface"; \
+			echo "✅  WireGuard    wgs1 interface"; \
 		else \
 			echo "✖  WireGuard    wgs1 missing"; \
 			exit 1; \
 		fi; \
 		if wg show wgs1 | grep -q "listening port: 51819"; then \
-			echo "✔  WireGuard    UDP 51819 listening"; \
+			echo "✅  WireGuard    UDP 51819 listening"; \
 		else \
 			echo "✖  WireGuard    UDP 51819 not listening"; \
 			exit 1; \
 		fi; \
 		if iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null && \
 		   ! iptables -S FORWARD | grep -q -e -i.wgs1.-j.ACCEPT; then \
-			echo "✔  WireGuard    forwarding (per-peer model, fail-closed)"; \
+			echo "✅  WireGuard    forwarding (per-peer model, fail-closed)"; \
 		else \
 			echo "✖  WireGuard    forwarding missing"; \
 			iptables -S FORWARD | grep wgs1 || true; \
@@ -50,11 +50,11 @@ router-health: router-ssh-check router-bootstrap-primitives
 		if [ -x "/tmp/mnt/sda/router/bin/caddy" ]; then \
 			echo "⚠️  Caddy        binary leftover at /tmp/mnt/sda/router/bin/caddy (safe to delete)"; \
 		else \
-			echo "✔  Caddy        retired (centralized on NAS)"; \
+			echo "✅  Caddy        retired (centralized on NAS)"; \
 		fi; \
-		echo "✔  IPv6         per-peer model active"; \
+		echo "✅  IPv6         per-peer model active"; \
 		echo; \
-		echo "✔  Router healthy"; \
+		echo "✅  Router healthy"; \
 	'
 
 .PHONY: router-health-strict

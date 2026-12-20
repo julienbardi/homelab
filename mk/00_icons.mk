@@ -10,30 +10,24 @@
 
 # Canonical approved icons (raw character whitelist)
 APPROVED_ICONS := \
-✅📝📦🔧🛠️✨🔄⬆️➡️🔐⚙️ℹ️⚠️❌🚀🎉📊🛡️🔍🟢🔁🚚🚨🔒🔓🔑🌐📋📥🔌🛑🚫🏁🐍🔗⚪🟦🟩🟨📜🎯📡📌📸
+✅📝📦🔧🛠️✨🔄⬆️➡️🔐⚙️ℹ️⚠️❌🚀🎉📊🛡️🔍🟢🔁🚚🚨🔒🔓🔑🌐📋📥🔌🛑🚫🏁🐍🔗⚪🟦🟩🟨📜🎯📡📌📸📁💡✖🧪🎮👤👑📺📎🐳
 
 # --------------------------------------------------------------------
 # Icon Compliance Check
 # --------------------------------------------------------------------
+# NOTE: this recipe must stay a single logical shell invocation (one
+# backslash-joined line, no comment lines inside it). Separate recipe
+# lines run in separate shells, so variables set on one line are
+# unbound on the next.
+# VERBOSE >= 1: print the header and scan details. Default: verdict only.
 .PHONY: check-icons
 check-icons:
-	@echo "🔍 Checking icon usage against canonical contract..."
-
-	# Convert APPROVED_ICONS into alternation: 📝📦🔧 ➡️ 📝|📦|🔧
-	@approved_alt="$$(printf '%s' "$(APPROVED_ICONS)" | sed 's/\(.\)/\1|/g' | sed 's/|$$//')"; \
-
-	# Full Unicode emoji detection (covers ALL emoji used in your repo)
-	@emoji_pattern='[\x{1F000}-\x{1FAFF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}\x{FE00}-\x{FE0F}]'; \
-
-	# Scan repo for emoji, filter out approved ones
-	find scripts mk Makefile -type f \
-		 ! -name "00_icons.mk" \
-		\( -name "*.sh" -o -name "*.mk" -o -name "Makefile" \) \
-		-print0 | \
-	xargs -0 grep -nP "$$emoji_pattern" | \
-	grep -vE "$$approved_alt" > .icon_errors 2>/dev/null || true; \
-
-	# Report violations
+	@[ "$${VERBOSE:-0}" -ge 1 ] && echo "🔍 Checking icon usage against canonical contract..."; \
+	approved_alt="$$(printf '%s' "$(APPROVED_ICONS)" | python3 -c 'import sys; print("|".join(sys.stdin.read().strip()))')"; \
+	emoji_pattern='[\x{1F000}-\x{1FAFF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}\x{FE00}-\x{FE0F}]'; \
+	[ "$${VERBOSE:-0}" -ge 1 ] && echo "🔍 Scanning scripts, mk, and Makefile for non-canonical icons..."; \
+	find scripts mk Makefile -type f ! -name "00_icons.mk" \( -name "*.sh" -o -name "*.mk" -o -name "Makefile" \) -print0 | \
+	xargs -0 grep -nP "$$emoji_pattern" 2>/dev/null | grep -vE "$$approved_alt" > .icon_errors || true; \
 	if [ -s .icon_errors ]; then \
 		echo "❌ Non-canonical icon(s) detected (non-breaking):"; \
 		cat .icon_errors; \
@@ -57,8 +51,7 @@ fix-icons:
 		-e 's/💾/📥/g' \
 		-e 's/🔍️/🔍/g' \
 		-e 's/📄/📋/g' \
-		-e 's/📁/📋/g' \
-		-e 's/📂/📋/g' \
+		-e 's/�/📁/g' \
 		-e 's/📤/📥/g' \
 		-e 's/📈/📊/g' \
 		-e 's/📉/📊/g' \

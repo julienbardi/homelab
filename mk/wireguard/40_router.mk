@@ -9,7 +9,7 @@ router-ensure-wg-module: router-install-scripts
 		modprobe wireguard 2>/dev/null || true; \
 		if ! ip link add type wireguard help 2>/dev/null && ! lsmod | grep -q wireguard; then \
 			echo "❌ WireGuard kernel module or support is not active on the router."; \
-			echo "👉 Please log into the Asuswrt-Merlin router web interface, enable Wireguard under VPN, or ensure the kernel module can load."; \
+			echo "➡️ Please log into the Asuswrt-Merlin router web interface, enable Wireguard under VPN, or ensure the kernel module can load."; \
 			exit 1; \
 		fi \
 	'
@@ -107,7 +107,7 @@ wg-install-router: router-ensure-wg-module \
 				if [ "$$EC" != "0" ] && [ "$$EC" != "3" ]; then \
 					echo ""; \
 					echo "❌ ERROR: Failed to bring up WireGuard interface on router."; \
-					echo "👉 Configuration details extracted from wireguard/input/wg-interfaces.tsv:"; \
+					echo "➡️ Configuration details extracted from wireguard/input/wg-interfaces.tsv:"; \
 					awk '\''NR>1 && $2=="router" { \
 						printf "   - Interface: %s\n", $1; \
 						printf "   - Host: %s\n", $2; \
@@ -147,7 +147,7 @@ wg-up-router: router-ipv6-converge wg-install-router
 		EC=$$?; \
 		echo ""; \
 		echo "❌ ERROR: Failed to bring up WireGuard interface on router."; \
-		echo "👉 Configuration details extracted from wireguard/input/wg-interfaces.tsv:"; \
+		echo "➡️ Configuration details extracted from wireguard/input/wg-interfaces.tsv:"; \
 		awk 'NR>1 && $$2=="router" { \
 			printf "   - Interface: %s\n", $$1; \
 			printf "   - Host: %s\n", $$2; \

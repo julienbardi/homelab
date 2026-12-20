@@ -109,7 +109,7 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 	   [ -z "$$cur_lan_prefix" ] || [ "$$cur_lan_prefix" = "unset" ]; then \
 		echo "ℹ️ IPv6 is not active or uninitialized on the router NVRAM."; \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "👉 Please log into the router web interface, enable Native IPv6, and set the LAN prefix length to 64."; \
+			echo "➡️ Please log into the router web interface, enable Native IPv6, and set the LAN prefix length to 64."; \
 		fi; \
 	fi; \
 	# --- Converge ipv6_ula_prefix --- \

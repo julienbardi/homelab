@@ -294,7 +294,7 @@ recon_check() {
 recon_verified() {
     RECON_UNCHANGED=$((RECON_UNCHANGED + 1))
 
-    printf "%b✔%b  %-10s %-18s %s\n" \
+    printf "%b✅%b  %-10s %-18s %s\n" \
         "$CLR_GREEN" \
         "$CLR_RESET" \
         "Verified" \
@@ -305,7 +305,7 @@ recon_verified() {
 recon_created() {
     RECON_CREATED=$((RECON_CREATED + 1))
 
-    printf "%b✔%b  %-10s %-18s %s\n" \
+    printf "%b✅%b  %-10s %-18s %s\n" \
         "$CLR_GREEN" \
         "$CLR_RESET" \
         "Created" \
@@ -341,7 +341,7 @@ recon_error() {
 }
 
 recon_success() {
-    printf "%b✔%b  %s\n" \
+    printf "%b✅%b  %s\n" \
         "$CLR_GREEN" \
         "$CLR_RESET" \
         "$1"

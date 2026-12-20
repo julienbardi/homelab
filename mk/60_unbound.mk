@@ -73,7 +73,7 @@ update-root-hints: fetch-root-hints | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-			echo "🔄 root.hints updated — scheduling restart. 👉 Run 'make deploy-unbound' to apply changes"; \
+			echo "🔄 root.hints updated — scheduling restart. ➡️ Run 'make deploy-unbound' to apply changes"; \
 			$(run_as_root) touch $(UNBOUND_RESTART_STAMP); \
 			;; \
 		*) exit "$$rc" ;; \
