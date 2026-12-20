@@ -37,7 +37,7 @@ ACTUAL_RESPONSE = {
                 {
                     "id": "meta/muse-glimmer-1.5",
                     "config": {
-                        "context_length": 65536,
+                        "context_length": 131072,
                         "parallel": 1,
                         "flash_attention": "auto",
                         "offload_kv_cache_to_gpu": True,

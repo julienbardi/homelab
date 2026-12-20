@@ -45,7 +45,7 @@ $ErrorActionPreference = 'Stop'
 # LM Studio 0.4.3.2: the output is a JSON array of model objects, each
 # with an `identifier` field, e.g.
 #   [ { "identifier": "meta/muse-glimmer-1.5", "status": "idle",
-#       "parallel": 1, "contextLength": 65536 } ]
+#       "parallel": 1, "contextLength": 131072 } ]
 # Matching is on the exact `identifier` field only. An empty array is a
 # valid "nothing running" result. Malformed JSON, a non-array root, or
 # an entry without a string `identifier` returns $null ("unknown");
