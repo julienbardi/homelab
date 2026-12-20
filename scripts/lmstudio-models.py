@@ -269,12 +269,12 @@ def verify_live(descriptor, base_url):
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             payload = json.load(response)
-    except urllib.error.HTTPError as exc:
-        return fail(f"GET {url} failed with HTTP {exc.code}")
+    except urllib.error.HTTPError:
+        return fail(f"GET {url} failed with HTTP error")
     except urllib.error.URLError:
         return fail(f"GET {url} failed")
-    except json.JSONDecodeError as exc:
-        return fail(f"GET {url} returned invalid JSON: {exc}")
+    except json.JSONDecodeError:
+        return fail(f"GET {url} returned invalid JSON")
 
     problems, unverified = compare_live_state(descriptor, payload)
     for note in unverified:
