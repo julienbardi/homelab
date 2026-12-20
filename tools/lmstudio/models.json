@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "description": "LM Studio load descriptors for the Windows workstation (10.89.12.50:1234). This is the LM Studio-side load configuration, distinct from tools/lmstudio/config.json which is the VS Code chatLanguageModels.json source. Non-secret only: no tokens, no credentials.",
+  "host": {
+    "os": "Windows 11",
+    "address": "10.89.12.50",
+    "port": 1234,
+    "lmStudioVersion": "0.4.3.2",
+    "gpu": "NVIDIA RTX 3090",
+    "vramGb": 24,
+    "systemRamGb": 64
+  },
+  "models": [
+    {
+      "id": "meta/muse-glimmer-1.5",
+      "name": "Muse Glimmer 1.5",
+      "quantization": "Q4_K",
+      "contextLength": 65536,
+      "gpuOffload": "max",
+      "gpuOffloadLayers": 52,
+      "parallel": 1,
+      "flashAttention": "auto",
+      "offloadKvCacheToGpu": true,
+      "cudaRuntime": "2.89.0",
+      "verifiedTokensPerSecond": 35.31,
+      "notes": [
+        "flashAttention 'auto' is the LM Studio UI value. GET /api/v1/models reports flash_attention as the string 'auto'; the REST POST load endpoint only accepts a boolean, and the boolean mapping for 'auto' is unverified, so do not translate it.",
+        "parallel and gpuOffload are not settable via the REST POST /api/v1/models/load endpoint (verified against the v1 docs). They are set via the local lms CLI: lms load --parallel <count> and --gpu max (verified against the installed Windows lms CLI). GET /api/v1/models does not expose the GPU layer count, so gpuOffload/gpuOffloadLayers cannot be verified via the API.",
+        "offloadKvCacheToGpu is reported by GET /api/v1/models as offload_kv_cache_to_gpu and is verified by lmstudio-windows-verify-live.",
+        "cudaRuntime is preserved as-is; do not change it without explicit approval.",
+        "Persistence across LM Studio/Windows restarts is unverified. See tools/lmstudio/README.md section 10."
+      ]
+    }
+  ]
+}

@@ -187,3 +187,27 @@ vscode-server-prune:
 			echo "not present"; \
 		fi; \
 	fi
+
+# --------------------------------------------------------------------
+# code-server language model configuration
+# --------------------------------------------------------------------
+
+CODE_SERVER_MODELS_SRC := $(REPO_ROOT)/tools/lmstudio/config.json
+CODE_SERVER_MODELS_DST := $(HOME)/.local/share/code-server/User/chatLanguageModels.json
+CODE_SERVER_MODELS_SCRIPT := $(REPO_ROOT)/scripts/code-server-models.py
+
+.PHONY: \
+	code-server-models-check \
+	code-server-models
+
+code-server-models-check:
+	@python3 "$(CODE_SERVER_MODELS_SCRIPT)" \
+		--source "$(CODE_SERVER_MODELS_SRC)" \
+		--destination "$(CODE_SERVER_MODELS_DST)" \
+		--check
+
+code-server-models:
+	@python3 "$(CODE_SERVER_MODELS_SCRIPT)" \
+		--source "$(CODE_SERVER_MODELS_SRC)" \
+		--destination "$(CODE_SERVER_MODELS_DST)" \
+		--apply

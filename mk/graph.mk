@@ -112,6 +112,7 @@ include $(REPO_ROOT)/mk/85_immich.mk
 include $(REPO_ROOT)/mk/85_jellyfin.mk
 include $(REPO_ROOT)/mk/85_monitoring.mk
 include $(REPO_ROOT)/mk/85_tailscaled.mk
+include $(REPO_ROOT)/mk/85_lmstudio-windows.mk
 include $(REPO_ROOT)/mk/90_dns-health.mk
 include $(REPO_ROOT)/mk/90_help.mk
 include $(REPO_ROOT)/mk/90_converge.mk
