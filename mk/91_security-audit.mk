@@ -14,10 +14,13 @@ $(SECURITY_AUDIT_REPORT): audit-historical-credentials
 		exit 1; \
 	}
 
+# Keys under wireguard/keys/ are root-only (0700); run the check as root so
+# `wg pubkey` can read them. Private keys are fed on stdin and never printed.
 .PHONY: wireguard-exposed-keys-verify
-wireguard-exposed-keys-verify: | python-venv
-	@$(PYTHON_BIN) "$(REPO_ROOT)/scripts/security/verify-wireguard-exposed-keys.py" \
-		--inventory "$(REPO_ROOT)/config/security/exposed-wireguard-fingerprints.txt"
+wireguard-exposed-keys-verify: | python-venv $(run_as_root)
+	@$(run_as_root) $(PYTHON_BIN) "$(REPO_ROOT)/scripts/security/verify-wireguard-exposed-keys.py" \
+		--inventory "$(REPO_ROOT)/config/security/exposed-wireguard-fingerprints.txt" \
+		--keys-dir "$(REPO_ROOT)/wireguard/keys"
 
 WG_EXPOSED_FINGERPRINTS := $(REPO_ROOT)/config/security/exposed-wireguard-fingerprints.txt
 
