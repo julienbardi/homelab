@@ -19,7 +19,7 @@
         "url": "http://10.89.12.50:1234/v1/chat/completions",
         "toolCalling": true,
         "vision": true,
-        "maxInputTokens": 61440,
+        "maxInputTokens": 126976,
         "maxOutputTokens": 4096
       }
     ]
