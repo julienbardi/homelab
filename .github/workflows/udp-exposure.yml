@@ -1,0 +1,29 @@
+name: UDP Exposure (IPv4 + IPv6)
+
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: udp-exposure
+  cancel-in-progress: false
+
+jobs:
+  udp-exposure:
+    name: UDP 3478 open / UDP 53 closed (IPv4 + IPv6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Probe public UDP endpoints
+        env:
+          TARGET_HOST: bardi.ch
+        run: python3 scripts/udp-exposure-check.py --timeout 5
