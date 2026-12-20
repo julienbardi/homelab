@@ -3,16 +3,17 @@
 ## IPv6 Addressing Model
 
 - Internal IPv6 uses a ULA prefix: fd89:7a3b:42c0::/48 (stable, always present on all hosts)
-- The PVE/NAS host receives the ISP-delegated global prefix via router RA. Its global address is used for NAT66 egress and as the destination for the explicitly permitted public web ports below.
+- The PVE/NAS host receives the ISP-delegated global prefix via router RA. Its global address is used for NAT66 egress and as the destination for the explicitly permitted public services below.
 - No ISP‑delegated IPv6 prefixes may be assigned as service or tunnel addresses to WG clients or other LAN hosts
 - Delegated IPv6 addresses must not be hard-coded in configs or generated client configs; dynamic public AAAA records and the router's runtime-derived web-forwarding rule are explicit exceptions
 
-## Delegated IPv6 - PVE/NAS Exception (NAT66 Egress and Public Web)
+## Delegated IPv6 - PVE/NAS Exception (NAT66 Egress, Public Web, and NetBird STUN)
 
 The PVE/NAS host is the sole endpoint exception to the delegated IPv6 prohibition:
 
 - The host receives the ISP-delegated prefix from the router via RA/SLAAC
-- Its address is used as the NAT66 masquerade source in `homelab_nat6` and is reachable from the public Internet only on TCP 80/443 through the router's dedicated IPv6 forwarding rule
+- Its address is used as the NAT66 masquerade source in `homelab_nat6` and is reachable from the public Internet only on TCP 80/443 and UDP 3478 (NetBird STUN) through the router's dedicated IPv6 forwarding rules
+- For IPv4, the router forwards UDP 3478 to the PVE/NAS host at `10.89.12.4`
 - The public prefix is discovered dynamically; a complete delegated address must not be persisted in router rules or service configuration
 - WG clients retain ULA tunnel addresses (fd89:7a3b:42c0:X::/64) at all times
 
@@ -24,7 +25,7 @@ Delegated IPv6 addresses or prefixes MUST NOT be hard-coded in:
 - WireGuard server configs (`Address`)
 - dnsmasq configs
 - nftables rules (the NAT66 masquerade uses `saddr fd89:7a3b:42c0::/48`; it does not persist the delegated prefix)
-- Router scripts (the public web forwarding rule derives the current prefix at runtime and allows only the PVE host's stable IID on TCP 80/443)
+- Router scripts (public IPv6 forwarding rules derive the current prefix at runtime and allow only the PVE host's stable IID on TCP 80/443 and UDP 3478)
 - Caddy configs
 - Any generated output
 - Any committed file in the repository
@@ -54,11 +55,11 @@ Delegated IPv6 addresses or prefixes MUST NOT be hard-coded in:
 
 - Internal hosts and VPN clients do not receive delegated IPv6 for their service or tunnel addresses
 - IPv6 Internet access, if provided, MUST use NAT66 on the NAS only (wg7 egress on NAS eth0)
-- The only inbound delegated-IPv6 forwarding exception is TCP 80/443 to the PVE/NAS web entry point; no delegated IPv6 may be forwarded to VPN clients or other LAN hosts
+- The only inbound delegated-IPv6 forwarding exceptions are TCP 80/443 to the PVE/NAS web entry point and UDP 3478 to the PVE/NAS NetBird STUN service; no delegated IPv6 may be forwarded to VPN clients or other LAN hosts
 
 ## Responsibility Boundaries
 
-- Router: routing, IPv4 NAT (LAN -> WAN), firewall, exposure, RA advertisement (ULA + global prefix)
+- Router: routing, IPv4 NAT and UDP 3478 forwarding, firewall, exposure, RA advertisement (ULA + global prefix)
 - NAS: config generation, key management, deployment, NAT66 egress for wg7 (table ip6 homelab_nat6)
 - Hosts: assume legitimacy of received traffic but do not route
 - The router MUST advertise the delegated IPv6 prefix via RA using dynamic WAN-learned values;
