@@ -256,10 +256,27 @@ router-dnsmasq-invariants: router-ssh-check router-install-scripts
 		grep -q "server=$(LAN6_NAS)#$(UNBOUND_PORT)" /jffs/configs/dnsmasq.conf.add || { echo "❌ Missing IPv6 upstream to Unbound"; exit 1; }; \
 		nslookup localhost $(LAN_ROUTER) >/dev/null 2>&1 || { echo "❌ dnsmasq IPv4/53 unreachable"; exit 1; }; \
 		nslookup localhost $(LAN6_ROUTER) >/dev/null 2>&1 || { echo "❌ dnsmasq IPv6/53 unreachable"; exit 1; }; \
-		iptables -L HOMELAB_INPUT -n | grep -q "udp dpt:53" || { echo "❌ Missing UDP/53 ACCEPT in HOMELAB_INPUT"; exit 1; }; \
-		iptables -L HOMELAB_INPUT -n | grep -q "tcp dpt:53" || { echo "❌ Missing TCP/53 ACCEPT in HOMELAB_INPUT"; exit 1; }; \
-		ip6tables -L HOMELAB_INPUT -n | grep -q "udp dpt:53" || { echo "❌ Missing IPv6 UDP/53 ACCEPT in HOMELAB_INPUT"; exit 1; }; \
-		ip6tables -L HOMELAB_INPUT -n | grep -q "tcp dpt:53" || { echo "❌ Missing IPv6 TCP/53 ACCEPT in HOMELAB_INPUT"; exit 1; }; \
+		for ipt in iptables ip6tables; do \
+			for proto in udp tcp; do \
+				for iface in br0 wgs1; do \
+					$$ipt -C HOMELAB_INPUT -i $$iface -p $$proto --dport 53 -j ACCEPT || { \
+						echo "❌ Missing DNS ACCEPT: $$ipt $$iface $$proto"; exit 1; \
+					}; \
+				done; \
+				$$ipt -C HOMELAB_INPUT -i eth0 -p $$proto --dport 53 -j DROP || { \
+					echo "❌ Missing WAN DNS DROP: $$ipt $$proto"; exit 1; \
+				}; \
+			done; \
+		done; \
+		# Reject unrestricted DNS ACCEPT rules (WAN exposure regression guard). \
+		for ipt in iptables ip6tables; do \
+			for proto in udp tcp; do \
+				if $$ipt -C HOMELAB_INPUT -p $$proto --dport 53 -j ACCEPT 2>/dev/null; then \
+					echo "❌ Unrestricted DNS ACCEPT: $$ipt $$proto"; \
+					exit 1; \
+				fi; \
+			done; \
+		done; \
 		if grep -q "constructor:br0" /jffs/configs/dnsmasq.conf.add; then \
 			echo "❌ Illegal RA constructor detected (global prefix leakage risk)"; \
 			exit 1; \
