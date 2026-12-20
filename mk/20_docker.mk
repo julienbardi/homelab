@@ -36,13 +36,13 @@ docker-daemon: ensure-state-dirs
 .PHONY: docker-prune-images
 docker-prune-images:
 	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
-		echo "🧹 Removing dangling Docker images..."; \
+		echo " Removing dangling Docker images..."; \
 	fi
 	@docker image prune -f
 	@[ "$${VERBOSE:-0}" -ge 1 ] && docker system df || true
 
 .PHONY: docker-prune-images-all
 docker-prune-images-all:
-	@echo "🧹 Removing unused Docker images..."
+	@echo " Removing unused Docker images..."
 	@docker image prune -a -f
 	@[ "$${VERBOSE:-0}" -ge 1 ] && docker system df || true

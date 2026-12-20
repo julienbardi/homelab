@@ -114,7 +114,7 @@ nas-caddy: \
 		cp_rc=0; \
 		$(run_as_root) cmp -s "$(CADDY_CUSTOM_BIN)" "$(NAS_CADDY_BIN)" || cp_rc=1; \
 		if [ "$$cp_rc" -eq 1 ]; then \
-			echo "💾 Backing up existing Caddy binary"; \
+			echo "📥 Backing up existing Caddy binary"; \
 			$(run_as_root) install -m 0755 "$(NAS_CADDY_BIN)" "$(NAS_CADDY_BACKUP)"; \
 		fi; \
 	fi; \
