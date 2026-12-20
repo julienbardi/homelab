@@ -271,8 +271,8 @@ def verify_live(descriptor, base_url):
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
         return fail(f"GET {url} failed with HTTP {exc.code}")
-    except urllib.error.URLError as exc:
-        return fail(f"GET {url} failed: {exc.reason}")
+    except urllib.error.URLError:
+        return fail(f"GET {url} failed")
     except json.JSONDecodeError as exc:
         return fail(f"GET {url} returned invalid JSON: {exc}")
 
