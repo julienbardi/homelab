@@ -63,13 +63,16 @@ jobs:
           sudo warp-cli --accept-tos tunnel protocol set "${{ inputs.protocol }}"
           sudo warp-cli --accept-tos mode warp+doh
           sudo warp-cli --accept-tos connect
+          # warp-cli status also requires --accept-tos in this version;
+          # without it the poll loop never sees "connected" and the
+          # final status exits 1 (observed in run 50710780196).
           for _ in $(seq 1 12); do
-            if sudo warp-cli status 2>/dev/null | grep -qi 'connected'; then
+            if sudo warp-cli --accept-tos status 2>/dev/null | grep -qi 'connected'; then
               break
             fi
             sleep 5
           done
-          sudo warp-cli status
+          sudo warp-cli --accept-tos status
 
       - name: Verify WARP IPv6 egress
         run: |
