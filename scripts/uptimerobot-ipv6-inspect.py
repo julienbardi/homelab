@@ -166,14 +166,19 @@ def validate_port(monitor_id, record, expected):
     if config.get("ipVersion") != ip_version:
         return "INCONCLUSIVE", "IP version mismatch"
 
-    expected_alert = (
-        "OPEN"
-        if expected_state == "CLOSED"
-        else "CLOSED"
-    )
+    # UptimeRobot Port monitors are TCP-only, so the 3478 monitors are
+    # TCP probes of a UDP (STUN) service; their alert condition is
+    # meaningless. UDP reachability is proven by the dedicated
+    # udp-exposure workflows (docs/udp-exposure-ipv6.md).
+    if port != 3478:
+        expected_alert = (
+            "OPEN"
+            if expected_state == "CLOSED"
+            else "CLOSED"
+        )
 
-    if record.get("portAlertCondition") != expected_alert:
-        return "INCONCLUSIVE", "alert condition mismatch"
+        if record.get("portAlertCondition") != expected_alert:
+            return "INCONCLUSIVE", "alert condition mismatch"
 
     status = record["status"]
 
