@@ -6,7 +6,7 @@ on:
       - '.github/workflows/udp-exposure.yml'
       - 'scripts/udp-exposure-check.py'
   schedule:
-    - cron: '41 4 * * *'
+    - cron: '41 * * * *'
   workflow_dispatch:
 
 permissions:
