@@ -20,7 +20,8 @@ Prerequisites (one-time, manual):
      token stored in secrets.enc.yaml as `authentik_api_token`
      (via `make secrets-edit`).
   2. Group `code-server` containing the human users allowed to edit code.
-     (If absent, the provider allows any authenticated user.)
+     Required: provisioning aborts before any mutation if the group is
+     absent, so an unrestricted provider is never created.
 
 Usage (via make, which injects secrets):
   make authentik-code-server
@@ -89,9 +90,74 @@ def flow_pk(slug):
     return flows[0]["pk"]
 
 
+def resolve_group(name):
+    """Return the group with exactly this name, or abort.
+
+    Fail-closed: callers must resolve the group before any mutation so a
+    missing group can never leave an unrestricted provider behind.
+    """
+    groups = list_all("/core/groups/", {"search": name})
+    group = next((g for g in groups if g["name"] == name), None)
+    if not group:
+        raise SystemExit(
+            f"group {name!r} not found — refusing to provision an "
+            "unrestricted provider. Create the group and re-run."
+        )
+    return group
+
+
+def ensure_policy(name, expression):
+    """Create or update the expression policy; return it."""
+    policy = find_by_name("/policies/expression/", name)
+    if not policy:
+        policy = api("POST", "/policies/expression/", {
+            "name": name,
+            "expression": expression,
+        })
+        print(f"created policy pk={policy['pk']}")
+    elif policy.get("expression") != expression:
+        policy = api("PATCH", f"/policies/expression/{policy['pk']}/",
+                     {"expression": expression})
+        print(f"updated policy pk={policy['pk']} expression")
+    else:
+        print(f"reusing policy pk={policy['pk']}")
+    return policy
+
+
+def ensure_binding(target, policy_pk):
+    """Ensure an enabled binding of `policy_pk` to `target`.
+
+    Verifies the binding references the expected policy (not merely that
+    some binding exists) and repairs a disabled binding. Idempotent:
+    an already-correct binding is left untouched.
+    """
+    for binding in list_all("/policies/bindings/"):
+        if binding.get("target") == target and binding.get("policy") == policy_pk:
+            if not binding.get("enabled"):
+                api("PATCH", f"/policies/bindings/{binding['pk']}/",
+                    {"enabled": True})
+                print(f"re-enabled policy binding pk={binding['pk']}")
+            else:
+                print("access policy already bound")
+            return binding
+    api("POST", "/policies/bindings/", {
+        "target": target,
+        "policy": policy_pk,
+        "order": 0,
+        "enabled": True,
+    })
+    print("access policy bound")
+
+
 def main():
     if not TOKEN:
         raise SystemExit("AUTHENTIK_API_TOKEN not set (add authentik_api_token to secrets.enc.yaml)")
+
+    # 0. Fail closed: resolve the access group before any mutation, so a
+    #    missing group aborts instead of provisioning an unrestricted
+    #    provider (code-server runs with auth: none; forward-auth is the
+    #    sole gate).
+    group = resolve_group(GROUP)
 
     # 1. Proxy provider (forward-auth / Caddy mode). No internal_host:
     #    it is exclusive with forward_single.
@@ -134,46 +200,15 @@ def main():
         })
         print(f"created application pk={app['pk']}")
 
-    # 3. Access policy: only members of CODE_SERVER_GROUP.
-    #    Skip gracefully if the group does not exist yet.
-    groups = list_all("/core/groups/", {"search": GROUP})
-    group = next((g for g in groups if g["name"] == GROUP), None)
-    if group:
-        policy_name = f"{PROVIDER_NAME} - group membership"
-        # Group.is_member(user) is a method on Group, not User; use
-        # User.all_groups() (recursive, includes ancestors) instead.
-        expression = f'return request.user.all_groups().filter(pk="{group["pk"]}",).exists()'
-        policy = find_by_name("/policies/expression/", policy_name)
-        if not policy:
-            policy = api("POST", "/policies/expression/", {
-                "name": policy_name,
-                "expression": expression,
-            })
-            print(f"created policy pk={policy['pk']}")
-        elif policy.get("expression") != expression:
-            policy = api("PATCH", f"/policies/expression/{policy['pk']}/",
-                         {"expression": expression})
-            print(f"updated policy pk={policy['pk']} expression")
-        else:
-            print(f"reusing policy pk={policy['pk']}")
-        target = app["pbm_uuid"]
-        bound = any(
-            b.get("target") == target and b.get("policy") == policy["pk"]
-            for b in list_all("/policies/bindings/")
-        )
-        if not bound:
-            api("POST", "/policies/bindings/", {
-                "target": target,
-                "policy": policy["pk"],
-                "order": 0,
-                "enabled": True,
-            })
-            print("access policy bound")
-        else:
-            print("access policy already bound")
-    else:
-        print(f"WARNING: group {GROUP!r} not found — provider allows any authenticated user. "
-              "Create the group and re-run to restrict access.")
+    # 3. Access policy: only members of CODE_SERVER_GROUP. The group was
+    #    resolved in step 0; if the policy or binding cannot be
+    #    established, abort rather than leave an unrestricted application.
+    policy_name = f"{PROVIDER_NAME} - group membership"
+    # Group.is_member(user) is a method on Group, not User; use
+    # User.all_groups() (recursive, includes ancestors) instead.
+    expression = f'return request.user.all_groups().filter(pk="{group["pk"]}",).exists()'
+    policy = ensure_policy(policy_name, expression)
+    ensure_binding(app["pbm_uuid"], policy["pk"])
 
     # 4. Attach provider to the auto-created embedded outpost.
     outpost = find_by_name("/outposts/instances/", EMBEDDED_OUTPOST_NAME)
