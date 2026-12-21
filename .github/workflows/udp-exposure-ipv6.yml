@@ -7,11 +7,10 @@ name: UDP Exposure (IPv6)
 # exists, this workflow is intentionally dormant: it never runs on
 # ubuntu-latest and never reports a false INCONCLUSIVE.
 
+# No pull_request trigger: this job needs a self-hosted `ipv6-probe`
+# runner, and a pending job on every PR would block merging. It runs
+# on schedule (default branch only) and on manual dispatch.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/udp-exposure-ipv6.yml'
-      - 'scripts/udp-exposure-check.py'
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:

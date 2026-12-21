@@ -55,6 +55,18 @@ A valid DNS response on UDP 53 is a FAIL. Silence on UDP 53 is a
 PASS (filtered), explicitly not proof of closure. Exit-code
 precedence is FAIL > INCONCLUSIVE > PASS.
 
+## Option C: GitHub Actions + Cloudflare WARP (experiment)
+
+No VPS, no permanent runner: install WARP on an ephemeral
+`ubuntu-latest` runner, connect, and run the same probe over IPv6.
+This is currently an **experiment only**
+(`.github/workflows/warp-ipv6-experiment.yml`, manual dispatch,
+default protocol WireGuard). It must prove both `warp=on` with an
+IPv6 egress address and a passing `--families ipv6` probe before any
+production IPv6 monitoring is adopted on this basis. The
+self-hosted workflow above has no `pull_request` trigger, so its
+pending job cannot block PRs.
+
 ## Verification
 
 ```bash

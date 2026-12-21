@@ -1,0 +1,89 @@
+name: WARP IPv6 Experiment
+
+# EXPERIMENT ONLY -- not production monitoring.
+#
+# Purpose: prove whether a GitHub-hosted runner can reach public IPv6
+# (bardi.ch UDP 3478 / UDP 53) through Cloudflare WARP, before any
+# production IPv6 monitoring is adopted. Manual dispatch only; no
+# schedule, no pull_request trigger, so it can never block a PR.
+#
+# Success criteria (all must hold):
+#   1. warp-cli connects and https://www.cloudflare.com/cdn-cgi/trace
+#      reports warp=on with an IPv6 address.
+#   2. scripts/udp-exposure-check.py --families ipv6 passes.
+# If either fails, the experiment is inconclusive/failed and no
+# production workflow is changed on its basis.
+
+on:
+  workflow_dispatch:
+    inputs:
+      protocol:
+        description: 'WARP tunnel protocol (WireGuard or MASQUE)'
+        required: false
+        default: 'WireGuard'
+        type: choice
+        options:
+          - WireGuard
+          - MASQUE
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warp-ipv6-experiment
+  cancel-in-progress: false
+
+jobs:
+  warp-ipv6:
+    name: WARP IPv6 connectivity experiment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Cloudflare WARP
+        run: |
+          set -euo pipefail
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg \
+            | sudo gpg --yes --dearmor \
+              --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" \
+            | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update
+          sudo apt-get install -y cloudflare-warp
+          warp-cli --version
+
+      - name: Register and connect WARP
+        run: |
+          set -euo pipefail
+          sudo warp-cli --accept-tos registration new
+          sudo warp-cli --accept-tos tunnel protocol set "${{ inputs.protocol }}"
+          sudo warp-cli --accept-tos mode warp+doh
+          sudo warp-cli --accept-tos connect
+          for _ in $(seq 1 12); do
+            if sudo warp-cli status 2>/dev/null | grep -qi 'connected'; then
+              break
+            fi
+            sleep 5
+          done
+          sudo warp-cli status
+
+      - name: Verify WARP IPv6 egress
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | tee /tmp/warp-trace.txt
+          grep -q '^warp=on' /tmp/warp-trace.txt
+          grep -q '^ipv6=' /tmp/warp-trace.txt
+          grep -q '^ipv4=' /tmp/warp-trace.txt || true
+
+      - name: Probe public UDP endpoints over IPv6
+        env:
+          TARGET_HOST: bardi.ch
+        run: python3 scripts/udp-exposure-check.py --families ipv6 --timeout 5
+
+      - name: Disconnect WARP
+        if: always()
+        run: sudo warp-cli disconnect || true
