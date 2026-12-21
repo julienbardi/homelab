@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Probe public UDP exposure of bardi.ch from an external vantage point.
 
-UDP has no handshake, so "open" is proven only by a protocol response and
-"closed" only by an ICMP port-unreachable (or silence, reported as
-INCONCLUSIVE -- a silent drop is not proof of closure).
+UDP has no handshake, so "open" is proven only by a validated protocol
+response (STUN Binding success echoing the transaction ID, or a DNS
+response echoing the query ID). For a port expected to be inaccessible,
+an ICMP port-unreachable is conclusive and silence is accepted as
+filtered -- neither proves closure, but both mean no publicly
+accessible service answered the probe.
 
 Checks (see docs/network-contract.md):
   UDP 3478 (NetBird STUN) -- expected OPEN: a STUN Binding request must
-      receive a Binding response.
-  UDP 53 (DNS) -- expected CLOSED: a DNS query must receive no response
-      (ICMP port-unreachable is conclusive; silence is INCONCLUSIVE).
+      receive a valid Binding success response.
+  UDP 53 (DNS) -- expected inaccessible: a DNS query must receive no
+      valid DNS response (ICMP port-unreachable or silence both pass).
 
 Exit codes: 0 = all expectations met, 1 = expectation violated,
 2 = inconclusive (DNS resolution failure, no public addresses, or
-silence on a CLOSED check).
+probe error). FAIL takes precedence over INCONCLUSIVE.
 """
 import argparse
 import ipaddress
