@@ -401,10 +401,17 @@ jellyfin-gpu-host-verify: $(INSTALL_PATH)/jellyfin-gpu-host.sh | $(run_as_root)
 # True QSV capability proof inside the container (vainfo via jellyfin-ffmpeg).
 .PHONY: jellyfin-gpu-qsv-verify
 jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-verify | $(run_as_root)
-	@$(run_as_root) pct push $(JELLYFIN_CT) \
-		"$(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh" \
-		/usr/local/bin/jellyfin-gpu-qsv-verify.sh
-	@$(run_as_root) pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-gpu-qsv-verify.sh
+	@$(run_as_root) sh -eu -c '\
+		for attempt in 1 2 3; do \
+			rc=0; \
+			if ! { pct push $(JELLYFIN_CT) "$(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh" /usr/local/bin/jellyfin-gpu-qsv-verify.sh && pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-gpu-qsv-verify.sh; }; then \
+				rc=$$?; \
+			fi; \
+			if [ "$$rc" -eq 0 ]; then exit 0; fi; \
+			if [ "$$rc" -ne 129 ] || [ "$$attempt" -eq 3 ]; then exit "$$rc"; fi; \
+			echo "⏳ pct push/chmod killed (129) during parallel churn — retrying ($$attempt/3)"; \
+			sleep 5; \
+		done'
 	@$(run_as_root) sh -eu -c '\
 		for attempt in 1 2 3; do \
 			rc=0; \
@@ -425,11 +432,28 @@ jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-
 # via jellyfin-ffmpeg inside the container.
 .PHONY: jellyfin-transcode-verify
 jellyfin-transcode-verify: $(INSTALL_PATH)/jellyfin-transcode-verify.sh jellyfin-gpu-qsv-verify | $(run_as_root)
-	@$(run_as_root) pct push $(JELLYFIN_CT) \
-		"$(INSTALL_PATH)/jellyfin-transcode-verify.sh" \
-		/usr/local/bin/jellyfin-transcode-verify.sh
-	@$(run_as_root) pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-transcode-verify.sh
-	@$(run_as_root) pct exec $(JELLYFIN_CT) -- /usr/local/bin/jellyfin-transcode-verify.sh
+	@$(run_as_root) sh -eu -c '\
+		for attempt in 1 2 3; do \
+			rc=0; \
+			if ! { pct push $(JELLYFIN_CT) "$(INSTALL_PATH)/jellyfin-transcode-verify.sh" /usr/local/bin/jellyfin-transcode-verify.sh && pct exec $(JELLYFIN_CT) -- chmod 0755 /usr/local/bin/jellyfin-transcode-verify.sh; }; then \
+				rc=$$?; \
+			fi; \
+			if [ "$$rc" -eq 0 ]; then exit 0; fi; \
+			if [ "$$rc" -ne 129 ] || [ "$$attempt" -eq 3 ]; then exit "$$rc"; fi; \
+			echo "⏳ pct push/chmod killed (129) during parallel churn — retrying ($$attempt/3)"; \
+			sleep 5; \
+		done'
+	@$(run_as_root) sh -eu -c '\
+		for attempt in 1 2 3; do \
+			rc=0; \
+			if ! pct exec $(JELLYFIN_CT) -- /usr/local/bin/jellyfin-transcode-verify.sh; then \
+				rc=$$?; \
+			fi; \
+			if [ "$$rc" -eq 0 ]; then exit 0; fi; \
+			if [ "$$rc" -ne 129 ] || [ "$$attempt" -eq 3 ]; then exit "$$rc"; fi; \
+			echo "⏳ pct exec killed (129) during parallel churn — retrying ($$attempt/3)"; \
+			sleep 5; \
+		done'
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin transcode verified"
 
 .PHONY: jellyfin-gpu-configure
