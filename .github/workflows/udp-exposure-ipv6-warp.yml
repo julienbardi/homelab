@@ -1,41 +1,41 @@
-name: WARP IPv6 Experiment
+name: UDP Exposure (IPv6 via WARP)
 
-# EXPERIMENT ONLY -- not production monitoring.
+# Production external IPv6 UDP monitoring via Cloudflare WARP.
 #
-# Purpose: prove whether a GitHub-hosted runner can reach public IPv6
-# (bardi.ch UDP 3478 / UDP 53) through Cloudflare WARP, before any
-# production IPv6 monitoring is adopted. Manual dispatch only; no
-# schedule, no pull_request trigger, so it can never block a PR.
+# GitHub-hosted runners have no IPv6 egress, so this workflow installs
+# WARP on an ephemeral ubuntu-latest runner, connects, verifies IPv6
+# egress, then runs the same probe as the IPv4 workflow with
+# --families ipv6. Proven by run 50714330481 (WireGuard): warp=on
+# with an IPv6 egress address, validated STUN response on UDP 3478,
+# no DNS response on UDP 53.
+#
+# A failed WARP connection or missing IPv6 egress fails this workflow
+# explicitly -- it is never reported as PASS. Results are independent
+# of the IPv4 workflow (separate workflow, concurrency group, and
+# schedule minute). No pull_request trigger: a WARP failure must not
+# block PRs; use workflow_dispatch for manual testing.
 #
 # Success criteria (all must hold):
-#   1. warp-cli connects and https://www.cloudflare.com/cdn-cgi/trace
-#      reports warp=on with an IPv6 address.
+#   1. warp-cli reaches "Status update: Connected" and
+#      https://www.cloudflare.com/cdn-cgi/trace reports warp=on with
+#      an IPv6 ip= address.
 #   2. scripts/udp-exposure-check.py --families ipv6 passes.
-# If either fails, the experiment is inconclusive/failed and no
-# production workflow is changed on its basis.
 
 on:
+  schedule:
+    - cron: '11 * * * *'
   workflow_dispatch:
-    inputs:
-      protocol:
-        description: 'WARP tunnel protocol (WireGuard or MASQUE)'
-        required: false
-        default: 'WireGuard'
-        type: choice
-        options:
-          - WireGuard
-          - MASQUE
 
 permissions:
   contents: read
 
 concurrency:
-  group: warp-ipv6-experiment
+  group: udp-exposure-ipv6-warp
   cancel-in-progress: false
 
 jobs:
-  warp-ipv6:
-    name: WARP IPv6 connectivity experiment
+  udp-exposure-ipv6-warp:
+    name: UDP 3478 open / UDP 53 inaccessible (IPv6 via WARP)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo warp-cli --accept-tos registration new
-          sudo warp-cli --accept-tos tunnel protocol set "${{ inputs.protocol }}"
+          sudo warp-cli --accept-tos tunnel protocol set WireGuard
           sudo warp-cli --accept-tos mode warp+doh
           sudo warp-cli --accept-tos connect
           # warp-cli status also requires --accept-tos in this version;
