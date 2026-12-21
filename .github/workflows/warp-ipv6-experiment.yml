@@ -89,8 +89,14 @@ jobs:
           set -euo pipefail
           curl -fsS --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | tee /tmp/warp-trace.txt
           grep -q '^warp=on' /tmp/warp-trace.txt
-          grep -q '^ipv6=' /tmp/warp-trace.txt
-          grep -q '^ipv4=' /tmp/warp-trace.txt || true
+          # Do not require an '^ipv6=' line: the trace may omit it even
+          # when egress is IPv6 (run 50711881977: ip=2a09:... warp=on,
+          # no ipv6= line). The authoritative evidence is that ip= is
+          # an IPv6 address (contains ':').
+          if ! grep -Eq '^ip=[0-9a-fA-F]*:[0-9a-fA-F:]*$' /tmp/warp-trace.txt; then
+            echo "WARP egress ip= is not an IPv6 address" >&2
+            exit 1
+          fi
 
       - name: Probe public UDP endpoints over IPv6
         env:
