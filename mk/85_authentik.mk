@@ -37,7 +37,8 @@ authentik-logs:
 # Provision authentik proxy provider + embedded outpost gating
 # https://code.bardi.ch (Caddy forward_auth -> 127.0.0.1:19000).
 # Requires `authentik_api_token` in secrets.enc.yaml (admin API token)
-# and, for group restriction, a group named `code-server`.
+# and a group named `code-server` (required: provisioning aborts before
+# any mutation if the group is absent).
 # Idempotent. Run after authentik-deploy and before/after deploy-nas-caddyfile.
 authentik-code-server: secrets-ready
 	@$(call WITH_SECRETS, \
