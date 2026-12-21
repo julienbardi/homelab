@@ -9,7 +9,8 @@ Written against authentik 2026.11 API (verified via /api/v3/schema/):
                                           the embedded outpost is auto-created
                                           and must be attached to, not created)
   - Policies:     /policies/expression/ + /policies/bindings/
-                  (target format: "provider/<pk>", order is required)
+                  (target is the Application's pbm_uuid -- providers are
+                  not PolicyBindingModel targets; order is required)
 
 Idempotent: re-running updates the existing provider in place (matched by
 name) and re-attaches it to the embedded outpost.
@@ -113,7 +114,27 @@ def main():
         provider = api("POST", "/providers/proxy/", payload)
         print(f"created provider pk={provider['pk']}")
 
-    # 2. Access policy: only members of CODE_SERVER_GROUP.
+    # 2. Application linked to the provider. Policy bindings target
+    #    applications (by pbm_uuid), not providers.
+    app_slug = DOMAIN.replace(".", "-")
+    app = next((a for a in list_all("/core/applications/")
+                if a.get("slug") == app_slug), None)
+    if app:
+        if app.get("provider") != provider["pk"]:
+            app = api("PATCH", f"/core/applications/{app['pk']}/",
+                      {"provider": provider["pk"]})
+            print(f"relinked application pk={app['pk']} to provider pk={provider['pk']}")
+        else:
+            print(f"reusing application pk={app['pk']}")
+    else:
+        app = api("POST", "/core/applications/", {
+            "name": PROVIDER_NAME,
+            "slug": app_slug,
+            "provider": provider["pk"],
+        })
+        print(f"created application pk={app['pk']}")
+
+    # 3. Access policy: only members of CODE_SERVER_GROUP.
     #    Skip gracefully if the group does not exist yet.
     groups = list_all("/core/groups/", {"search": GROUP})
     group = next((g for g in groups if g["name"] == GROUP), None)
@@ -128,7 +149,7 @@ def main():
             print(f"created policy pk={policy['pk']}")
         else:
             print(f"reusing policy pk={policy['pk']}")
-        target = f"provider/{provider['pk']}"
+        target = app["pbm_uuid"]
         bound = any(
             b.get("target") == target and b.get("policy") == policy["pk"]
             for b in list_all("/policies/bindings/")
@@ -147,7 +168,7 @@ def main():
         print(f"WARNING: group {GROUP!r} not found — provider allows any authenticated user. "
               "Create the group and re-run to restrict access.")
 
-    # 3. Attach provider to the auto-created embedded outpost.
+    # 4. Attach provider to the auto-created embedded outpost.
     outpost = find_by_name("/outposts/instances/", EMBEDDED_OUTPOST_NAME)
     if not outpost:
         raise SystemExit(f"embedded outpost {EMBEDDED_OUTPOST_NAME!r} not found — "

@@ -376,7 +376,7 @@ bardi.ch:8384 {
 	handle @code_internal {
 		forward_auth 127.0.0.1:19000 {
 			uri /outpost.goauthentik.io/auth/caddy
-			header X-Forwarded-Uri {http.request.uri}
+			header_up X-Forwarded-Uri {http.request.uri}
 			copy_headers X-Authentik-Email X-Authentik-Name X-Authentik-Groups X-Authentik-Uid X-Authentik-Jwt
 		}
 		reverse_proxy 127.0.0.1:18080 {
