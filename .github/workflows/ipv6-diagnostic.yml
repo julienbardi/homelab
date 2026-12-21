@@ -1,5 +1,14 @@
 name: IPv6 Exposure Diagnostic
 
+# Manual external IPv6 TCP exposure diagnostic.
+#
+# GitHub-hosted runners have no IPv6 egress (errno=101 probing
+# 2606:4700:4700::1111:443 on a bare runner), so this workflow installs
+# Cloudflare WARP first, verifies IPv6 egress, then probes bardi.ch
+# over IPv6. Same WARP pattern as udp-exposure-ipv6-warp.yml.
+# A failed WARP connection or missing IPv6 egress fails the workflow
+# explicitly -- it is never reported as PASS.
+
 on:
   workflow_dispatch:
 
@@ -9,9 +18,63 @@ permissions:
 jobs:
   ipv6-diagnostic:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     steps:
+      - name: Install Cloudflare WARP
+        run: |
+          set -euo pipefail
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg \
+            | sudo gpg --yes --dearmor \
+              --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" \
+            | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update
+          sudo apt-get install -y cloudflare-warp
+          warp-cli --version
+
+      - name: Register and connect WARP
+        run: |
+          set -euo pipefail
+          sudo warp-cli --accept-tos registration new
+          sudo warp-cli --accept-tos tunnel protocol set WireGuard
+          sudo warp-cli --accept-tos mode warp+doh
+          sudo warp-cli --accept-tos connect
+          # warp-cli status also requires --accept-tos in this version;
+          # without it the poll loop never sees "connected" and the
+          # final status exits 1 (observed in run 50710780196).
+          # Match the exact "Status update: Connected" line: a loose
+          # 'connected' match can pass while the tunnel is still
+          # "Connecting", and the next step then fails on DNS
+          # resolution (observed in run 50711265388).
+          connected=0
+          for _ in $(seq 1 24); do
+            if sudo warp-cli --accept-tos status 2>/dev/null | grep -q '^Status update: Connected'; then
+              connected=1
+              break
+            fi
+            sleep 5
+          done
+          sudo warp-cli --accept-tos status
+          if [ "$connected" -ne 1 ]; then
+            echo "WARP did not reach Connected state" >&2
+            exit 1
+          fi
+
+      - name: Verify WARP IPv6 egress
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | tee /tmp/warp-trace.txt
+          grep -q '^warp=on' /tmp/warp-trace.txt
+          # Do not require an '^ipv6=' line: the trace may omit it even
+          # when egress is IPv6 (run 50711881977: ip=2a09:... warp=on,
+          # no ipv6= line). The authoritative evidence is that ip= is
+          # an IPv6 address (contains ':').
+          if ! grep -Eq '^ip=[0-9a-fA-F]*:[0-9a-fA-F:]*$' /tmp/warp-trace.txt; then
+            echo "WARP egress ip= is not an IPv6 address" >&2
+            exit 1
+          fi
+
       - name: Test external IPv6 connectivity and exposure
         shell: bash
         run: |
@@ -90,3 +153,7 @@ jobs:
 
           print("PASS: TCP 80/443 are reachable; TCP 22/8006 remain closed.")
           PY
+
+      - name: Disconnect WARP
+        if: always()
+        run: sudo warp-cli --accept-tos disconnect || true
