@@ -53,6 +53,10 @@ address=/netbird.bardi.ch/fd89:7a3b:42c0::4
 address=/auth.bardi.ch/10.89.12.4
 address=/auth.bardi.ch/fd89:7a3b:42c0::4
 
+# code-server via NAS Caddy (HTTPS + authentik forward-auth, internal only)
+address=/code.bardi.ch/10.89.12.4
+address=/code.bardi.ch/fd89:7a3b:42c0::4
+
 # DERP relay via NAS Caddy
 address=/derp.bardi.ch/10.89.12.4
 address=/derp.bardi.ch/fd89:7a3b:42c0::4
