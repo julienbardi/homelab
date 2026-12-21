@@ -23,7 +23,7 @@ def read_json(path):
         return json.load(stream)
 
 
-def validate_provider(provider, source=False):
+def validate_provider(provider, source=False, allow_empty_models=False):
     if not isinstance(provider, dict):
         fail("Provider must be an object")
 
@@ -39,7 +39,7 @@ def validate_provider(provider, source=False):
 
     models = provider.get("models")
 
-    if not isinstance(models, list) or not models:
+    if not isinstance(models, list) or (not models and not allow_empty_models):
         fail(f"{name}: models must be a nonempty array")
 
     ids = set()
@@ -96,7 +96,29 @@ def validate_provider(provider, source=False):
             fail(f"{name}: missing valid secret reference")
 
 
-def validate_document(document, source=False):
+def drop_ui_placeholders(document):
+    """Drop blank placeholder models the UI writes when editing a provider.
+
+    The Manage Language Models UI replaces a provider's models with a
+    single empty entry (id/name/url "") while the API key is being
+    edited. Such entries are not real models; the merge below replaces
+    managed providers' models from the repository source anyway, so
+    dropping them here lets the merge proceed instead of failing
+    validation on the placeholder.
+    """
+    for provider in document:
+        if not isinstance(provider, dict):
+            continue
+        models = provider.get("models")
+        if isinstance(models, list):
+            provider["models"] = [
+                model for model in models
+                if isinstance(model, dict) and model.get("id")
+            ]
+    return document
+
+
+def validate_document(document, source=False, allow_empty_models=False):
     if not isinstance(document, list):
         fail("Configuration root must be an array")
 
@@ -117,7 +139,9 @@ def validate_document(document, source=False):
         names.add(name)
 
         if source or provider.get("vendor") == "customendpoint":
-            validate_provider(provider, source=source)
+            validate_provider(
+                provider, source=source, allow_empty_models=allow_empty_models
+            )
 
 
 def model_ids(provider):
@@ -279,7 +303,10 @@ def main():
     destination = read_json(args.destination)
 
     validate_document(source, source=True)
-    validate_document(destination)
+    # Tolerate UI placeholder models in the live file; merge() rebuilds
+    # managed providers' models from the source.
+    drop_ui_placeholders(destination)
+    validate_document(destination, allow_empty_models=True)
 
     result = merge(source, destination)
 
