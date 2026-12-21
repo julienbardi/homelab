@@ -50,6 +50,34 @@ PASS (filtered), explicitly not proof of closure. Exit-code
 precedence is FAIL > INCONCLUSIVE > PASS. A missing IPv6 route or
 failed WARP connection is a workflow failure, never a PASS.
 
+### What UDP 53 results mean
+
+The probe sends one DNS A query for `bardi.ch` (query ID `0x1234`)
+and classifies the outcome in `check_closed`
+(`scripts/udp-exposure-check.py`):
+
+| Outcome | Verdict | Meaning |
+|---------|---------|---------|
+| ICMP port-unreachable (`ConnectionRefusedError`) | PASS | The host actively rejected the datagram: the port is closed. The only outcome that proves closure. |
+| Silence (no datagram within `--timeout`, default 5 s) | PASS | Filtered/no response. A firewall dropped the query or the response, or the service is slow/unreachable. **Not proof of closure** — a filtered port and a closed port are indistinguishable from outside. |
+| Valid DNS response (echoes query ID, QR flag set, `qdcount >= 1`) | FAIL | A publicly accessible DNS service answered. This is the exposure the check exists to catch. |
+| Any other datagram (wrong ID, QR unset, malformed) | INCONCLUSIVE | Something answered, but it was not a valid DNS response to this query. Not counted as exposure, not counted as safe. |
+| Probe error (e.g. `OSError` other than timeout/refused) | INCONCLUSIVE | The probe itself failed; no conclusion about exposure. |
+
+Notes:
+
+- "PASS" for UDP 53 means only *no publicly accessible DNS service
+  answered this probe*. It does not mean the port is closed, and it
+  does not cover other DNS ports (e.g. 853/DoT, 443/DoH) or other
+  query types.
+- Silence is the expected result for `bardi.ch` (observed in runs
+  `50714330481` and `50716887783`): the firewall drops unsolicited
+  UDP 53 rather than rejecting it, so no ICMP unreachable is seen.
+- A single probe per address per run is used; a transient packet
+  loss can turn a real response into a silence PASS. The hourly
+  schedule mitigates this by trending over time rather than relying
+  on one run.
+
 ## Limitations
 
 - GitHub Actions cron is best-effort: scheduled runs may be delayed
@@ -57,7 +85,8 @@ failed WARP connection is a workflow failure, never a PASS.
 - WARP egress depends on Cloudflare's service; a WARP outage fails
   the IPv6 workflow without implying anything about `bardi.ch`.
 - UDP 53 silence proves only that no service answered within the
-  timeout, not that the port is closed.
+  timeout, not that the port is closed (see "What UDP 53 results
+  mean" above).
 
 ## Alternative: external host with UptimeRobot heartbeat
 
