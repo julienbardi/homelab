@@ -13,7 +13,7 @@ authentik-config-check: secrets-ready
 		$(COMPOSE_AUTHENTIK) config --quiet; \
 	)
 
-.PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs authentik-code-server
+.PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs authentik-code-server authentik-open-webui
 
 authentik-deploy: secrets-ready
 	@$(call verbose_echo,🚀 Deploying Authentik...)
@@ -44,6 +44,18 @@ authentik-code-server: secrets-ready
 	@$(call WITH_SECRETS, \
 		export AUTHENTIK_API_TOKEN="$$authentik_api_token"; \
 		python3 $(REPO_ROOT)/scripts/authentik-code-server.py; \
+	)
+
+# Provision authentik proxy provider + embedded outpost gating
+# https://llm.bardi.ch (Caddy forward_auth -> 127.0.0.1:19000).
+# Requires `authentik_api_token` in secrets.enc.yaml (admin API token)
+# and a group named `llm` (required: provisioning aborts before
+# any mutation if the group is absent).
+# Idempotent. Run after authentik-deploy and before/after deploy-nas-caddyfile.
+authentik-open-webui: secrets-ready
+	@$(call WITH_SECRETS, \
+		export AUTHENTIK_API_TOKEN="$$authentik_api_token"; \
+		python3 $(REPO_ROOT)/scripts/authentik-open-webui.py; \
 	)
 
 .PHONY: authentik-version
