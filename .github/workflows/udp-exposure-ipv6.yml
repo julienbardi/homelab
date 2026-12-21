@@ -1,0 +1,40 @@
+name: UDP Exposure (IPv6)
+
+# GitHub-hosted runners have no IPv6 egress (confirmed: errno=101 in
+# ipv6-diagnostic runs), so this job runs only on a self-hosted runner
+# with a public IPv6 address. Register the runner with label
+# `ipv6-probe` (see docs/udp-exposure-ipv6.md). Until such a runner
+# exists, this workflow is intentionally dormant: it never runs on
+# ubuntu-latest and never reports a false INCONCLUSIVE.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/udp-exposure-ipv6.yml'
+      - 'scripts/udp-exposure-check.py'
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: udp-exposure-ipv6
+  cancel-in-progress: false
+
+jobs:
+  udp-exposure-ipv6:
+    name: UDP 3478 open / UDP 53 inaccessible (IPv6)
+    runs-on: [self-hosted, ipv6-probe]
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Probe public UDP endpoints over IPv6
+        env:
+          TARGET_HOST: bardi.ch
+        run: python3 scripts/udp-exposure-check.py --families ipv6 --timeout 5
