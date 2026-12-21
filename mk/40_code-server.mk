@@ -61,7 +61,7 @@ $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(IN
 		'[Service]' \
 		'ExecStart=' \
 		'ExecStart=/usr/bin/code-server --config $(CODE_SERVER_CONFIG_DST)' > "$$tmp_override"; \
-	$(run_as_root) install -d -m 0755 "$(CODE_SERVER_SYSTEMD_DIR)" && install -m 644 "$$tmp_override" "$(CODE_SERVER_SYSTEMD_OVERRIDE).new"; \
+	$(run_as_root) install -d -m 0755 "$(CODE_SERVER_SYSTEMD_DIR)" && $(run_as_root) install -m 644 "$$tmp_override" "$(CODE_SERVER_SYSTEMD_OVERRIDE).new"; \
 	rm -f "$$tmp_override"
 
 	@$(run_as_root) sh -eu -c '\
