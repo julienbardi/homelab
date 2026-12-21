@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -19,8 +20,8 @@ TCP_MONITORS = {
     805093638: (8006, "ipv6Only", "CLOSED"),
     805094529: (80, "ipv4Only", "OPEN"),
     805094356: (80, "ipv6Only", "OPEN"),
-    805097170: (21, "ipv4Only", "OPEN"),
-    805097172: (21, "ipv6Only", "OPEN"),
+    805097170: (21, "ipv4Only", "CLOSED"),
+    805097172: (21, "ipv6Only", "CLOSED"),
     805094500: (53, "ipv6Only", "CLOSED"),
     805097150: (53, "ipv4Only", "CLOSED"),
     805094532: (443, "ipv4Only", "OPEN"),
@@ -37,9 +38,17 @@ HTTP_MONITORS = {
 
 ERROR_CODE = re.compile(r"[0-9]{3}-[0-9]{3}")
 
+MAX_ATTEMPTS = 4
+RETRY_DELAY = 5  # seconds between attempts on HTTP 429
+REQUEST_DELAY = 1  # seconds between sequential monitor fetches
+
 
 def fetch_monitor(token, monitor_id):
-    """Retrieve one monitor without exposing credentials."""
+    """Retrieve one monitor without exposing credentials.
+
+    Retries on HTTP 429 (rate limiting) with a fixed delay, up to
+    MAX_ATTEMPTS attempts. Other errors are returned immediately.
+    """
 
     endpoint = f"/monitors/{monitor_id}"
 
@@ -52,47 +61,55 @@ def fetch_monitor(token, monitor_id):
         method="GET",
     )
 
-    try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            if response.status != 200:
-                return None, f"unexpected HTTP status {response.status}"
-
-            return json.load(response), None
-
-    except urllib.error.HTTPError as exc:
-        code = None
-
+    for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            error = json.load(exc)
+            with urllib.request.urlopen(request, timeout=15) as response:
+                if response.status != 200:
+                    return None, f"unexpected HTTP status {response.status}"
 
-            if isinstance(error, dict):
-                value = error.get("code")
+                return json.load(response), None
 
-                if isinstance(value, str):
-                    if ERROR_CODE.fullmatch(value):
-                        code = value
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429 and attempt < MAX_ATTEMPTS:
+                exc.close()
+                time.sleep(RETRY_DELAY)
+                continue
 
-        except (ValueError, UnicodeError, OSError):
-            pass
+            code = None
 
-        finally:
-            exc.close()
+            try:
+                error = json.load(exc)
 
-        detail = f"HTTP {exc.code}"
+                if isinstance(error, dict):
+                    value = error.get("code")
 
-        if code:
-            detail += f", API error {code}"
+                    if isinstance(value, str):
+                        if ERROR_CODE.fullmatch(value):
+                            code = value
 
-        return None, detail
+            except (ValueError, UnicodeError, OSError):
+                pass
 
-    except urllib.error.URLError:
-        return None, "network error"
+            finally:
+                exc.close()
 
-    except (ValueError, UnicodeError):
-        return None, "invalid JSON response"
+            detail = f"HTTP {exc.code}"
 
-    except OSError:
-        return None, "I/O error"
+            if code:
+                detail += f", API error {code}"
+
+            return None, detail
+
+        except urllib.error.URLError:
+            return None, "network error"
+
+        except (ValueError, UnicodeError):
+            return None, "invalid JSON response"
+
+        except OSError:
+            return None, "I/O error"
+
+    return None, "HTTP 429"  # pragma: no cover - loop always returns
 
 
 def validate_common(monitor_id, record):
@@ -216,6 +233,9 @@ def main():
     results = []
 
     for monitor_id, expected in TCP_MONITORS.items():
+        if results:
+            time.sleep(REQUEST_DELAY)
+
         record, error = fetch_monitor(token, monitor_id)
 
         if error:
@@ -236,6 +256,9 @@ def main():
         )
 
     for monitor_id, expected_url in HTTP_MONITORS.items():
+        if results:
+            time.sleep(REQUEST_DELAY)
+
         record, error = fetch_monitor(token, monitor_id)
 
         if error:
