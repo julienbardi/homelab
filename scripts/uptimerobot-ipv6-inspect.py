@@ -38,8 +38,8 @@ HTTP_MONITORS = {
 
 ERROR_CODE = re.compile(r"[0-9]{3}-[0-9]{3}")
 
-MAX_ATTEMPTS = 4
-RETRY_DELAY = 5  # seconds between attempts on HTTP 429
+MAX_ATTEMPTS = 5
+RETRY_DELAY = 15  # seconds between attempts on HTTP 429
 REQUEST_DELAY = 1  # seconds between sequential monitor fetches
 
 
