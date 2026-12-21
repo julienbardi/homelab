@@ -140,13 +140,20 @@ def main():
     group = next((g for g in groups if g["name"] == GROUP), None)
     if group:
         policy_name = f"{PROVIDER_NAME} - group membership"
+        # Group.is_member(user) is a method on Group, not User; use
+        # User.all_groups() (recursive, includes ancestors) instead.
+        expression = f'return request.user.all_groups().filter(pk="{group["pk"]}",).exists()'
         policy = find_by_name("/policies/expression/", policy_name)
         if not policy:
             policy = api("POST", "/policies/expression/", {
                 "name": policy_name,
-                "expression": f'return request.user.is_member("{group["pk"]}")',
+                "expression": expression,
             })
             print(f"created policy pk={policy['pk']}")
+        elif policy.get("expression") != expression:
+            policy = api("PATCH", f"/policies/expression/{policy['pk']}/",
+                         {"expression": expression})
+            print(f"updated policy pk={policy['pk']} expression")
         else:
             print(f"reusing policy pk={policy['pk']}")
         target = app["pbm_uuid"]
