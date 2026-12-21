@@ -66,13 +66,23 @@ jobs:
           # warp-cli status also requires --accept-tos in this version;
           # without it the poll loop never sees "connected" and the
           # final status exits 1 (observed in run 50710780196).
-          for _ in $(seq 1 12); do
-            if sudo warp-cli --accept-tos status 2>/dev/null | grep -qi 'connected'; then
+          # Match the exact "Status update: Connected" line: a loose
+          # 'connected' match can pass while the tunnel is still
+          # "Connecting", and the next step then fails on DNS
+          # resolution (observed in run 50711265388).
+          connected=0
+          for _ in $(seq 1 24); do
+            if sudo warp-cli --accept-tos status 2>/dev/null | grep -q '^Status update: Connected'; then
+              connected=1
               break
             fi
             sleep 5
           done
           sudo warp-cli --accept-tos status
+          if [ "$connected" -ne 1 ]; then
+            echo "WARP did not reach Connected state" >&2
+            exit 1
+          fi
 
       - name: Verify WARP IPv6 egress
         run: |
@@ -89,4 +99,4 @@ jobs:
 
       - name: Disconnect WARP
         if: always()
-        run: sudo warp-cli disconnect || true
+        run: sudo warp-cli --accept-tos disconnect || true
