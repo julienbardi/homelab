@@ -78,6 +78,29 @@ class Port21ExpectationTests(unittest.TestCase):
             self.assertEqual(result, "PASS")
 
 
+class Port3478AlertConditionTests(unittest.TestCase):
+    def test_3478_monitors_ignore_alert_condition(self):
+        for monitor_id in (805097210, 805097215):
+            expected = inspect.TCP_MONITORS[monitor_id]
+            record = port_record(monitor_id, expected)
+            record["portAlertCondition"] = "OPEN"  # any value
+            result, _ = inspect.validate_port(
+                monitor_id, record, expected
+            )
+            self.assertEqual(result, "PASS")
+
+    def test_other_ports_still_enforce_alert_condition(self):
+        monitor_id = 805094529  # TCP 80 ipv4Only, expected OPEN
+        expected = inspect.TCP_MONITORS[monitor_id]
+        record = port_record(monitor_id, expected)
+        record["portAlertCondition"] = "OPEN"  # wrong: expected CLOSED
+        result, reason = inspect.validate_port(
+            monitor_id, record, expected
+        )
+        self.assertEqual(result, "INCONCLUSIVE")
+        self.assertEqual(reason, "alert condition mismatch")
+
+
 class FetchMonitorRetryTests(unittest.TestCase):
     def test_429_then_success_retries(self):
         payload = {"id": 805097073}
