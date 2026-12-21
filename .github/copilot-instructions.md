@@ -1,5 +1,5 @@
 Repository Rule File
-Path: .continue/rules/homelab.md
+Path: .github/copilot-instructions.md
 
 # Homelab Repository Rules
 
