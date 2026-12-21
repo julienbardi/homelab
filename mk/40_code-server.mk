@@ -10,7 +10,10 @@ VSCODE_SERVER_ROOT_DIR := /root/.vscode-server
 	code-server-ensure-running \
 	code-server
 
-CODE_SERVER_BIND_ADDR := 0.0.0.0
+# Loopback only: Caddy (config/caddy/Caddyfile, code.bardi.ch) is the
+# sole entry point and enforces authentik forward-auth + HTTPS. Binding
+# 0.0.0.0 with `auth: none` exposed an unauthenticated editor on the LAN.
+CODE_SERVER_BIND_ADDR := 127.0.0.1
 CODE_SERVER_PORT := 18080
 
 CODE_SERVER_CONFIG_DST := $(HOME)/.config/code-server/config.yaml
@@ -39,6 +42,8 @@ $(CODE_SERVER_CONFIG_DST): |  $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 
 	@install -d -m 0700 "$(dir $(CODE_SERVER_CONFIG_DST))"
 
+	# auth: none is safe ONLY because bind-addr is loopback and Caddy
+	# forward-auth (authentik) gates code.bardi.ch. Never widen bind-addr.
 	@tmp="$$(mktemp)"; \
 	printf '%s\n' \
 		"bind-addr: $(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT)" \

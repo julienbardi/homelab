@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Provision authentik proxy provider for code-server (forward-auth).
+
+Written against authentik 2026.11 API (verified via /api/v3/schema/):
+  - Flows:        GET /flows/instances/  (slug query param; flow refs are slugs)
+  - Proxy provider: /providers/proxy/    (mode=forward_single; internal_host
+                                          is exclusive with forward mode)
+  - Outposts:     /outposts/instances/   (types: proxy/ldap/radius/rac only;
+                                          the embedded outpost is auto-created
+                                          and must be attached to, not created)
+  - Policies:     /policies/expression/ + /policies/bindings/
+                  (target format: "provider/<pk>", order is required)
+
+Idempotent: re-running updates the existing provider in place (matched by
+name) and re-attaches it to the embedded outpost.
+
+Prerequisites (one-time, manual):
+  1. Service account `svc-code-server` in Authentik-Admins, with an API
+     token stored in secrets.enc.yaml as `authentik_api_token`
+     (via `make secrets-edit`).
+  2. Group `code-server` containing the human users allowed to edit code.
+     (If absent, the provider allows any authenticated user.)
+
+Usage (via make, which injects secrets):
+  make authentik-code-server
+
+Env:
+  AUTHENTIK_API_TOKEN  required
+  AUTHENTIK_BASE_URL   default http://127.0.0.1:19000
+  CODE_SERVER_GROUP    default code-server
+  CODE_SERVER_DOMAIN   default code.bardi.ch
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("AUTHENTIK_BASE_URL", "http://127.0.0.1:19000").rstrip("/")
+TOKEN = os.environ.get("AUTHENTIK_API_TOKEN", "")
+DOMAIN = os.environ.get("CODE_SERVER_DOMAIN", "code.bardi.ch")
+GROUP = os.environ.get("CODE_SERVER_GROUP", "code-server")
+PROVIDER_NAME = f"code-server ({DOMAIN})"
+EMBEDDED_OUTPOST_NAME = "authentik Embedded Outpost"
+
+
+def api(method, path, body=None):
+    req = urllib.request.Request(
+        f"{BASE}/api/v3{path}",
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={
+            "Authorization": f"Bearer {TOKEN}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"{method} {path} -> HTTP {e.code}: {e.read().decode(errors='replace')[:500]}")
+
+
+def list_all(path, params=None):
+    """Paginate a list endpoint; return all results."""
+    results, page = [], 1
+    while True:
+        qs = dict(params or {}, page=page, page_size=100)
+        data = api("GET", f"{path}?{urllib.parse.urlencode(qs)}")
+        results.extend(data.get("results", []))
+        if not data.get("next"):
+            return results
+        page += 1
+
+
+def find_by_name(path, name, params=None):
+    return next((i for i in list_all(path, params) if i.get("name") == name), None)
+
+
+def flow_pk(slug):
+    """Resolve a flow by slug; return its pk (provider refs use UUIDs)."""
+    flows = list_all("/flows/instances/", {"slug": slug})
+    if not flows:
+        raise SystemExit(f"flow not found: {slug}")
+    return flows[0]["pk"]
+
+
+def main():
+    if not TOKEN:
+        raise SystemExit("AUTHENTIK_API_TOKEN not set (add authentik_api_token to secrets.enc.yaml)")
+
+    # 1. Proxy provider (forward-auth / Caddy mode). No internal_host:
+    #    it is exclusive with forward_single.
+    payload = {
+        "name": PROVIDER_NAME,
+        "authorization_flow": flow_pk("default-authentication-flow"),
+        "invalidation_flow": flow_pk("default-invalidation-flow"),
+        "external_host": f"https://{DOMAIN}",
+        "mode": "forward_single",
+        "skip_path_regex": "",
+        "basic_auth_enabled": False,
+        "access_token_validity": "hours=12",
+        "refresh_token_validity": "days=30",
+    }
+    existing = find_by_name("/providers/proxy/", PROVIDER_NAME)
+    if existing:
+        provider = api("PATCH", f"/providers/proxy/{existing['pk']}/", payload)
+        print(f"updated provider pk={provider['pk']}")
+    else:
+        provider = api("POST", "/providers/proxy/", payload)
+        print(f"created provider pk={provider['pk']}")
+
+    # 2. Access policy: only members of CODE_SERVER_GROUP.
+    #    Skip gracefully if the group does not exist yet.
+    groups = list_all("/core/groups/", {"search": GROUP})
+    group = next((g for g in groups if g["name"] == GROUP), None)
+    if group:
+        policy_name = f"{PROVIDER_NAME} - group membership"
+        policy = find_by_name("/policies/expression/", policy_name)
+        if not policy:
+            policy = api("POST", "/policies/expression/", {
+                "name": policy_name,
+                "expression": f'return request.user.is_member("{group["pk"]}")',
+            })
+            print(f"created policy pk={policy['pk']}")
+        else:
+            print(f"reusing policy pk={policy['pk']}")
+        target = f"provider/{provider['pk']}"
+        bound = any(
+            b.get("target") == target and b.get("policy") == policy["pk"]
+            for b in list_all("/policies/bindings/")
+        )
+        if not bound:
+            api("POST", "/policies/bindings/", {
+                "target": target,
+                "policy": policy["pk"],
+                "order": 0,
+                "enabled": True,
+            })
+            print("access policy bound")
+        else:
+            print("access policy already bound")
+    else:
+        print(f"WARNING: group {GROUP!r} not found — provider allows any authenticated user. "
+              "Create the group and re-run to restrict access.")
+
+    # 3. Attach provider to the auto-created embedded outpost.
+    outpost = find_by_name("/outposts/instances/", EMBEDDED_OUTPOST_NAME)
+    if not outpost:
+        raise SystemExit(f"embedded outpost {EMBEDDED_OUTPOST_NAME!r} not found — "
+                         "is the authentik server running?")
+    providers = list(outpost.get("providers", []))
+    if provider["pk"] not in providers:
+        providers.append(provider["pk"])
+        api("PATCH", f"/outposts/instances/{outpost['pk']}/", {"providers": providers})
+        print(f"attached provider to embedded outpost pk={outpost['pk']}")
+    else:
+        print("provider already attached to embedded outpost")
+
+    print(f"OK: https://{DOMAIN} is gated by authentik (forward_auth -> {BASE}/outpost.goauthentik.io/auth/caddy)")
+
+
+if __name__ == "__main__":
+    main()

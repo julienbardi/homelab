@@ -5,7 +5,15 @@ AUTHENTIK_COMPOSE_FILE := $(AUTHENTIK_DIR)/docker-compose.yml
 
 COMPOSE_AUTHENTIK := docker compose -f $(AUTHENTIK_COMPOSE_FILE)
 
-.PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs
+.PHONY: authentik-config-check
+authentik-config-check: secrets-ready
+	@$(call WITH_SECRETS, \
+		test -n "$$AUTHENTIK_SECRET_KEY" || exit 1; \
+		test -n "$$AUTHENTIK_POSTGRES_PASSWORD" || exit 1; \
+		$(COMPOSE_AUTHENTIK) config --quiet; \
+	)
+
+.PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs authentik-code-server
 
 authentik-deploy: secrets-ready
 	@$(call verbose_echo,🚀 Deploying Authentik...)
@@ -25,6 +33,17 @@ authentik-restart:
 
 authentik-logs:
 	$(COMPOSE_AUTHENTIK) logs -f
+
+# Provision authentik proxy provider + embedded outpost gating
+# https://code.bardi.ch (Caddy forward_auth -> 127.0.0.1:19000).
+# Requires `authentik_api_token` in secrets.enc.yaml (admin API token)
+# and, for group restriction, a group named `code-server`.
+# Idempotent. Run after authentik-deploy and before/after deploy-nas-caddyfile.
+authentik-code-server: secrets-ready
+	@$(call WITH_SECRETS, \
+		export AUTHENTIK_API_TOKEN="$$authentik_api_token"; \
+		python3 $(REPO_ROOT)/scripts/authentik-code-server.py; \
+	)
 
 .PHONY: authentik-version
 authentik-version:

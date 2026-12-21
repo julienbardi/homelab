@@ -295,6 +295,7 @@ iSCSI:
 - `make install-systemd` / `enable-systemd` / `verify-systemd` / `uninstall-systemd`
 - `make install-router-prefix-watchdog` / `install-nas-prefix-watchdog` — Prefix-change watchdogs (systemd)
 - `make code-server-update` / `code-server-install` / `code-server-enable` / `code-server-ensure-running`
+- code-server is loopback-only (`127.0.0.1:18080`, `auth: none`); access via `https://code.bardi.ch` (Caddy `:443`, wildcard ECC cert) gated by authentik forward-auth. Provision with `make authentik-code-server` (needs `authentik_api_token` secret + `code-server` group), then `make deploy-nas-caddyfile deploy-unbound code-server-ensure-running`. Do not re-expose `:18080`.
 
 ## Status & observability
 
