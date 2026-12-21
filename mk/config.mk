@@ -12,6 +12,7 @@ export LAN_AC86U        := 10.89.12.6
 export LAN_HUB01        := 10.89.12.11
 export LAN_NETBIRD_EXIT := 10.89.12.20
 export LAN_IMMICH       := 10.89.12.25
+export LAN_OPEN_WEBUI   := 10.89.12.26
 export LAN_DEBIAN       := 10.89.12.160
 
 # IPv6 ULA Topology (authoritative)
@@ -25,6 +26,7 @@ export LAN6_RASPBERRYPI  := fd89:7a3b:42c0::5
 export LAN6_AC86U        := fd89:7a3b:42c0::6
 export LAN6_NETBIRD_EXIT := fd89:7a3b:42c0::20
 export LAN6_IMMICH       := fd89:7a3b:42c0::25
+export LAN6_OPEN_WEBUI   := fd89:7a3b:42c0::26
 
 # IPv6 policy target
 export LAN6_PREFIX_LEN     := 48

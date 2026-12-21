@@ -285,6 +285,12 @@ Jellyfin (CT224):
 - `jellyfin-gpu-configure` / `jellyfin-gpu-verify` — Intel QSV scaffold
 - `jellyfin-media-acl-configure` / `jellyfin-media-acl-verify` / `jellyfin-media-acl-converge`
 
+Open WebUI (CT226, `https://llm.bardi.ch` — chat UI for the LM Studio instance on the Windows host):
+- `open-webui-ct-create` / `open-webui-docker-install` / `deploy-open-webui-config`
+- `open-webui-deploy` / `open-webui-verify` / `open-webui-status` / `open-webui-upgrade`
+- `open-webui-logs` / `open-webui-follow`
+- Access via Caddy `:443` gated by authentik forward-auth. Provision with `make authentik-open-webui` (needs `authentik_api_token` secret + `llm` group), then `make deploy-nas-caddyfile deploy-unbound open-webui-deploy`. Requires `open_webui_secret_key` in SOPS (`make secrets-edit`).
+
 iSCSI:
 - `iscsi-game-drive` — Converge target (ZVOL, backstore, portal, ACL)
 - `iscsi-check` / `iscsi-status` / `iscsi-remove` (⚠️ destructive)

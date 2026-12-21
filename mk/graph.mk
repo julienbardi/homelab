@@ -113,6 +113,7 @@ include $(REPO_ROOT)/mk/85_jellyfin.mk
 include $(REPO_ROOT)/mk/85_monitoring.mk
 include $(REPO_ROOT)/mk/85_tailscaled.mk
 include $(REPO_ROOT)/mk/85_lmstudio-windows.mk
+include $(REPO_ROOT)/mk/85_open-webui.mk
 include $(REPO_ROOT)/mk/90_dns-health.mk
 include $(REPO_ROOT)/mk/90_help.mk
 include $(REPO_ROOT)/mk/90_converge.mk
@@ -259,6 +260,7 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			netbird-deploy \
 			immich-deploy \
 			jellyfin-deploy \
+			open-webui-deploy \
 			iscsi-game-drive
 service-phase: wg-network-phase
 

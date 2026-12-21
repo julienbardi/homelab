@@ -1,0 +1,25 @@
+# /opt/open-webui/docker-compose.yml
+# Generated from homelab repository.
+# Source: open-webui/docker-compose.yml.in
+# DO NOT EDIT LOCALLY.
+# Edit the version in git and redeploy using:
+#   make homelab-all
+
+name: open-webui
+
+services:
+  open-webui:
+    container_name: open-webui
+    image: ghcr.io/open-webui/open-webui
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - /srv/open-webui/data:/app/backend/data
+    # Bind ONLY to the ULA and the LAN v4 the Caddy proxy lives on. Never
+    # publish on 0.0.0.0/[::]: a delegated GUA would make Open WebUI
+    # directly routable from the WAN, bypassing Caddy TLS + llm_denied ACL
+    # and the authentik forward-auth gate.
+    ports:
+      - '10.89.12.26:8080:8080'
+      - '[fd89:7a3b:42c0::26]:8080:8080'

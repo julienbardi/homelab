@@ -23,7 +23,7 @@
 # :80 redirect only for known hosts; anything else gets 403 instead of
 # echoing an attacker-controlled Host header into the Location.
 :80 {
-	@known_http host bardi.ch melina.bardi.ch router.bardi.ch dns.bardi.ch vpn.bardi.ch derp.bardi.ch qnap.bardi.ch apt.bardi.ch pve.bardi.ch netbird.bardi.ch auth.bardi.ch dsm.bardi.ch immich.bardi.ch fast.bardi.ch jellyfin.bardi.ch code.bardi.ch
+	@known_http host bardi.ch melina.bardi.ch router.bardi.ch dns.bardi.ch vpn.bardi.ch derp.bardi.ch qnap.bardi.ch apt.bardi.ch pve.bardi.ch netbird.bardi.ch auth.bardi.ch dsm.bardi.ch immich.bardi.ch fast.bardi.ch jellyfin.bardi.ch code.bardi.ch llm.bardi.ch
 	redir @known_http https://{host}{uri} 308
 	respond 403
 }
@@ -399,6 +399,49 @@ bardi.ch:8384 {
 		close
 	}
 
+	# Open WebUI (chat UI for the LM Studio instance on the Windows host) —
+	# HTTPS + authentik forward-auth. Canonical wildcard ECC cert
+	# (*.bardi.ch) covers llm.bardi.ch; no per-host cert needed. The
+	# container binds only 10.89.12.26:8080 and fd89:7a3b:42c0::26:8080
+	# (mk/85_open-webui.mk) — Caddy is the sole auth gate, via the
+	# authentik embedded proxy outpost (see
+	# scripts/authentik-open-webui.py). Internal/VPN only:
+	# unauthenticated or public-WAN requests never reach Open WebUI.
+	@llm_internal {
+		host llm.bardi.ch
+		remote_ip 10.89.12.0/24
+		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 100.64.0.0/10
+	}
+	handle @llm_internal {
+		forward_auth 127.0.0.1:19000 {
+			uri /outpost.goauthentik.io/auth/caddy
+			header_up X-Forwarded-Uri {http.request.uri}
+			copy_headers X-Authentik-Email X-Authentik-Name X-Authentik-Groups X-Authentik-Uid X-Authentik-Jwt
+		}
+		reverse_proxy 10.89.12.26:8080 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Scheme https
+		}
+	}
+
+	@llm_denied {
+		host llm.bardi.ch
+		not remote_ip 10.89.12.0/24
+		not remote_ip fd89:7a3b:42c0::/64
+		not remote_ip 10.7.0.0/24
+		not remote_ip 10.101.0.0/24
+		not remote_ip fd89:7a3b:42c0::/48
+		not remote_ip 100.64.0.0/10
+	}
+	respond @llm_denied "Forbidden" 403 {
+		close
+	}
+
 	# LibreSpeed
 	#
 	# Performance note:
@@ -451,7 +494,8 @@ bardi.ch:8384 {
  immich.bardi.ch \
  fast.bardi.ch \
  jellyfin.bardi.ch \
- code.bardi.ch
+ code.bardi.ch \
+ llm.bardi.ch
 
 	respond @unknown "Not Found" 404
 }
