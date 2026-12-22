@@ -36,7 +36,7 @@ deploy-unbound-sysctl: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	if [ $$changed -eq 1 ]; then \
 		echo "🔄 sysctl config updated — reloading"; \
 		$(run_as_root) $(SYSCTL_BIN) --system >/dev/null; \
-		$(run_as_root) touch $(UNBOUND_RESTART_STAMP); \
+		$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 	fi
 
 # ------------------------------------------------------------
@@ -74,7 +74,7 @@ update-root-hints: fetch-root-hints | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
 			echo "🔄 root.hints updated — scheduling restart. ➡️ Run 'make deploy-unbound' to apply changes"; \
-			$(run_as_root) touch $(UNBOUND_RESTART_STAMP); \
+			$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 			;; \
 		*) exit "$$rc" ;; \
 	esac
@@ -111,7 +111,7 @@ deploy-unbound-config: update-root-hints deploy-unbound-local-internal | $(run_a
 	esac; \
 	if [ $$changed -eq 1 ]; then \
 		echo "🔄 unbound.conf updated — scheduling restart"; \
-		$(run_as_root) touch $(UNBOUND_RESTART_STAMP); \
+		$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 	fi
 
 deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
@@ -124,7 +124,7 @@ deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	esac; \
 	if [ $$changed -eq 1 ]; then \
 		echo "🔄 local-internal.conf updated — scheduling restart"; \
-		$(run_as_root) touch $(UNBOUND_RESTART_STAMP); \
+		$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 	fi
 
 # ------------------------------------------------------------
@@ -193,7 +193,8 @@ deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
 			echo "🔄 homelab-unbound.service unit updated — reloading systemd context"; \
-			$(run_as_root) sh -c 'systemctl daemon-reload && touch "$(UNBOUND_RESTART_STAMP)"' \
+			$(run_as_root) systemctl daemon-reload; \
+			$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 			;; \
 		*) exit "$$rc" ;; \
 	esac
