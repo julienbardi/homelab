@@ -364,6 +364,21 @@ bardi.ch:8384 {
 	# sole auth gate, via the authentik embedded proxy outpost
 	# (see scripts/authentik-code-server.py). Internal/VPN only:
 	# unauthenticated or public-WAN requests never reach code-server.
+	@code_authentik_callback {
+		host code.bardi.ch
+		path /outpost.goauthentik.io/*
+		remote_ip 10.89.12.0/24
+		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 100.64.0.0/10
+	}
+	handle @code_authentik_callback {
+		reverse_proxy 127.0.0.1:19000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
 	@code_internal {
 		host code.bardi.ch
 		remote_ip 10.89.12.0/24
@@ -376,6 +391,8 @@ bardi.ch:8384 {
 	handle @code_internal {
 		forward_auth 127.0.0.1:19000 {
 			uri /outpost.goauthentik.io/auth/caddy
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Scheme https
 			header_up X-Forwarded-Uri {http.request.uri}
 			copy_headers X-Authentik-Email X-Authentik-Name X-Authentik-Groups X-Authentik-Uid X-Authentik-Jwt
 		}
@@ -407,6 +424,21 @@ bardi.ch:8384 {
 	# authentik embedded proxy outpost (see
 	# scripts/authentik-open-webui.py). Internal/VPN only:
 	# unauthenticated or public-WAN requests never reach Open WebUI.
+	@llm_authentik_callback {
+		host llm.bardi.ch
+		path /outpost.goauthentik.io/*
+		remote_ip 10.89.12.0/24
+		remote_ip fd89:7a3b:42c0::/64
+		remote_ip 10.7.0.0/24
+		remote_ip 10.101.0.0/24
+		remote_ip fd89:7a3b:42c0::/48
+		remote_ip 100.64.0.0/10
+	}
+	handle @llm_authentik_callback {
+		reverse_proxy 127.0.0.1:19000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
 	@llm_internal {
 		host llm.bardi.ch
 		remote_ip 10.89.12.0/24
@@ -419,6 +451,8 @@ bardi.ch:8384 {
 	handle @llm_internal {
 		forward_auth 127.0.0.1:19000 {
 			uri /outpost.goauthentik.io/auth/caddy
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Scheme https
 			header_up X-Forwarded-Uri {http.request.uri}
 			copy_headers X-Authentik-Email X-Authentik-Name X-Authentik-Groups X-Authentik-Uid X-Authentik-Jwt
 		}
