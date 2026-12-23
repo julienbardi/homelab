@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+        content="Free browser-based DNS speed test. Benchmark 26+ DNS-over-HTTPS servers from your location in real time — no install, no data collected.">
+  <meta name="author" content="Silviu Stroe">
+  <title>DNS Speed Test - Find the Fastest DNS Server for Your Location</title>
+
+  <!-- Canonical -->
+  <link rel="canonical" href="https://dnsspeedtest.online/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://dnsspeedtest.online/">
+  <meta property="og:title" content="DNS Speed Test - Find Your Fastest DNS">
+  <meta property="og:description" content="Benchmark 26+ DNS-over-HTTPS servers from your browser. Free, private, no install required.">
+  <meta property="og:site_name" content="DNS Speed Test">
+  <meta property="og:image" content="https://dnsspeedtest.online/favicon/android-chrome-512x512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="DNS Speed Test - Find Your Fastest DNS">
+  <meta name="twitter:description" content="Benchmark 26+ DNS-over-HTTPS servers from your browser. Free, private, no install required.">
+  <meta name="twitter:image" content="https://dnsspeedtest.online/favicon/android-chrome-512x512.png">
+
+  <!-- Favicons -->
+  <link rel="apple-touch-icon" sizes="180x180" href="favicon/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon/favicon-16x16.png">
+  <link rel="manifest" href="favicon/site.webmanifest">
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "DNS Speed Test",
+    "url": "https://dnsspeedtest.online/",
+    "description": "Free browser-based tool that benchmarks 26+ DNS-over-HTTPS servers to find the fastest one for your location. No install, no data collected.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "All",
+    "browserRequirements": "Requires a modern browser with fetch API support",
+    "author": {
+      "@type": "Organization",
+      "name": "Brainic",
+      "url": "https://brainic.io"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "Real-time DNS-over-HTTPS benchmarking",
+      "26+ DNS servers tested",
+      "No installation required",
+      "No data collected",
+      "Customizable test hostnames",
+      "Custom DoH server support",
+      "Reliability scoring",
+      "Visual performance chart"
+    ]
+  }
+  </script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            surface: {
+              50: '#f8fafc',
+              900: '#0f172a',
+              950: '#020617',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body { font-feature-settings: 'kern' 1; -webkit-font-smoothing: antialiased; }
+
+    .tabnum { font-variant-numeric: tabular-nums; }
+
+    /* Progress bar fill */
+    #progressFill { transition: width 0.4s ease-out; }
+
+    /* Table row entrance */
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .row-enter { animation: rowIn 0.25s ease-out both; }
+
+    /* Drawer */
+    #settingsDrawer { margin: 0 0 0 auto; border: 0; padding: 0; height: 100dvh; max-height: none; max-width: 100%; }
+    #settingsDrawer[open] { display: flex; }
+    #settingsDrawer::backdrop { background: rgba(0, 0, 0, 0.4); }
+
+    /* Toast */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translate(-50%, 0); }
+      to { opacity: 0; transform: translate(-50%, 12px); }
+    }
+    .toast-enter { animation: toastIn 0.25s ease-out both; }
+    .toast-exit { animation: toastOut 0.2s ease-in both; }
+
+    /* Sort header hover */
+    th[data-sortable] { user-select: none; }
+    th[data-sortable]:hover { background: rgba(0,0,0,0.04); }
+    .dark th[data-sortable]:hover { background: rgba(255,255,255,0.04); }
+
+    /* Performance border accents */
+    .perf-border { border-left: 3px solid transparent; }
+
+    /* Expand indicator */
+    .expand-chevron { transition: transform 0.2s ease; }
+    .row-expanded .expand-chevron { transform: rotate(90deg); }
+
+    /* Keep details within the viewport while the summary table scrolls. */
+    .dns-details { max-width: calc(100vw - 4.25rem); }
+    .hostname-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem 0.75rem; align-items: center; padding: 0.375rem 0; }
+    .hostname-label { overflow-wrap: anywhere; }
+    .hostname-track { grid-column: 1 / -1; height: 0.75rem; border-radius: 9999px; overflow: hidden; }
+    .hostname-fill { height: 100%; border-radius: inherit; }
+    @media (min-width: 640px) {
+      .hostname-result { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto; }
+      .hostname-track { grid-column: 2; grid-row: 1; }
+      .hostname-value { grid-column: 3; grid-row: 1; text-align: right; }
+    }
+
+    /* Results fade in */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.4s ease-out both; }
+
+    /* Scrollbar for drawer */
+    .drawer-scroll::-webkit-scrollbar { width: 5px; }
+    .drawer-scroll::-webkit-scrollbar-track { background: transparent; }
+    .drawer-scroll::-webkit-scrollbar-thumb { background: #64748b; border-radius: 3px; }
+    .dark .drawer-scroll::-webkit-scrollbar-thumb { background: #475569; }
+
+    /* Button spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-spin { animation: spin 0.8s linear infinite; }
+  </style>
+</head>
+
+<body class="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased">
+
+  <!-- Nav -->
+  <nav class="fixed top-0 inset-x-0 z-40 h-14 flex items-center justify-between px-4 md:px-8 bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200/60 dark:border-slate-800/60">
+    <a href="/" class="font-semibold text-sm tracking-tight flex items-center gap-2">
+      <svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+      </svg>
+      DNS Speed Test
+    </a>
+    <div class="flex items-center gap-1">
+      <button id="shareBtn" aria-label="Share" title="Share this tool"
+              class="p-2 rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/>
+        </svg>
+      </button>
+      <button id="settingsBtn" aria-label="Settings" title="Test settings"
+              class="p-2 rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+      <button id="themeToggle" aria-label="Toggle theme" title="Toggle dark mode"
+              class="p-2 rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-4 h-4 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+        </svg>
+        <svg class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/><path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <main class="pt-14">
+
+    <!-- Hero -->
+    <section class="pt-16 pb-8 md:pt-24 md:pb-12 text-center px-4">
+      <h1 id="heroTitle" class="text-3xl md:text-5xl font-bold tracking-tight max-w-xl mx-auto leading-tight">
+        Find your fastest DNS
+      </h1>
+      <p class="mt-3 text-base md:text-lg text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+        Real-time DoH benchmark from your browser.<br class="hidden sm:block"> No install. No data collected.
+      </p>
+      <div class="mt-8">
+        <button id="checkButton"
+                class="inline-flex items-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium px-8 py-3 rounded-lg transition-colors text-base shadow-sm shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600">
+          <span id="btnIcon"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+          <span id="btnText">Run Speed Test</span>
+        </button>
+      </div>
+
+      <!-- Progress (hidden until test starts) -->
+      <div id="progressContainer" class="hidden mt-6 max-w-sm mx-auto">
+        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5 tabnum">
+          <span id="progressPhase">Warming up...</span>
+          <span id="progressCount"></span>
+        </div>
+        <div class="h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="progressFill" class="h-full bg-emerald-500 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Results (shown after test completes) -->
+    <section id="topResults" class="hidden max-w-2xl mx-auto px-4 pb-6">
+      <div class="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Fastest for your location</h2>
+        </div>
+        <ol id="rankingList" class="divide-y divide-slate-100 dark:divide-slate-800/50"></ol>
+      </div>
+    </section>
+
+    <!-- Chart -->
+    <section id="chartSection" class="hidden max-w-5xl mx-auto mt-4 px-4">
+      <div class="border border-slate-200 dark:border-slate-800 rounded-lg p-4 bg-white dark:bg-slate-900/30">
+        <div style="position: relative; height: 400px; width: 100%;">
+          <canvas id="dnsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Table -->
+    <section id="tableSection" class="hidden max-w-6xl mx-auto mt-6 px-4" aria-live="polite">
+      <div class="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
+          <table id="resultsTable" class="w-full text-sm">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-900/50 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">
+                <th class="w-[36%] py-3 px-4 text-left font-semibold">DNS Server</th>
+                <th data-sortable data-col="1" class="py-3 px-4 text-right font-semibold cursor-pointer">
+                  <span class="inline-flex items-center gap-1">Min<span class="sort-arrow text-slate-400">&#8597;</span></span>
+                </th>
+                <th data-sortable data-col="2" class="py-3 px-4 text-right font-semibold cursor-pointer">
+                  <span class="inline-flex items-center gap-1">Median<span class="sort-arrow text-slate-400">&#8597;</span></span>
+                </th>
+                <th data-sortable data-col="3" class="py-3 px-4 text-right font-semibold cursor-pointer">
+                  <span class="inline-flex items-center gap-1">Avg<span class="sort-arrow text-slate-400">&#8597;</span></span>
+                </th>
+                <th data-sortable data-col="4" class="py-3 px-4 text-right font-semibold cursor-pointer">
+                  <span class="inline-flex items-center gap-1">Max<span class="sort-arrow text-slate-400">&#8597;</span></span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="mt-2 text-xs text-slate-400 dark:text-slate-500 text-center">Select a DNS server to see per-hostname timings. All times in ms.</p>
+    </section>
+
+    <!-- Methodology / Disclaimer -->
+    <section class="max-w-3xl mx-auto mt-12 px-4 pb-8">
+      <details class="group border border-slate-200 dark:border-slate-800 rounded-lg">
+        <summary class="flex items-center justify-between px-4 py-3 cursor-pointer text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors">
+          How this test works
+          <svg class="w-4 h-4 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </summary>
+        <div class="px-4 pb-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
+          <p>
+            This tool runs entirely in your browser, sending live DNS-over-HTTPS (DoH)
+            queries from your local environment. No server-side code is involved, and no personal data is collected.
+          </p>
+          <p>
+            <strong class="text-slate-700 dark:text-slate-300">Warm-Up Phase:</strong> Before timing each DNS server, the script primes connections and caches to
+            minimize TCP/TLS handshake overhead. This more fairly represents typical DoH performance once connections are established.
+          </p>
+          <p>
+            <strong class="text-slate-700 dark:text-slate-300">Measurement:</strong> We use <code class="text-xs bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">fetch</code> and
+            <code class="text-xs bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">performance.now()</code> to measure full DoH round-trip times. Results include HTTP/TLS
+            overhead, so they may be higher than raw DNS queries from other tools.
+          </p>
+          <p>
+            <strong class="text-slate-700 dark:text-slate-300">Timeouts:</strong> Each query times out after 5 seconds.
+            Unresponsive servers appear as <em>Unavailable</em> and receive a 5000ms penalty to prevent skewing averages.
+          </p>
+          <p>
+            <strong class="text-slate-700 dark:text-slate-300">Variability:</strong> Network latency, bandwidth, and browser load cause variability.
+            Run multiple tests at different times for a broader picture. Results are best used as a
+            <strong class="text-slate-700 dark:text-slate-300">relative comparison</strong> among servers under your specific circumstances.
+          </p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- Settings Drawer -->
+  <dialog id="settingsDrawer" aria-labelledby="settingsTitle"
+          class="fixed top-0 right-0 bottom-0 w-full sm:w-[400px] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl flex-col">
+    <header class="flex items-center justify-between px-4 h-14 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <h2 id="settingsTitle" class="font-semibold text-sm">Settings</h2>
+      <button id="closeDrawer" autofocus class="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-label="Close settings">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Tabs -->
+    <div class="flex border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <button data-drawer-tab="hosts"
+              class="drawer-tab flex-1 py-2.5 text-xs font-semibold uppercase tracking-wider text-center border-b-2 transition-colors border-emerald-600 text-emerald-600 dark:text-emerald-400 dark:border-emerald-400">
+        Test Hosts
+      </button>
+      <button data-drawer-tab="doh"
+              class="drawer-tab flex-1 py-2.5 text-xs font-semibold uppercase tracking-wider text-center border-b-2 transition-colors border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+        DoH Servers
+      </button>
+    </div>
+
+    <!-- Hosts Panel -->
+    <div id="hostsPanel" class="drawer-panel flex-1 flex flex-col min-h-0">
+      <div class="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Hostnames used to benchmark each DNS server. Add sites you visit frequently for more relevant results.
+        </p>
+        <button id="resetHostnames"
+                class="shrink-0 text-xs font-medium text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
+          Reset
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 drawer-scroll">
+        <ul id="websiteList" class="space-y-1 pb-2"></ul>
+      </div>
+      <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex gap-2">
+          <input type="text" id="newWebsite"
+                 class="min-w-0 flex-1 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+                 placeholder="example.com or https://...">
+          <button id="addHostname"
+                  class="px-4 py-2 text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-md transition-colors shrink-0">
+            Add
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DoH Panel -->
+    <div id="dohPanel" class="drawer-panel hidden flex-1 flex flex-col min-h-0">
+      <div class="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Add custom DNS-over-HTTPS servers to include in the benchmark. The tool auto-detects CORS and method support.
+        </p>
+        <button id="resetDoHServers"
+                class="shrink-0 text-xs font-medium text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
+          Reset
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 drawer-scroll">
+        <ul id="dohList" class="space-y-1 pb-2"></ul>
+      </div>
+      <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
+        <input type="text" id="newDoHName"
+               class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+               placeholder="Server name">
+        <div class="flex gap-2">
+          <input type="url" id="newDoHUrl"
+                 class="min-w-0 flex-1 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+                 placeholder="https://dns.example.com/dns-query">
+          <button id="addDoH"
+                  class="px-4 py-2 text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-md transition-colors shrink-0">
+            Add
+          </button>
+        </div>
+      </div>
+    </div>
+    <section class="shrink-0 border-t border-slate-200 dark:border-slate-800 px-4 py-3" aria-label="Import and export settings">
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Save both lists as JSON. Import replaces both lists after confirmation. Maximum import size: 1 MB.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="exportSettings" type="button" class="min-h-[44px] px-3 py-2 text-sm font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Export JSON</button>
+        <button id="importSettings" type="button" class="min-h-[44px] px-3 py-2 text-sm font-medium rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 disabled:cursor-not-allowed">Import JSON</button>
+      </div>
+      <input id="settingsFile" type="file" accept=".json,application/json" class="hidden" aria-label="Import settings file">
+      <p id="settingsTransferStatus" role="status" class="mt-2 text-xs text-slate-700 dark:text-slate-300 break-words"></p>
+    </section>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-6 left-1/2 z-[60] pointer-events-none"></div>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 mt-8">
+    <div class="max-w-4xl mx-auto px-4 py-6">
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
+        <a href="https://www.buymeacoffee.com/silviu" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 transition-colors">
+          <span>&#9749;</span> Buy me a coffee
+        </a>
+        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+        <a href="https://www.linkedin.com/in/silviustroe/" title="Hire Silviu Stroe" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition-colors">
+          Hire me
+        </a>
+        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+        <a rel="noopener noreferrer" class="github-button" href="https://github.com/BrainicHQ/DoHSpeedTest"
+           data-show-count="true" aria-label="Star BrainicHQ/DoHSpeedTest on GitHub">Star</a>
+      </div>
+      <p class="text-xs text-slate-400 dark:text-slate-500 text-center">
+        &copy; 2024-2026 DNSSpeedTest.online &middot; Made by
+        <a href="https://brainic.io" target="_blank" rel="noopener noreferrer"
+           title="Brainic - AI Solutions & Software Development"
+           class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors">Brainic</a>
+      </p>
+    </div>
+  </footer>
+
+  <script async defer src="https://buttons.github.io/buttons.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -149,4 +149,5 @@ bardi-web-dirs: | $(run_as_root) $(ENSURE_DIRS)
 
 websites: \
 	bardi-web \
-	melina-web
+	melina-web \
+	dohspeedtest-web

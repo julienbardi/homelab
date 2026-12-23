@@ -90,6 +90,7 @@ include $(REPO_ROOT)/mk/44_samba.mk
 include $(REPO_ROOT)/mk/86_kopia.mk
 include $(REPO_ROOT)/mk/42_bardi-web.mk
 include $(REPO_ROOT)/mk/43_melina-web.mk
+include $(REPO_ROOT)/mk/44_dohspeedtest.mk
 include $(REPO_ROOT)/mk/85_netbird.mk
 include $(REPO_ROOT)/mk/85_authentik.mk
 include $(REPO_ROOT)/mk/85_librespeed.mk

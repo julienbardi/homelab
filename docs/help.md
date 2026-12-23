@@ -74,11 +74,11 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 
 ## Prerequisites & dependencies
 
-- `make prereqs` — Install + verify system prerequisites (packages, nft, helpers); stamped
+- `make prereqs-run` / `make prereqs-ok` — Install + verify system prerequisites (packages, nft, helpers); stamped
 - `make reset-prereqs` — Invalidate the prereqs stamp (forces re-run)
 - `make deps` / `make deps-ok` — Build/runtime dependencies (pinned, checksum-verified)
 - `make install-pkg-sops` — Install SOPS from pinned release
-- `make install-go` / `make remove-go` — Manage the pinned Go toolchain
+- `make install-pkg-go` — Install the pinned Go toolchain
 - `make tailscale-repo` — Ensure the Tailscale apt repo + keyring
 
 ## Security & auditing
@@ -90,7 +90,6 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 - `make wireguard-exposed-keys-verify` — Verify WG keys vs exposed-fingerprint inventory
 - `make wireguard-exposed-fingerprints-verify` — CI-safe structural check of the fingerprint inventory
 - `make enforce-groups` — Enforce admin group membership
-- `make check-groups` — Inspect group memberships
 - `make enforce-homelab-perms` — Enforce repo directory permissions
 - `make enforce-wireguard-input` — Enforce WG input dir/file permissions (0600 keys)
 - `make enforce-known-hosts` — Ensure SSH trust anchors
@@ -120,7 +119,7 @@ matches the artifact on disk.
 
 - `make apt-proxy-auto-enable` — Converge the full stack: apt-cacher-ng storage on `/tank`, unit files, toggle script, timer, `01proxy`
 - `make apt-proxy-auto-status` — Read-only: timer state + effective `01proxy` config
-- `make apt-proxy-auto-disable` / `apt-proxy-auto-uninstall` — Remove the toggle/units (also removable manually; `homelab-all` re-heals it)
+- `make apt-proxy-auto-uninstall` — Remove the toggle/units (also removable manually; `homelab-all` re-heals it)
 - `make apt-cacher-ng-setup` — Storage relocation + AppArmor + TasksMax handling
 - `make apt-cacher-ng-enable-https` — Restart cacher with storage/permissions converged
 
@@ -132,7 +131,7 @@ Validation: `apt-cacher.log` rows `|I|`/`|O|` pairs, or `acng-report.html`.
 
 ## System tuning & IPv6 identity
 
-- `make sysctl-preflight` — Guard for all sysctl targets
+- `make install-homelab-sysctl` — Converge sysctl drop-ins
 - `make sysctl-inspect` — Read-only audit of IPv6 IIDs and live kernel state
 - `make install-homelab-sysctl` — Reconcile rendered sysctl config with repo source (diffing, validation, idempotent)
 - `make rotate-ipv6-secrets` — ⚠️ Destructive: rotates RFC 7217 IIDs, reboots after 5 s countdown
@@ -153,7 +152,6 @@ Validation: `apt-cacher.log` rows `|I|`/`|O|` pairs, or `acng-report.html`.
 Internal CA:
 - `make certs-create` / `certs-ensure` / `certs-status` / `certs-expiry`
 - `make gen-client-cert CN=...` — Issue client cert
-- `make certs-rotate-dangerous` — ⚠️ Destructive CA rotation
 
 ACME (Infomaniak DNS-01):
 - `make acme-bootstrap` — Directories, acme.sh, token plumbing
@@ -166,7 +164,7 @@ Deployment:
 - `make deploy-router` — ECC cert → RT-AX86U Pro (auto self-signed fallback on stock firmware)
 - `make deploy-ac86u` — ECC cert → AC86U (firmware may not support uploads; expect warning)
 - `make router-certs-prepare` / `router-certs-deploy` / `router-certs-validate` — Prepare/validate cycle
-- `make validate-certs` family — SAN validation of rendered lineages
+- `make validate-caddy` / `validate-proxmox` / `validate-headscale` / `validate-qnap` / `validate-diskstation` — Per-host cert validation
 - `make deploy-nas-caddyfile` — Push + validate Caddy config on NAS
 
 ## Router (RT-AX86U Pro / Merlin)
@@ -210,7 +208,7 @@ Bring-up & converge:
 - `make wg-converge-runtime` — Drift detection only; mutates with `FORCE=1` after review
 
 Verification:
-- `make wg-router-preflight` — Module present, interface creatable
+- `make router-wg-health-strict` / `router-wg-audit` — Router WG health/audit
 - `make router-ensure-wg-module` — Kernel module availability (no script mutation)
 
 ## Tailnet (Headscale + tailscaled)
@@ -220,13 +218,13 @@ Verification:
 - `make headscale-users` / `headscale-acls` — Sub-converges
 - Status always ends with: `sudo systemctl status headscale` and `sudo journalctl -u headscale -n 200` pointers.
 
-## Netbird (CT220 exit node)
+## Netbird (server on PVE)
 
-- `make netbird-deploy` — Converge compose + config in CT220
+- `make netbird-deploy` — Converge compose + config on PVE (server + dashboard, loopback-only)
 - `make netbird-up` / `netbird-down` / `netbird-restart`
-- `make netbird-logs` / `netbird-status` (via CT exec)
+- `make netbird-logs` / `netbird-upgrade` / `netbird-reset`
 - `make netbird-rotate-token` — ⚠️ Rotate setup key
-- `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment
+- `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment (interactive SSO)
 - `make netbird-backup` — Backup config
 - `make netbird-nuke` — ⚠️ Destructive removal
 - Backups land in `/tank/backups/netbird/netbird-<stamp>.tar.gz.age` (root-only). Nightly 03:15 via `homelab-kopia-snapshot.timer`; off-site push to Jottacloud by Kopia (`make kopia-status`). Restore runbook: [netbird-restore-drill.md](netbird-restore-drill.md)
@@ -236,12 +234,13 @@ Verification:
 - `make deploy-samba` — Validate + install `/etc/samba/smb.conf` from `config/smb.conf`, reload smbd
 - `make deploy-mdns` — Install avahi-daemon + advertise the host via mDNS `_smb._tcp` (lowercase hostname in Windows Network view; NetBIOS uppercases names on the wire)
 - `make samba-status` — List configured shares + usershares
-- Shares: `[homes]` (julie), `[backup-netbird]` (read-only `/tank/backups/netbird`, for Kopia off-site), plus usershares (`share`)
-- Access: `\\pve\backup-netbird` or `\\10.89.12.4\backup-netbird` — LAN/WG only (nft guard on 445)
+- Shares: `[homes]` (julie), `[share]` (read-write `/tank/share`, `valid users = julie`), `[backup-netbird]` (read-only `/tank/backups/netbird`, for Kopia off-site)
+- Access: `\\pve\share` or `\\10.89.12.4\share` — LAN/WG/NetBird only (nft guard on 445; smbd binds `vmbr0`, `127.0.0.1`, `nb*`)
+- Remote family access: enroll the PVE NetBird client (`make netbird-pve-enroll`), then map `\\<netbird-ip>\share` from a NetBird peer. Prefer direct peer-to-peer over exit-node hairpin for bulk transfers; SMB3 encryption + signing stay mandatory. WireGuard (`wg+`) is the alternative tunnel.
 
 ## Kopia (off-site backups)
 
-- `make kopia-install` — Install kopia + rclone (apt repo)
+- `make kopia-install` — Install kopia + rclone (pinned static binaries, not apt)
 - `make kopia-secret-check` — Verify SOPS keys `kopia_repo_password`, `jottacloud_login_token`
 - `make kopia-repo-init` — One-time connect to existing repo `jottacloud:KOPIA01` + default policy
 - `make kopia-snapshot` — Fresh netbird-backup, then Kopia upload of `/tank/backups`
@@ -251,15 +250,12 @@ Verification:
 ## DNS — Unbound, dnsdist, dns-warm
 
 Unbound (recursive resolver on PVE/NAS):
-- `make enable-unbound` / `deploy-unbound` / `unbound-status` / `dns-runtime` / `dns`
-- `make dns-reset` / `dns-reset-clean` / `dns-bench` / `dns-watch`
-- `make dns-health` / `dns-runtime-check` / `verify-internal-dns`
-- `make dns-suite` — Full DNS validation suite
-- `make install-dns-health` / `check-dns`
+- `make enable-unbound` / `deploy-unbound` / `deploy-unbound-config` / `deploy-unbound-local-internal`
+- `make unbound-health` / `verify-internal-dns`
+- `make dns-health` / `dns-suite` — DNS validation suite
+- `make install-dns-health`
 
-dnsmasq: `make enable-dnsmasq` (local forwarder)
-
-dnsdist (DoH frontend): `make dnsdist` / `dnsdist-status` / `deploy-dnsdist-certs`
+dnsdist (DoH frontend): `make dnsdist` / `dnsdist-install` / `dnsdist-enable` / `dnsdist-validate` / `deploy-dnsdist-certs`
 
 dns-warm (prefetch subsystem):
 - `dns-warm-install` / `dns-warm-enable` / `dns-warm-disable` / `dns-warm-start` / `dns-warm-stop` / `dns-warm-status` / `dns-warm-health` / `dns-warm-uninstall` / `dns-warm-now`
@@ -270,7 +266,9 @@ dns-warm (prefetch subsystem):
 - `make websites` — All site deployments
 - `make bardi-web` / `bardi-web-lint` / `bardi-web-assets` / `bardi-web-sitemap`
 - `make melina-web` / `melina-web-lint` / `melina-web-assets` / `melina-web-show`
-- `make pangolin` / pangolin-selfhost targets — Tunnel ingress stack
+- `make dohspeedtest-web` / `dohspeedtest-web-lint` — DoHSpeedTest static site (`https://dnsspeedtest.bardi.ch`, vendored from BrainicHQ/DoHSpeedTest; browser-side DoH speed tests, CDN deps)
+- `make librespeed-deploy` / `librespeed-up` / `librespeed-down` / `librespeed-restart` / `librespeed-logs` / `librespeed-upgrade` / `librespeed-status` — LibreSpeed speed test (`https://fast.bardi.ch`)
+- Pangolin: `mk/72_pangolin.mk` / `mk/73_pangolin_selfhost.mk` are kept but not included in `mk/graph.mk` (services inactive, binary absent) — do not use until re-wired
 
 ## Media & apps — Immich, Jellyfin, iSCSI
 
@@ -323,8 +321,7 @@ iSCSI:
 
 ## Maintenance & cleanup
 
-- `make clean` / `clean-soft` / `distclean`
-- `make logs` — Aggregate log targets
+- `make clean` — Clean build artifacts
 - `make update-linux-fleet` — See [fleet updates](#linux-fleet-updates--maintenance)
 
 ## Notes
