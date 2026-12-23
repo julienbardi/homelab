@@ -38,6 +38,9 @@ one go: a bad upstream release should be bisectable.
 | kopia | `mk/20_deps.mk` | fetched from upstream `checksums.txt` |
 | headscale | `mk/81_headscale.mk` | fetched from upstream `checksums.txt` (stable releases only; `-beta`/`-rc` skipped) |
 | gitleaks | `mk/config.mk` | fetched from upstream `*_checksums.txt` |
+| pandoc | `mk/20_deps.mk` | computed by downloading the `.deb` (upstream publishes no checksum file) |
+| yq | `mk/config.mk` | computed by downloading the binary (upstream `checksums` is a multi-hash blob) |
+| openssh | `mk/80_openssh9_pi.mk` | computed by downloading the tarball (no published checksum) |
 | age, sops, checkmake | `mk/20_deps.mk` | none — `go install` tools, version only |
 | caddy | `mk/40_nas-caddy.mk` | none — `xcaddy build`, version only |
 | acme.sh | `mk/05_bootstrap_acme.mk` | none — git checkout, version only |
@@ -48,21 +51,15 @@ one go: a bad upstream release should be bisectable.
 
 ## Manual updates (updater refuses)
 
-- **pandoc** — upstream publishes no checksum file. Download
-  `pandoc-<v>-1-amd64.deb`, run `sha256sum` on it, then edit
-  `PANDOC_VERSION` and `PANDOC_SHA256` in `mk/20_deps.mk`.
-- **yq** — upstream `checksums` is a multi-hash blob, not a
-  parseable `<sha256>  <filename>` list. Download `yq_linux_amd64`,
-  run `sha256sum` on it, then edit `YQ_VERSION` and `YQ_SHA256`
-  in `mk/config.mk`.
-- **openssh** — no published checksum, and `OPENSSH9_SHA256` is a
-  `CHANGE_ME` placeholder until set by hand. Download the tarball
-  from `cdn.openbsd.org`, run `sha256sum` on it, then edit
-  `OPENSSH9_VERSION` and `OPENSSH9_SHA256` in
-  `mk/80_openssh9_pi.mk`.
 - **jellyfin** — image is `:latest` (unpinned). Pin
   `jellyfin/docker-compose.yml.in` deliberately if a fixed
   version is wanted.
+
+Note: pandoc, yq, and openssh hashes are computed from a
+TLS download rather than verified against an upstream-published
+checksum. The installers then verify the pin against the same
+upstream asset, so a corrupted download fails at install time
+rather than silently pinning a bad hash.
 
 ## Not checked
 
