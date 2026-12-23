@@ -8,8 +8,10 @@
 # - No restarts
 # - Fails soft: network errors produce a warning, not a failure
 #
-# Hints only — pins are NEVER updated automatically. Upgrading a
-# dependency remains a deliberate, human-driven change.
+# Hints only — this file never mutates pins. Upgrading a dependency
+# is a deliberate, human-driven change via scripts/deps_update.sh
+# (dry-run by default; apply gated by DEPS_UPDATE_APPLY=1 and
+# DEPS_UPDATE_CONFIRM=<dep>). See docs/deps-updates.md.
 #
 # Inventory (verified against the repository; see each check for
 # the pin's source file). A pin is only checked when a stable,
@@ -44,7 +46,7 @@
 # leading v compare correctly.
 # ============================================================
 
-.PHONY: deps-updates \
+.PHONY: deps-updates deps-update \
 	go-version-check \
 	age-version-check \
 	sops-version-check \
@@ -95,6 +97,21 @@ IMMICH_LATEST = $(call atom_latest,immich-app/immich)
 AGE_LATEST = $(call atom_latest_bare,FiloSottile/age)
 
 # --- aggregate ----------------------------------------------
+
+# Update ONE pinned dependency (dry-run by default). Usage:
+#   make deps-update DEP=go
+#   make deps-update DEP=go DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=go
+# Delegates to scripts/deps_update.sh; see docs/deps-updates.md.
+# Supported: go kopia headscale gitleaks age sops checkmake caddy
+# acme.sh rclone authentik crowdsec immich. pandoc, yq, openssh and
+# jellyfin are refused (manual — no parseable upstream checksum).
+deps-update:
+	@if [ -z "$(DEP)" ]; then \
+		echo "usage: make deps-update DEP=<dep> [DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=<dep>]" >&2; \
+		exit 2; \
+	fi
+	@DEPS_UPDATE_APPLY="$(DEPS_UPDATE_APPLY)" DEPS_UPDATE_CONFIRM="$(DEPS_UPDATE_CONFIRM)" \
+		$(REPO_ROOT)/scripts/deps_update.sh "$(DEP)"
 
 deps-updates: \
 	go-version-check \
