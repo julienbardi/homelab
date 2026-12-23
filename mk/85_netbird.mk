@@ -220,6 +220,14 @@ netbird-pve-enroll: | $(run_as_root)
 	@$(run_as_root) netbird down >/dev/null 2>&1 || true
 	@$(run_as_root) rm -f /etc/netbird/config.json /etc/netbird/management.json
 	@$(run_as_root) systemctl restart netbird
+	@# Wait for the daemon socket — netbird up races the restart otherwise.
+	@for _ in 1 2 3 4 5 6 7 8 9 10; do \
+		[ -S /var/run/netbird.sock ] && break; \
+		sleep 1; \
+	done
+	@# Claim the profile for the operator (uid:1000) so the CLI accepts
+	@# configuration changes; idempotent, safe to re-run.
+	@$(run_as_root) netbird profile claim default --owner uid:1000
 	@echo "⚠️ Requires interactive SSO login — complete it in your browser."
 	@echo "⚠️ If the server still refuses, delete the stale peer in the"
 	@echo "   dashboard first (Peers -> Delete), then re-run this target."
