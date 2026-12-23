@@ -210,9 +210,19 @@ netbird-pve-install: | $(run_as_root)
 	curl -fsSL https://pkgs.netbird.io/install.sh | $(run_as_root) bash
 
 .PHONY: netbird-pve-enroll
-netbird-pve-enroll:
-	@echo "⚠️ Run: sudo netbird profile claim default"
-	@echo "⚠️ Requires interactive SSO login"
+# Re-enroll the PVE client from scratch. A stale /etc/netbird/config.json
+# (e.g. from a previous setup-key registration) makes the management server
+# refuse SSO with "peer is already registered by a different User or a
+# Setup Key", so the local identity is cleared first. The server-side peer
+# must already be deleted in the dashboard (Peers -> Delete) or the SSO
+# login will be refused again. Interactive: run in a terminal, not CI.
+netbird-pve-enroll: | $(run_as_root)
+	@$(run_as_root) netbird down >/dev/null 2>&1 || true
+	@$(run_as_root) rm -f /etc/netbird/config.json /etc/netbird/management.json
+	@$(run_as_root) systemctl restart netbird
+	@echo "⚠️ Requires interactive SSO login — complete it in your browser."
+	@echo "⚠️ If the server still refuses, delete the stale peer in the"
+	@echo "   dashboard first (Peers -> Delete), then re-run this target."
 	netbird up --management-url https://netbird.bardi.ch
 
 .PHONY: netbird-pve-exitnode
