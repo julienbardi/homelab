@@ -468,12 +468,12 @@ export YQ
 # yq version policy:
 #   - Set to a pinned version (e.g. v4.53.2)
 #   - Or set to latest to always track upstream, e.g. env YQ_VERSION=latest make install-yq
-YQ_VERSION ?= v4.53.6
+YQ_VERSION ?= v4.55.1
 
 YQ_URL := https://github.com/$(YQ_GITHUB_REPO)/releases/download/$(YQ_VERSION)/$(YQ_ASSET)
 
 # Expected SHA256 for pinned version (ignored when using latest)
-YQ_SHA256 ?= sha256:c5f056448f973ae7d39b5401949648a78f2dc1947d6a8eb65be60d5c504b9385
+YQ_SHA256 ?= sha256:6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
 
 GITLEAKS_VERSION := 8.30.1
 
