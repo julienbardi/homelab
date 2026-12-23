@@ -102,14 +102,14 @@ AGE_LATEST = $(call atom_latest_bare,FiloSottile/age)
 #   make deps-update DEP=go
 #   make deps-update DEP=go DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=go
 # Delegates to scripts/deps_update.sh; see docs/deps-updates.md.
-# Supported: go kopia headscale gitleaks age sops checkmake caddy
-# acme.sh rclone authentik crowdsec immich. pandoc, yq, openssh and
-# jellyfin are refused (manual — no parseable upstream checksum).
+# Supported: go kopia headscale gitleaks pandoc yq openssh age
+# sops checkmake caddy acme.sh rclone authentik crowdsec immich.
+# jellyfin is refused (unpinned :latest — nothing to update).
 deps-update:
 	@if [ -z "$(DEP)" ]; then \
 		echo "usage: make deps-update DEP=<dep> [DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=<dep>]" >&2; \
-		echo "DEP must be one of: go kopia headscale gitleaks age sops checkmake caddy acme.sh rclone authentik crowdsec immich" >&2; \
-		echo "(pandoc, yq, openssh, jellyfin are manual — see docs/deps-updates.md)" >&2; \
+		echo "DEP must be one of: go kopia headscale gitleaks pandoc yq openssh age sops checkmake caddy acme.sh rclone authentik crowdsec immich" >&2; \
+		echo "(jellyfin is unpinned :latest — see docs/deps-updates.md)" >&2; \
 		exit 2; \
 	fi
 	@DEPS_UPDATE_APPLY="$(DEPS_UPDATE_APPLY)" DEPS_UPDATE_CONFIRM="$(DEPS_UPDATE_CONFIRM)" \
