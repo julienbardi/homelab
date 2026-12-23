@@ -59,8 +59,8 @@ table inet homelab_filter {
         iifname { "lo", "eth0", "vmbr0", "wg+", "tailscale0" } udp dport { 53, 1900, 3702, 15335 } accept comment "sr:input-svc-udp"
 
         # LAN/WG/NetBird-only services (SMB and apt-cacher MUST not be internet-facing)
-        # nb+ matches the NetBird client interface (nb0 by default).
-        iifname { "eth0", "vmbr0", "wg+", "nb+" } tcp dport { 445, 3142 } accept comment "sr:input-svc-lan-tcp"
+        # wt+ matches the NetBird client interface (wt0 on this host).
+        iifname { "eth0", "vmbr0", "wg+", "wt+" } tcp dport { 445, 3142 } accept comment "sr:input-svc-lan-tcp"
 
         # WireGuard Handshake Range
         iifname "eth0" udp dport 51420-51435 ct state new,established accept comment "sr:input-wg-hs-range"
