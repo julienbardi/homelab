@@ -108,6 +108,8 @@ AGE_LATEST = $(call atom_latest_bare,FiloSottile/age)
 deps-update:
 	@if [ -z "$(DEP)" ]; then \
 		echo "usage: make deps-update DEP=<dep> [DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=<dep>]" >&2; \
+		echo "DEP must be one of: go kopia headscale gitleaks age sops checkmake caddy acme.sh rclone authentik crowdsec immich" >&2; \
+		echo "(pandoc, yq, openssh, jellyfin are manual — see docs/deps-updates.md)" >&2; \
 		exit 2; \
 	fi
 	@DEPS_UPDATE_APPLY="$(DEPS_UPDATE_APPLY)" DEPS_UPDATE_CONFIRM="$(DEPS_UPDATE_CONFIRM)" \
