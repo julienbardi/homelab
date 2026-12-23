@@ -6,12 +6,12 @@
 #
 # No recursive make. No NAS involvement. Pi only.
 
-OPENSSH9_VERSION      := 9.7p1
+OPENSSH9_VERSION      := 10.6p2
 OPENSSH9_TARBALL      := openssh-$(OPENSSH9_VERSION).tar.gz
 OPENSSH9_URL          := https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/$(OPENSSH9_TARBALL)
 
 # TODO: set to the real SHA256 of openssh-9.7p1.tar.gz
-OPENSSH9_SHA256       := CHANGE_ME_SHA256_FOR_$(OPENSSH9_TARBALL)
+OPENSSH9_SHA256       := 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
 
 OPENSSH9_SRC_DIR      := /usr/local/src
 OPENSSH9_TARBALL_PATH := $(OPENSSH9_SRC_DIR)/$(OPENSSH9_TARBALL)
