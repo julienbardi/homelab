@@ -307,7 +307,7 @@ iSCSI:
 
 - `make status` — All: kernel, firewall, wireguard, headscale, monitoring
 - `make status-kernel` / `status-firewall` / `status-wireguard` / `status-headscale` / `status-monitoring`
-- `make deps-updates` — Read-only latest-version hints for caddy/headscale/age (vs pinned)
+- `make deps-updates` — Read-only latest-version hints for all pinned dependencies (go, age, sops, kopia, checkmake, pandoc, yq, gitleaks, caddy, headscale, acme.sh, rclone, openssh, authentik, immich, crowdsec, jellyfin) vs pinned; unpinned/apt-managed deps are listed in `mk/96_deps_updates.mk` but not checked
 - `make test` — run_as_root harness self-test
 
 ## Local developer tools & lint
