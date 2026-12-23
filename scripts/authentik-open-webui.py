@@ -162,7 +162,21 @@ def main():
     #    it is exclusive with forward_single.
     payload = {
         "name": PROVIDER_NAME,
-        "authorization_flow": flow_pk("default-authentication-flow"),
+        # authentication_flow must stay null (see authentik-code-server.py).
+        "authentication_flow": None,
+        # authorization_flow must be a require_authenticated flow, not
+        # default-authentication-flow: AuthorizationFlowInitView.get()
+        # plans the authorization flow and calls to_redirect() without
+        # `next`, so a source login from the identification stage loses
+        # the authorize URL and _prepare_flow falls back to
+        # authentik_core:if-user (dashboard) instead of returning to
+        # /application/o/authorize/. With a require_authenticated flow,
+        # unauthenticated users go through handle_no_permission(), which
+        # passes next=<authorize URL> into the authentication flow, so
+        # _prepare_flow captures it as PLAN_CONTEXT_REDIRECT.
+        "authorization_flow": flow_pk(
+            "default-provider-authorization-implicit-consent"
+        ),
         "invalidation_flow": flow_pk("default-invalidation-flow"),
         "external_host": f"https://{DOMAIN}",
         "mode": "forward_single",
