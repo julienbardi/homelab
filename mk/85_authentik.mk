@@ -62,14 +62,7 @@ authentik-open-webui: secrets-ready
 authentik-version:
 	@grep -n 'ghcr.io/goauthentik/server:' $(AUTHENTIK_COMPOSE_FILE)
 
-.PHONY: authentik-version-check
-authentik-version-check:
-	@echo "Configured:"
-	@grep -oE 'ghcr.io/goauthentik/server:[^ ]+' $(AUTHENTIK_COMPOSE_FILE)
-	@echo
-	@echo "Latest:"
-	@curl -fsSL https://api.github.com/repos/goauthentik/authentik/releases/latest \
-	| jq -r .tag_name
+# authentik-version-check lives in mk/96_deps_updates.mk (deps-updates).
 
 .PHONY: authentik-upgrade-check
 authentik-upgrade-check:
