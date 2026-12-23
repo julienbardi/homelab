@@ -20,7 +20,7 @@ KOPIA_REQUIRED_SECRETS := kopia_repo_password
 ###############################################################################
 # Debian's rclone is ancient (1.60) and rejects modern Jottacloud configs;
 # use the official static binary instead.
-RCLONE_VERSION := v1.71.2
+RCLONE_VERSION := v1.76.1
 RCLONE_BIN     := /usr/local/bin/rclone
 
 .PHONY: kopia-install

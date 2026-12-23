@@ -1,7 +1,7 @@
 # mk/20_deps.mk
 
-GO_MODERN_VERSION := 1.27.4
-GO_SHA256         := 7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+GO_MODERN_VERSION := 1.27.5
+GO_SHA256         := 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 export GO_SHA256
 GO_MODERN_PREFIX  := /usr/local/go
 GO_MODERN_BIN     := $(GO_MODERN_PREFIX)/bin/go
@@ -33,9 +33,9 @@ STAMP_CHECKMAKE   := $(call STAMP_PATH_FROM_KEY,checkmake)
 HEADSCALE_VERSION ?= v0.27.1
 STAMP_HEADSCALE   := $(call STAMP_PATH_FROM_KEY,headscale)
 
-PANDOC_VERSION := 3.10.2
+PANDOC_VERSION := 3.15
 PANDOC_DEB_URL := https://github.com/jgm/pandoc/releases/download/$(PANDOC_VERSION)/pandoc-$(PANDOC_VERSION)-1-amd64.deb
-PANDOC_SHA256  := sha256:6c06b69b49ae95087573631a6fcafb233ab7ab51e5cfa73f7539d6c964a2640d
+PANDOC_SHA256  := sha256:8cb01c687bb34322bbd52e8f159ef91132cba729030f047ffcb4a9cc8b2f35e4
 STAMP_PANDOC   := $(call STAMP_PATH_FROM_KEY,pandoc)
 
 INSTALLERS := go pandoc checkmake strace age rclone kopia sops yq dnsdist gitleaks
