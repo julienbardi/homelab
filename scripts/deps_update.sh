@@ -12,17 +12,15 @@
 # Supported deps (checksum-verified where upstream publishes a
 # parseable checksum file; version-only where the installer has no
 # checksum to update):
-#   go, kopia, headscale, gitleaks   (version + SHA256)
+#   go, kopia, headscale, gitleaks   (version + SHA256, upstream file)
+#   pandoc, yq, openssh              (version + SHA256, computed by
+#                                     downloading the asset — upstream
+#                                     publishes no parseable checksum)
 #   age, sops, checkmake, caddy, acme.sh, rclone,
 #   authentik, crowdsec              (version only)
 #   immich                           (major only, version only)
 #
 # Refused (manual update required — see docs/deps-updates.md):
-#   pandoc   — upstream publishes no checksum file
-#   yq       — upstream `checksums` file is a multi-hash blob,
-#              not a parseable "<sha256>  <filename>" list
-#   openssh  — no published checksum; OPENSSH9_SHA256 is a
-#              CHANGE_ME placeholder until set by hand
 #   jellyfin — image is :latest (unpinned); nothing to update
 #
 # Safety:
@@ -93,6 +91,21 @@ go_sha256() { # bare version -> sha256 from go.dev JSON API
 checksums_txt_sha256() { # url filename -> sha256 from "<sha256>  <filename>" list
 	curl -fsSL --max-time 20 "$1" 2>/dev/null \
 		| awk -v fn="$2" '$2 == fn { print $1; exit }'
+}
+
+# download_sha256 URL -> sha256 of the downloaded asset, computed
+# locally and discarded. For upstreams with no parseable checksum
+# file (pandoc, yq, openssh). The hash is only as trustworthy as
+# the TLS connection to the upstream; the installers then verify
+# the pin against the same upstream asset.
+download_sha256() {
+	_tmp=$(mktemp) || return 1
+	trap 'rm -f "$_tmp"' EXIT HUP INT TERM
+	if curl -fsSL --max-time 120 "$1" -o "$_tmp" 2>/dev/null; then
+		sha256sum "$_tmp" | awk '{ print $1 }'
+	fi
+	trap - EXIT HUP INT TERM
+	rm -f "$_tmp"
 }
 
 # --- pin extraction -------------------------------------------------
@@ -345,19 +358,55 @@ case "$DEP" in
 		plan_version_only "$FILE" '^IMMICH_VERSION=' "IMMICH_VERSION=v$LAT_MAJOR" immich
 		;;
 	pandoc)
-		die "pandoc is manual: upstream publishes no checksum file. Download pandoc-<v>-1-amd64.deb, compute sha256sum, then edit PANDOC_VERSION and PANDOC_SHA256 in mk/20_deps.mk (see docs/deps-updates.md)."
+		FILE="$REPO_ROOT/mk/20_deps.mk"
+		CURRENT=$(pin_from "$FILE" '^PANDOC_VERSION[[:space:]]*:= ')
+		LATEST=$(atom_bare jgm/pandoc)
+		if [ -z "$CURRENT" ] || [ -z "$LATEST" ]; then die "could not determine current/latest pandoc version"; fi
+		[ "$(norm "$CURRENT")" = "$(norm "$LATEST")" ] && die "pandoc already up to date ($CURRENT)"
+		SHA256=$(download_sha256 "https://github.com/jgm/pandoc/releases/download/$LATEST/pandoc-$LATEST-1-amd64.deb")
+		valid_sha256 "$SHA256" || die "could not download pandoc $LATEST to compute sha256"
+		require_clean_file "$FILE"
+		echo "⬆️  pandoc: $CURRENT -> $LATEST (sha256 computed from download: $SHA256)"
+		require_apply_gate
+		plan_version_and_sha "$FILE" \
+			'^PANDOC_VERSION[[:space:]]*:=' "PANDOC_VERSION := $LATEST" \
+			'^PANDOC_SHA256[[:space:]]*:=' "PANDOC_SHA256  := sha256:$SHA256" pandoc
 		;;
 	yq)
-		die "yq is manual: upstream 'checksums' is a multi-hash blob, not a parseable sha256 list. Download yq_linux_amd64, compute sha256sum, then edit YQ_VERSION and YQ_SHA256 in mk/config.mk (see docs/deps-updates.md)."
+		FILE="$REPO_ROOT/mk/config.mk"
+		CURRENT=$(pin_from "$FILE" '^YQ_VERSION[[:space:]]*[\?]*= ')
+		LATEST=$(atom_v mikefarah/yq)
+		if [ -z "$CURRENT" ] || [ -z "$LATEST" ]; then die "could not determine current/latest yq version"; fi
+		[ "$(norm "$CURRENT")" = "$(norm "$LATEST")" ] && die "yq already up to date ($CURRENT)"
+		SHA256=$(download_sha256 "https://github.com/mikefarah/yq/releases/download/$LATEST/yq_linux_amd64")
+		valid_sha256 "$SHA256" || die "could not download yq $LATEST to compute sha256"
+		require_clean_file "$FILE"
+		echo "⬆️  yq: $CURRENT -> $LATEST (sha256 computed from download: $SHA256)"
+		require_apply_gate
+		plan_version_and_sha "$FILE" \
+			'^YQ_VERSION[[:space:]]*[\?]*=' "YQ_VERSION ?= $LATEST" \
+			'^YQ_SHA256[[:space:]]*[\?]*=' "YQ_SHA256 ?= sha256:$SHA256" yq
 		;;
 	openssh)
-		die "openssh is manual: no published checksum and OPENSSH9_SHA256 is a CHANGE_ME placeholder. Download the tarball, compute sha256sum, then edit OPENSSH9_VERSION and OPENSSH9_SHA256 in mk/80_openssh9_pi.mk (see docs/deps-updates.md)."
+		FILE="$REPO_ROOT/mk/80_openssh9_pi.mk"
+		CURRENT=$(pin_from "$FILE" '^OPENSSH9_VERSION[[:space:]]*:= ')
+		LATEST=$(curl -fsSL --max-time 15 https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/ 2>/dev/null | grep -oE 'openssh-[0-9]+\.[0-9]+p[0-9]+\.tar\.gz' | sort -Vu | tail -n 1 | sed -e 's/^openssh-//' -e 's/\.tar\.gz$//')
+		if [ -z "$CURRENT" ] || [ -z "$LATEST" ]; then die "could not determine current/latest openssh version"; fi
+		[ "$(norm "$CURRENT")" = "$(norm "$LATEST")" ] && die "openssh already up to date ($CURRENT)"
+		SHA256=$(download_sha256 "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$LATEST.tar.gz")
+		valid_sha256 "$SHA256" || die "could not download openssh $LATEST to compute sha256"
+		require_clean_file "$FILE"
+		echo "⬆️  openssh: $CURRENT -> $LATEST (sha256 computed from download: $SHA256)"
+		require_apply_gate
+		plan_version_and_sha "$FILE" \
+			'^OPENSSH9_VERSION[[:space:]]*:=' "OPENSSH9_VERSION      := $LATEST" \
+			'^OPENSSH9_SHA256[[:space:]]*:=' "OPENSSH9_SHA256       := $SHA256" openssh
 		;;
 	jellyfin)
 		die "jellyfin is unpinned (:latest) — there is no pin to update. Pin jellyfin/docker-compose.yml.in deliberately if a fixed version is wanted."
 		;;
 	*)
-		die "unknown dep '$DEP'. Supported: go kopia headscale gitleaks age sops checkmake caddy acme.sh rclone authentik crowdsec immich"
+		die "unknown dep '$DEP'. Supported: go kopia headscale gitleaks pandoc yq openssh age sops checkmake caddy acme.sh rclone authentik crowdsec immich"
 		;;
 esac
 
