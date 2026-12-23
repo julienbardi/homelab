@@ -37,7 +37,7 @@
 # ACME_HOME is defined in mk/config.mk
 # ------------------------------------------------------------
 ACME_BIN     := $(ACME_HOME)/acme.sh
-ACME_VERSION := v3.1.6
+ACME_VERSION := v3.1.8
 
 # ------------------------------------------------------------
 # Ensure ACME_HOME exists (identity directory)
