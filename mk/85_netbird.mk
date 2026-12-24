@@ -268,10 +268,11 @@ netbird-pve-enroll: | $(run_as_root)
 .PHONY: netbird-pve-exitnode
 
 netbird-pve-exitnode: | $(run_as_root)
-	@echo "⚠️ Enable exit-node routing in NetBird after enrollment"
+	@echo "ℹ️ This enables forwarding on PVE only; it does not advertise an exit node."
 	@$(run_as_root) sysctl \
 		net.ipv4.ip_forward=1 \
 		net.ipv6.conf.all.forwarding=1 >/dev/null
+	@echo "⚠️ If PVE is intentionally being used as an exit node, enable that peer manually in the NetBird dashboard."
 
 ###############################################################################
 # Exit-node LXC lifecycle
@@ -308,6 +309,7 @@ netbird-exitnode-ct-create: netbird-exitnode-template-verify
 		echo "✅ CT $(NETBIRD_EXIT_CT) created"; \
 	fi
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(NETBIRD_EXIT_CT) ready"
+	@echo "➡️ Next: make netbird-exitnode-install"
 
 .PHONY: netbird-exitnode-ct-verify
 netbird-exitnode-ct-verify:
@@ -341,6 +343,7 @@ netbird-exitnode-install: netbird-exitnode-ct-verify
 			printf "%s\n" "net.ipv4.ip_forward = 1" "net.ipv6.conf.all.forwarding = 1" > /etc/sysctl.d/99-netbird-exitnode.conf; \
 			sysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null'
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ NetBird client installed and forwarding enabled"
+	@echo "➡️ Next: make netbird-exitnode-enroll (interactive SSO required)"
 
 .PHONY: netbird-exitnode-enroll
 # Interactive: run in a terminal, not CI. Mirrors netbird-pve-enroll
@@ -361,16 +364,27 @@ netbird-exitnode-enroll: netbird-exitnode-ct-verify
 	@echo "⚠️ Requires interactive SSO login — complete it in your browser."
 	@echo "⚠️ If the server still refuses, delete the stale peer in the"
 	@echo "   dashboard first (Peers -> Delete), then re-run this target."
-	@echo "⚠️ Then enable the exit-node role in the dashboard:"
-	@echo "   Peers -> netbird-exit -> Exit node."
 	@# pct exec runs as root but inherits SUDO_USER=julie from the host;
 	@# julie does not exist inside the CT and the CLI refuses to fall back
 	@# to root. Strip the SUDO_* vars and claim the profile for uid:0.
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND netbird up --management-url https://netbird.bardi.ch
+	@printf '%s\n' \
+		"⚠️ MANUAL ACTION REQUIRED in the NetBird dashboard:" \
+		"   Peers -> netbird-exit -> Network Routes -> Set Up Exit Node." \
+		"   Assign a distribution group containing your phone; disable Auto Apply if peers should opt in themselves." \
+		"   Then select the exit node in the phone app. Verify it appears as Exit Node in Network Routes."
+
+.PHONY: netbird-exitnode-setup
+.NOTPARALLEL: netbird-exitnode-setup
+netbird-exitnode-setup: \
+	netbird-exitnode-ct-create \
+	netbird-exitnode-install \
+	netbird-exitnode-enroll
 
 .PHONY: netbird-exitnode-status
 netbird-exitnode-status: netbird-exitnode-ct-verify
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird status || true
+	@echo "ℹ️ Exit-node advertisement is configured manually in the NetBird dashboard; see the enrollment hint."
 
 .PHONY: netbird-backup
 netbird-backup: install-all

@@ -224,11 +224,13 @@ Verification:
 - `make netbird-up` / `netbird-down` / `netbird-restart`
 - `make netbird-logs` / `netbird-upgrade` / `netbird-reset`
 - `make netbird-rotate-token` — ⚠️ Rotate setup key
-- `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment (interactive SSO)
+- `make netbird-pve-install` / `netbird-pve-enroll` — Optional PVE peer install/enrollment (interactive SSO)
+- `make netbird-pve-exitnode` — Enable IPv4/IPv6 forwarding on PVE only; advertising that peer as an exit node remains a manual dashboard action. The dedicated exit-node host is CT 227.
 - `make netbird-exitnode-ct-create` — Create dedicated exit-node LXC CT 227 (`10.89.12.20`, 2 cores / 4 GiB, onboot)
 - `make netbird-exitnode-install` — Install NetBird client in CT 227 + persistent IP forwarding
-- `make netbird-exitnode-enroll` — Enroll CT 227 (interactive SSO); then create the exit-node route in the dashboard: Peers → netbird-exit → **Set Up Exit Node**, assign distribution groups, and **disable Auto Apply** so peers opt in manually — no CLI toggle in 0.85.2. Verify on the peer's Network Routes tab (`Exit Node` in the Network column). The Overview tab has no exit-node toggle.
-- `make netbird-exitnode-status` — `netbird status` inside CT 227
+- `make netbird-exitnode-setup` — Run create → install → enroll in order (interactive SSO). The recipe prints the dashboard action that must still be done manually.
+- `make netbird-exitnode-enroll` — Enroll CT 227 (interactive SSO); afterward create the exit-node route manually: Peers → netbird-exit → Network Routes → **Set Up Exit Node**, assign a distribution group containing the phone, and **disable Auto Apply** so peers can opt in themselves — no CLI toggle in 0.85.2. Then select the exit node in the phone app. Verify on the peer's Network Routes tab (`Exit Node` in the Network column). The Overview tab has no exit-node toggle.
+- `make netbird-exitnode-status` — `netbird status` inside CT 227; exit-node advertisement is configured manually in the dashboard.
 - Exit node lives in CT 227, not on PVE: an exit-node peer installs a fwmark rule that hijacks the host's own outbound traffic. Peers opt in per-peer in the dashboard. Bulk transfers (Samba) should go peer-to-peer via the NetBird IP, not through the exit node.
 - `make netbird-backup` — Backup config
 - `make netbird-nuke` — ⚠️ Destructive removal
