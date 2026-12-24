@@ -25,6 +25,32 @@ opencode-install:
 	fi
 
 opencode-update:
-	@echo "Updating OpenCode..."
-	@bash -o pipefail -c 'curl -fsSL https://opencode.ai/v2/install | bash'
-	@"$(OPENCODE_BIN)" --version
+	@set -eu; \
+	command -v curl >/dev/null || { echo "ERROR: curl missing"; exit 1; }; \
+	command -v jq >/dev/null || { echo "ERROR: jq missing"; exit 1; }; \
+	LATEST="$$(curl -fsSL --retry 2 \
+		https://opencode.ai/update/api/latest/cli/opencode \
+		| jq -er '.version')"; \
+	case "$$LATEST" in \
+		''|*[!0-9.]* ) echo "ERROR: invalid latest version: $$LATEST"; exit 1 ;; \
+	esac; \
+	if test -x "$(OPENCODE_BIN)"; then \
+		CURRENT="$$("$(OPENCODE_BIN)" --version)"; \
+		CURRENT="$${CURRENT#opencode v}"; \
+	else \
+		CURRENT="missing"; \
+	fi; \
+	echo "OpenCode installed: $$CURRENT"; \
+	echo "OpenCode available: $$LATEST"; \
+	if test "$$CURRENT" = "$$LATEST"; then \
+		echo "OpenCode already up to date"; \
+		exit 0; \
+	fi; \
+	if test "$$CURRENT" != "missing" && \
+		! dpkg --compare-versions "$$LATEST" gt "$$CURRENT"; then \
+		echo "No newer release available"; \
+		exit 0; \
+	fi; \
+	echo "Updating OpenCode to $$LATEST..."; \
+	bash -o pipefail -c 'curl -fsSL https://opencode.ai/v2/install | bash'; \
+	"$(OPENCODE_BIN)" --version
