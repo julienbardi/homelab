@@ -86,7 +86,6 @@ include $(REPO_ROOT)/mk/40_acme.mk
 include $(REPO_ROOT)/mk/40_code-server.mk
 include $(REPO_ROOT)/mk/40_iscsi-game-drive.mk
 include $(REPO_ROOT)/mk/40_nas-caddy.mk
-include $(REPO_ROOT)/mk/40_opencode.mk
 include $(REPO_ROOT)/mk/44_samba.mk
 include $(REPO_ROOT)/mk/86_kopia.mk
 include $(REPO_ROOT)/mk/42_bardi-web.mk
