@@ -22,6 +22,12 @@ source "$SCRIPT_DIR/common.sh"
 
 SOPS_BIN="${SOPS_BIN:-/usr/local/bin/sops}"
 YQ="${YQ:-/usr/local/bin/yq}"
+# Canonical AGE key (contracts.md: Contract for the AGE key). Default it
+# here so decryption works when invoked directly (systemd ExecStartPre,
+# manual run) without relying on the operator's login-shell environment;
+# an explicit SOPS_AGE_KEY_FILE still wins.
+SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-/etc/sops/keys/age.key}"
+export SOPS_AGE_KEY_FILE
 SECRETS_FILE="${SECRETS_FILE:-${HOMELAB_ROOT}/secrets.enc.yaml}"
 DDNS_CONF="${DDNS_CONF:-/run/homelab/ddns/ddns.conf}"
 

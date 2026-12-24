@@ -120,25 +120,36 @@ tailscaled-wan: tailscaled-check-deps
 # Install and enable services at boot
 # tailscaled-lan.service ensures NAS stays enrolled + advertises routes.
 # --------------------------------------------------------------------
-enable-tailscaled:
+enable-tailscaled: $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ enable-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
-	echo "🔧 Installing systemd role units"; \
-	$(run_as_root) install -o $(ROOT_UID) -g $(ROOT_GID) -m 644 \
-		$(SYSTEMD_SRC_DIR)/tailscaled-lan.service \
-		$(SYSTEMD_DIR)/tailscaled-lan.service
-	@$(systemctl_daemon_reload)
-	@$(run_as_root) systemctl enable tailscaled tailscaled-lan.service
+	rc=0; \
+	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
+		"" "" "$(SYSTEMD_SRC_DIR)/tailscaled-lan.service" \
+		"" "" "$(SYSTEMD_DIR)/tailscaled-lan.service" \
+		"$(ROOT_UID)" "$(ROOT_GID)" "0644" \
+		|| rc=$$?; \
+	case "$$rc" in \
+	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) ;; \
+	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
+		$(systemctl_daemon_reload);; \
+	'') ;; \
+	*) echo "❌ IFC: Fatal error (exit $$rc) installing tailscaled-lan.service" >&2; exit "$$rc" ;; \
+	esac; \
+	$(run_as_root) systemctl enable tailscaled tailscaled-lan.service
 	@echo "🚀 Enabled at boot: tailscaled + role service"
 
 # --------------------------------------------------------------------
 # Runtime control
 # --------------------------------------------------------------------
-start-tailscaled:
+# Depends on enable-tailscaled (not just parallel in `tailscaled`):
+# starting tailscaled-lan before its unit is installed / daemon-reload'ed
+# fails with "Unit tailscaled-lan.service does not exist" under -j.
+start-tailscaled: enable-tailscaled | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ start-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
@@ -148,7 +159,7 @@ start-tailscaled:
 	$(run_as_root) systemctl start tailscaled tailscaled-lan.service; \
 	echo "🚀 Started: tailscaled + role service"
 
-stop-tailscaled:
+stop-tailscaled: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ stop-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
@@ -180,7 +191,7 @@ tailscaled-status: install-pkg-vnstat
 	echo "    CLI:"; $(TS_BIN) version || true; \
 	echo "    Daemon:"; $(run_as_root) tailscaled --version || true
 
-tailscaled-logs:
+tailscaled-logs: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ tailscaled-logs: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
@@ -191,7 +202,7 @@ tailscaled-logs:
 	$(run_as_root) journalctl -u tailscaled -u tailscaled-lan.service -f
 
 
-tailscale-check:
+tailscale-check: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ tailscale-check: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
@@ -220,7 +231,7 @@ USE_TAILSCALED ?= 1
 # Prevents partial enrollment or route advertisement during degraded state.
 # --------------------------------------------------------------------
 .PHONY: net-tunnel-preflight
-net-tunnel-preflight:
+net-tunnel-preflight: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ net-tunnel-preflight: tailscaled disabled (USE_TAILSCALED=$(USE_TAILSCALED)); skipping tailscaled checks"; \
