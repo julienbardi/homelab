@@ -61,6 +61,11 @@ table inet homelab_filter {
         # LAN/WG/NetBird-only services (SMB and apt-cacher MUST not be internet-facing)
         # wt+ matches the NetBird client interface (wt0 on this host).
         iifname { "eth0", "vmbr0", "wg+", "wt+" } tcp dport { 445, 3142 } accept comment "sr:input-svc-lan-tcp"
+        # smbd binds 0.0.0.0:445 (Samba skips non-broadcast wt0/wg* in its
+        # interface enumeration), so the accept above is not a boundary on
+        # its own: reject 445 from every other interface. `*` globs are
+        # required here — `+` globs are rejected in `iifname !=` sets.
+        iifname != { "lo", "eth0", "vmbr0", "wg*", "wt*" } tcp dport 445 counter reject comment "sr:input-svc-lan-tcp-deny-other"
 
         # WireGuard Handshake Range
         iifname "eth0" udp dport 51420-51435 ct state new,established accept comment "sr:input-wg-hs-range"
