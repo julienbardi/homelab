@@ -24,7 +24,7 @@
 - [Router (RT-AX86U Pro / Merlin)](#router-rt-ax86u-pro--merlin)
 - [WireGuard](#wireguard)
 - [Tailnet (Headscale + tailscaled)](#tailnet-headscale--tailscaled)
-- [Netbird (CT220 exit node)](#netbird-ct220-exit-node)
+- [Netbird (server on PVE)](#netbird-server-on-pve)
 - [DNS — Unbound, dnsdist, dns-warm](#dns--unbound-dnsdist-dns-warm)
 - [Web services — Caddy, websites](#web-services--caddy-websites)
 - [Media & apps — Immich, Jellyfin, iSCSI](#media--apps--immich-jellyfin-iscsi)
@@ -225,6 +225,11 @@ Verification:
 - `make netbird-logs` / `netbird-upgrade` / `netbird-reset`
 - `make netbird-rotate-token` — ⚠️ Rotate setup key
 - `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment (interactive SSO)
+- `make netbird-exitnode-ct-create` — Create dedicated exit-node LXC CT 227 (`10.89.12.20`, 2 cores / 4 GiB, onboot)
+- `make netbird-exitnode-install` — Install NetBird client in CT 227 + persistent IP forwarding
+- `make netbird-exitnode-enroll` — Enroll CT 227 (interactive SSO); then enable the exit-node role in the dashboard (Peers → netbird-exit → Exit node) — no CLI toggle in 0.85.2
+- `make netbird-exitnode-status` — `netbird status` inside CT 227
+- Exit node lives in CT 227, not on PVE: an exit-node peer installs a fwmark rule that hijacks the host's own outbound traffic. Peers opt in per-peer in the dashboard. Bulk transfers (Samba) should go peer-to-peer via the NetBird IP, not through the exit node.
 - `make netbird-backup` — Backup config
 - `make netbird-nuke` — ⚠️ Destructive removal
 - Backups land in `/tank/backups/netbird/netbird-<stamp>.tar.gz.age` (root-only). Nightly 03:15 via `homelab-kopia-snapshot.timer`; off-site push to Jottacloud by Kopia (`make kopia-status`). Restore runbook: [netbird-restore-drill.md](netbird-restore-drill.md)
