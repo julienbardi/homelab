@@ -235,7 +235,7 @@ Verification:
 - `make deploy-mdns` — Install avahi-daemon + advertise the host via mDNS `_smb._tcp` (lowercase hostname in Windows Network view; NetBIOS uppercases names on the wire)
 - `make samba-status` — List configured shares + usershares
 - Shares: `[homes]` (julie), `[share]` (read-write `/tank/share`, `valid users = julie`), `[backup-netbird]` (read-only `/tank/backups/netbird`, for Kopia off-site)
-- Access: `\\pve\share` or `\\10.89.12.4\share` — LAN/WG/NetBird only (nft guard on 445; smbd binds `vmbr0`, `127.0.0.1`, `wt*`)
+- Access: `\\pve\share` or `\\10.89.12.4\share` — LAN/WG/NetBird only (nft guard on 445: accept on `lo`/`eth0`/`vmbr0`/`wg+`/`wt+`, reject from all other interfaces; smbd binds `0.0.0.0:445` because Samba skips non-broadcast `wt0`/`wg*` interfaces)
 - Remote family access: enroll the PVE NetBird client (`make netbird-pve-enroll`), then map `\\<netbird-ip>\share` from a NetBird peer. Prefer direct peer-to-peer over exit-node hairpin for bulk transfers; SMB3 encryption + signing stay mandatory. WireGuard (`wg+`) is the alternative tunnel.
 
 ## Kopia (off-site backups)
