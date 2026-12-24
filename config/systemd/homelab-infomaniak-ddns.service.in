@@ -5,6 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# systemd does not load /etc/profile.d (login shells only), so SOPS would
+# find no AGE key. Point ExecStartPre at the canonical key explicitly;
+# the key path is root:root 0600 and this unit runs as root.
+Environment=SOPS_AGE_KEY_FILE=${SOPS_AGE_KEY_FILE}
 # /run is wiped at boot: re-render the RAM-only credential file before run.
 ExecStartPre=${INSTALL_PATH}/homelab-render-ddns-runtime.sh
 ExecStart=${INSTALL_PATH}/homelab-infomaniak-ddns.sh
