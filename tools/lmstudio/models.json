@@ -18,7 +18,7 @@
       "contextLength": 131072,
       "gpuOffload": "max",
       "gpuOffloadLayers": 52,
-      "parallel": 2,
+      "parallel": 4,
       "flashAttention": "auto",
       "offloadKvCacheToGpu": true,
       "cudaRuntime": "2.89.0",

@@ -54,3 +54,30 @@ opencode-update:
 	echo "Updating OpenCode to $$LATEST..."; \
 	bash -o pipefail -c 'curl -fsSL https://opencode.ai/v2/install | bash'; \
 	"$(OPENCODE_BIN)" --version
+
+# Launch OpenCode with Muse Glimmer 1.5 through LM Studio.
+# Credentials remain in the recipe environment.
+# Standalone mode avoids the existing shared OpenCode server.
+
+.PHONY: opencode-glimmer
+
+opencode-glimmer: opencode-check
+	@$(call WITH_SECRETS, \
+		set -eu; \
+		test -n "$${LM_STUDIO_API_TOKEN:-}" || { \
+			echo "ERROR: LM_STUDIO_API_TOKEN missing"; \
+			exit 1; \
+		}; \
+		test -f "$(REPO_ROOT)/opencode.json" || { \
+			echo "ERROR: opencode.json missing"; \
+			exit 1; \
+		}; \
+		jq -e '.model == "lmstudio/meta/muse-glimmer-1.5"' \
+			"$(REPO_ROOT)/opencode.json" >/dev/null || { \
+			echo "ERROR: Muse Glimmer is not the configured model"; \
+			exit 1; \
+		}; \
+		cd "$(REPO_ROOT)"; \
+		echo "Starting OpenCode with Muse Glimmer 1.5"; \
+		"$(OPENCODE_BIN)" --standalone \
+	)

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "lmstudio/meta/muse-glimmer-1.5",
+  "providers": {
+    "lmstudio": {
+      "name": "LM Studio Windows",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "env": ["LM_STUDIO_API_TOKEN"],
+      "settings": {
+        "baseURL": "http://10.89.12.50:1234/v1"
+      },
+      "models": {
+        "meta/muse-glimmer-1.5": {
+          "name": "Muse Glimmer 1.5",
+          "limit": {
+            "context": 131072,
+            "output": 4096
+          }
+        }
+      }
+    }
+  }
+}
