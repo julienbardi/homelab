@@ -87,6 +87,10 @@ update-pve:
 update-ct220:
 	$(call update_ct,220,netbird-exit)
 
+.PHONY: update-ct227
+update-ct227:
+	$(call update_ct,227,netbird-exit)
+
 .PHONY: update-ct224
 update-ct224:
 	$(call update_ct,224,jellyfin)
@@ -208,6 +212,7 @@ update-linux-guests: \
 	update-ct220 \
 	update-ct224 \
 	update-ct225 \
+	update-ct227 \
 	update-vm106
 	@echo "✅ Linux guests updated"
 

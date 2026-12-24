@@ -109,7 +109,7 @@ matches the artifact on disk.
 - `make stamps-reset` — ⚠️ Delete all stamps; every stamped target reconverges
 
 - `make update-pve` — apt full-upgrade on the PVE host (+ reboot-required notice)
-- `make update-ct220` / `update-ct224` / `update-ct225` — Upgrade CTs (netbird-exit, jellyfin, immich); stops/restarts only if we started them
+- `make update-ct220` / `update-ct224` / `update-ct225` / `update-ct227` — Upgrade CTs (netbird-exit (old, stopped), jellyfin, immich, netbird-exit); stops/restarts only if we started them
 - `make update-vm106` — Upgrade debian VM via SSH
 - `make update-linux-guests` — All guests sequentially
 - `make update-linux-fleet` — Guests → PVE host. **Canonical update entrypoint.**
@@ -227,7 +227,7 @@ Verification:
 - `make netbird-pve-install` / `netbird-pve-enroll` / `netbird-pve-exitnode` — PVE client enrollment (interactive SSO)
 - `make netbird-exitnode-ct-create` — Create dedicated exit-node LXC CT 227 (`10.89.12.20`, 2 cores / 4 GiB, onboot)
 - `make netbird-exitnode-install` — Install NetBird client in CT 227 + persistent IP forwarding
-- `make netbird-exitnode-enroll` — Enroll CT 227 (interactive SSO); then enable the exit-node role in the dashboard (Peers → netbird-exit → Exit node) — no CLI toggle in 0.85.2
+- `make netbird-exitnode-enroll` — Enroll CT 227 (interactive SSO); then create the exit-node route in the dashboard: Peers → netbird-exit → **Set Up Exit Node**, assign distribution groups, and **disable Auto Apply** so peers opt in manually — no CLI toggle in 0.85.2. Verify on the peer's Network Routes tab (`Exit Node` in the Network column). The Overview tab has no exit-node toggle.
 - `make netbird-exitnode-status` — `netbird status` inside CT 227
 - Exit node lives in CT 227, not on PVE: an exit-node peer installs a fwmark rule that hijacks the host's own outbound traffic. Peers opt in per-peer in the dashboard. Bulk transfers (Samba) should go peer-to-peer via the NetBird IP, not through the exit node.
 - `make netbird-backup` — Backup config
