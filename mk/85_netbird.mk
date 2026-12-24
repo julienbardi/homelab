@@ -357,13 +357,16 @@ netbird-exitnode-enroll: netbird-exitnode-ct-verify
 				[ -S /var/run/netbird.sock ] && break; \
 				sleep 1; \
 			done; \
-			netbird profile claim default --owner uid:1000'
+			netbird profile claim default --owner uid:0'
 	@echo "⚠️ Requires interactive SSO login — complete it in your browser."
 	@echo "⚠️ If the server still refuses, delete the stale peer in the"
 	@echo "   dashboard first (Peers -> Delete), then re-run this target."
 	@echo "⚠️ Then enable the exit-node role in the dashboard:"
 	@echo "   Peers -> netbird-exit -> Exit node."
-	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird up --management-url https://netbird.bardi.ch
+	@# pct exec runs as root but inherits SUDO_USER=julie from the host;
+	@# julie does not exist inside the CT and the CLI refuses to fall back
+	@# to root. Strip the SUDO_* vars and claim the profile for uid:0.
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND netbird up --management-url https://netbird.bardi.ch
 
 .PHONY: netbird-exitnode-status
 netbird-exitnode-status: netbird-exitnode-ct-verify
