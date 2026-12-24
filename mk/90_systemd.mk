@@ -149,6 +149,7 @@ install-infomaniak-ddns: \
 	ROOT_GID="$(ROOT_GID)" \
 	REPO_ROOT="$(REPO_ROOT)" \
 	INSTALL_PATH="$(INSTALL_PATH)" \
+	SOPS_AGE_KEY_FILE="$(SOPS_AGE_KEY_FILE)" \
 	envsubst < "$(DDNS_SERVICE_SRC)" > "$$tmp"; \
 	\
 	IFC_STATUS=0; \
