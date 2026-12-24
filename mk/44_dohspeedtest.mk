@@ -58,11 +58,8 @@ dohspeedtest-web-lint:
 dohspeedtest-web-dirs: | $(run_as_root) $(ENSURE_DIRS)
 	@rc=0; \
 	$(run_as_root) $(ENSURE_DIRS) \
-		$(DOHSPEEDTEST_WEB_DEST) \
-		$(DOHSPEEDTEST_WEB_DEST)/favicon \
-		$(ROOT_UID) \
-		$(ROOT_GID) \
-		0755 \
+		$(DOHSPEEDTEST_WEB_DEST) $(ROOT_UID) $(ROOT_GID) 0755 \
+		$(DOHSPEEDTEST_WEB_DEST)/favicon $(ROOT_UID) $(ROOT_GID) 0755 \
 		|| rc=$$?; \
 	case "$$rc" in \
 	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) ;; \
