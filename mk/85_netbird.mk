@@ -17,6 +17,38 @@ NETBIRD_CONFIG_SHADOW  := $(STAMP_DIR_USER)/netbird_config.shadow
 NETBIRD_RESTART_STAMP := $(STAMP_DIR_USER)/netbird_restart.stamp
 
 ###############################################################################
+# Dedicated NetBird exit-node LXC (CT 227)
+#
+# The exit-node role lives on a dedicated container, NOT on the PVE host:
+# when a peer is an exit node, the NetBird daemon installs a fwmark rule
+# (rule 110 -> table 7120, default dev wt0) that hijacks the host's own
+# outbound traffic. Keeping the role in CT 227 leaves PVE's Samba, DNS and
+# management paths untouched. Peers opt in per-peer in the dashboard
+# (Peers -> <peer> -> Exit node); there is no CLI toggle in 0.85.2.
+#
+# Performance: the CT is pinned to 2 dedicated cores / 4 GiB and forwards
+# only (no services). Bulk transfers (Samba) should still go peer-to-peer
+# via the NetBird IP, not through the exit node.
+###############################################################################
+export NETBIRD_EXIT_CT := 227
+export NETBIRD_EXIT_TEMPLATE := debian-13-standard_13.6-1_amd64.tar.zst
+export NETBIRD_EXIT_TEMPLATE_DIR := /tank/templates/template/cache
+export NETBIRD_EXIT_HOSTNAME := netbird-exit
+export NETBIRD_EXIT_IPV4 := $(LAN_NETBIRD_EXIT)/24
+export NETBIRD_EXIT_GATEWAY4 := 10.89.12.1
+export NETBIRD_EXIT_IPV6 := $(LAN6_NETBIRD_EXIT)/64
+export NETBIRD_EXIT_GATEWAY6 := fd89:7a3b:42c0::1
+export NETBIRD_EXIT_CORES := 2
+export NETBIRD_EXIT_MEMORY_MB := 4096
+export NETBIRD_EXIT_SWAP_MB := 4096
+export NETBIRD_EXIT_STORAGE := vmdata
+export NETBIRD_EXIT_ONBOOT := 1
+export NETBIRD_EXIT_ROOTFS_GB := 16
+export NETBIRD_EXIT_UNPRIVILEGED := 1
+export NETBIRD_EXIT_FEATURES := nesting=1,keyctl=1
+export NETBIRD_EXIT_TAGS := netbird,exit-node
+
+###############################################################################
 # NetBird Proxy Token Rotation
 ###############################################################################
 .PHONY: netbird-rotate-token
@@ -240,6 +272,94 @@ netbird-pve-exitnode: | $(run_as_root)
 	@$(run_as_root) sysctl \
 		net.ipv4.ip_forward=1 \
 		net.ipv6.conf.all.forwarding=1 >/dev/null
+
+###############################################################################
+# Exit-node LXC lifecycle
+###############################################################################
+
+.PHONY: netbird-exitnode-template-verify
+netbird-exitnode-template-verify:
+	@test -f "$(NETBIRD_EXIT_TEMPLATE_DIR)/$(NETBIRD_EXIT_TEMPLATE)" || { \
+		echo "❌ Missing template $(NETBIRD_EXIT_TEMPLATE_DIR)/$(NETBIRD_EXIT_TEMPLATE)"; \
+		exit 1; \
+	}
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Template available"
+
+.PHONY: netbird-exitnode-ct-create
+netbird-exitnode-ct-create: netbird-exitnode-template-verify
+	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating NetBird exit-node CT $(NETBIRD_EXIT_CT)..."
+	@if $(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1; then \
+		[ "$(VERBOSE)" -lt "1" ] || \
+			echo "ℹ️ CT $(NETBIRD_EXIT_CT) already exists"; \
+	else \
+		$(run_as_root) pct create $(NETBIRD_EXIT_CT) \
+			$(NETBIRD_EXIT_TEMPLATE_DIR)/$(NETBIRD_EXIT_TEMPLATE) \
+			--hostname $(NETBIRD_EXIT_HOSTNAME) \
+			--ostype debian \
+			--unprivileged $(NETBIRD_EXIT_UNPRIVILEGED) \
+			--features $(NETBIRD_EXIT_FEATURES) \
+			--cores $(NETBIRD_EXIT_CORES) \
+			--memory $(NETBIRD_EXIT_MEMORY_MB) \
+			--swap $(NETBIRD_EXIT_SWAP_MB) \
+			--rootfs $(NETBIRD_EXIT_STORAGE):$(NETBIRD_EXIT_ROOTFS_GB) \
+			--onboot $(NETBIRD_EXIT_ONBOOT) \
+			--tags $(NETBIRD_EXIT_TAGS) \
+			--net0 name=eth0,bridge=vmbr0,ip=$(NETBIRD_EXIT_IPV4),gw=$(NETBIRD_EXIT_GATEWAY4),ip6=$(NETBIRD_EXIT_IPV6),gw6=$(NETBIRD_EXIT_GATEWAY6); \
+		echo "✅ CT $(NETBIRD_EXIT_CT) created"; \
+	fi
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(NETBIRD_EXIT_CT) ready"
+
+.PHONY: netbird-exitnode-ct-verify
+netbird-exitnode-ct-verify:
+	@echo "🔍 Verifying NetBird exit-node CT..."
+	@$(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || { \
+		echo "❌ CT $(NETBIRD_EXIT_CT) does not exist"; \
+		echo "💡 Fix: make netbird-exitnode-ct-create"; \
+		exit 1; \
+	}
+	@echo "✅ CT $(NETBIRD_EXIT_CT) exists"
+
+.PHONY: netbird-exitnode-install
+netbird-exitnode-install: netbird-exitnode-ct-verify
+	@[ "$(VERBOSE)" -lt "1" ] || echo "🐧 Installing NetBird client in CT $(NETBIRD_EXIT_CT)..."
+	@$(run_as_root) pct start $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || true
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
+			if ! command -v netbird >/dev/null 2>&1; then \
+			curl -fsSL https://pkgs.netbird.io/install.sh | bash; \
+		fi'
+	@# Persistent forwarding inside the CT (runtime sysctl alone is lost on reboot).
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
+			install -d -m 0755 /etc/sysctl.d; \
+			printf "%s\n" "net.ipv4.ip_forward = 1" "net.ipv6.conf.all.forwarding = 1" > /etc/sysctl.d/99-netbird-exitnode.conf; \
+			sysctl --system >/dev/null'
+	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ NetBird client installed and forwarding enabled"
+
+.PHONY: netbird-exitnode-enroll
+# Interactive: run in a terminal, not CI. Mirrors netbird-pve-enroll
+# (identity reset, socket wait, profile claim) but inside the CT.
+# The exit-node role itself is enabled afterwards in the dashboard
+# (Peers -> <this peer> -> Exit node); there is no CLI toggle in 0.85.2.
+netbird-exitnode-enroll: netbird-exitnode-ct-verify
+	@$(run_as_root) pct start $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || true
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
+			netbird down >/dev/null 2>&1 || true; \
+			rm -f /etc/netbird/config.json /etc/netbird/management.json; \
+			systemctl restart netbird; \
+			for _ in 1 2 3 4 5 6 7 8 9 10; do \
+				[ -S /var/run/netbird.sock ] && break; \
+				sleep 1; \
+			done; \
+			netbird profile claim default --owner uid:1000'
+	@echo "⚠️ Requires interactive SSO login — complete it in your browser."
+	@echo "⚠️ If the server still refuses, delete the stale peer in the"
+	@echo "   dashboard first (Peers -> Delete), then re-run this target."
+	@echo "⚠️ Then enable the exit-node role in the dashboard:"
+	@echo "   Peers -> netbird-exit -> Exit node."
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird up --management-url https://netbird.bardi.ch
+
+.PHONY: netbird-exitnode-status
+netbird-exitnode-status: netbird-exitnode-ct-verify
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird status || true
 
 .PHONY: netbird-backup
 netbird-backup: install-all
