@@ -323,15 +323,23 @@ netbird-exitnode-ct-verify:
 netbird-exitnode-install: netbird-exitnode-ct-verify
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🐧 Installing NetBird client in CT $(NETBIRD_EXIT_CT)..."
 	@$(run_as_root) pct start $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || true
+	@# Fresh Debian templates ship without curl; install it first.
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
+			if ! command -v curl >/dev/null 2>&1; then \
+			apt-get update; \
+			apt-get install -y curl; \
+		fi'
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
 			if ! command -v netbird >/dev/null 2>&1; then \
 			curl -fsSL https://pkgs.netbird.io/install.sh | bash; \
 		fi'
 	@# Persistent forwarding inside the CT (runtime sysctl alone is lost on reboot).
+	@# Apply only the two forwarding keys: sysctl --system re-applies host
+	@# keys an unprivileged CT cannot set and fails under set -e.
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
 			install -d -m 0755 /etc/sysctl.d; \
 			printf "%s\n" "net.ipv4.ip_forward = 1" "net.ipv6.conf.all.forwarding = 1" > /etc/sysctl.d/99-netbird-exitnode.conf; \
-			sysctl --system >/dev/null'
+			sysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null'
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ NetBird client installed and forwarding enabled"
 
 .PHONY: netbird-exitnode-enroll
