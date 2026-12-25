@@ -55,6 +55,9 @@ QTYPE_NAMES = {
     "A": 1, "NS": 2, "CNAME": 5, "SOA": 6, "PTR": 12, "MX": 15,
     "TXT": 16, "AAAA": 28, "SRV": 33, "CAA": 257, "ANY": 255,
 }
+# Inverse, for rendering text/plain answers ("IN A" not "IN 1").
+# Unknown qtypes fall back to the number.
+QTYPE_BY_NUMBER = {number: name for name, number in QTYPE_NAMES.items()}
 QCLASS_IN = 1
 MAX_NAME_LEN = 253
 MAX_LABEL_LEN = 63
@@ -171,8 +174,9 @@ def format_text_response(data):
             offset += 10
             rdata = data[offset:offset + rdlen]
             offset += rdlen
-            lines.append("%s. %d IN %d %s" % (
-                name, ttl, qtype, _rdata_text(qtype, rdata)))
+            lines.append("%s. %d IN %s %s" % (
+                name, ttl, QTYPE_BY_NUMBER.get(qtype, qtype),
+                _rdata_text(qtype, rdata)))
     except (IndexError, struct.error, UnicodeDecodeError):
         return None
     if not lines:

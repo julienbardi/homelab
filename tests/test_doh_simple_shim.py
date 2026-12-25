@@ -211,7 +211,7 @@ class HandlerTests(unittest.TestCase):
             status, ctype, body = self.get("/dns-query?name=bardi.ch&type=A")
         self.assertEqual(status, 200)
         self.assertEqual(ctype, "text/plain")
-        self.assertEqual(body, b"bardi.ch. 60 IN 1 82.136.102.212\n")
+        self.assertEqual(body, b"bardi.ch. 60 IN A 82.136.102.212\n")
 
     def test_text_accept_returns_text(self):
         with mock.patch.object(shim, "fetch_upstream",
@@ -221,7 +221,7 @@ class HandlerTests(unittest.TestCase):
                 headers={"Accept": "text/plain"})
         self.assertEqual(status, 200)
         self.assertEqual(ctype, "text/plain")
-        self.assertEqual(body, b"bardi.ch. 60 IN 1 82.136.102.212\n")
+        self.assertEqual(body, b"bardi.ch. 60 IN A 82.136.102.212\n")
 
     def test_malformed_upstream_falls_back_to_binary(self):
         # A body that is not a parseable DNS message is passed through
