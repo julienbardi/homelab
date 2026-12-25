@@ -195,22 +195,23 @@ router-ddns: router-ssh-check
 # DHCPv6-PD hook
 # ------------------------------------------------------------
 
+# Single-writer: /jffs/scripts/dhcp6c-state is owned exclusively by
+# router-install-scripts (deployed atomically from router/jffs/scripts/).
+# This target only verifies the installed hook; it MUST NOT rewrite it.
+# (Previously it streamed a 3-line `service restart_dnsmasq` stub over the
+# deployed hook — violating Make orchestration & deployment /
+# Single Producer Authority, and racing router-install-scripts under -j.)
 .PHONY: router-dhcp6c-hook-converge
-router-dhcp6c-hook-converge: router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🛡️ Ensuring dhcp6c-state hook exists"; \
-	fi
+router-dhcp6c-hook-converge: router-install-scripts router-ssh-check
 	@ssh "$(SSH_HOST_ROUTER)" 'set -e; \
-		mkdir -p /jffs/scripts; \
-		tmp="/tmp/dhcp6c-state.$$"; \
-		umask 077; \
-		printf "%s\n" \
-"#\!/bin/sh" \
-"# DHCPv6-PD hook — restart dnsmasq so RA stays consistent" \
-"service restart_dnsmasq" > "$$tmp"; \
-mv "$$tmp" /jffs/scripts/dhcp6c-state; \
-chmod 755 /jffs/scripts/dhcp6c-state; \
-'
+		if [ ! -x /jffs/scripts/dhcp6c-state ]; then \
+			echo "❌ /jffs/scripts/dhcp6c-state missing or not executable"; exit 1; \
+		fi; \
+		if ! grep -q "Configuring" /jffs/scripts/dhcp6c-state; then \
+			echo "❌ /jffs/scripts/dhcp6c-state is not the deployed homelab hook"; exit 1; \
+		fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 dhcp6c-state hook present (deployed by router-install-scripts)"; fi \
+	'
 
 # ------------------------------------------------------------
 # Unified NVRAM + dnsmasq/radvd converge (dirty-flag based)
