@@ -125,6 +125,9 @@ def fetch_upstream(query):
     import h2.events
 
     context = ssl.create_default_context(cafile=UPSTREAM_CA or None)
+    # create_default_context does not guarantee a minimum TLS version
+    # (CodeQL py/insecure-protocol-version); dnsdist only needs modern TLS.
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.set_alpn_protocols(["h2"])
     raw = socket.create_connection((UPSTREAM_HOST, UPSTREAM_PORT), TIMEOUT)
     sock = None
