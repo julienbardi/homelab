@@ -68,6 +68,26 @@
 		color: var(--muted);
 	}
 
+	.example {
+		background: var(--card);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 1.25rem;
+		margin-bottom: 1rem;
+	}
+
+	.example pre {
+		overflow-x: auto;
+		padding: 1rem;
+		background: #000;
+		border-radius: 6px;
+		margin: 1rem 0 0;
+	}
+
+	.example code {
+		font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+	}
+
 	.footer {
 		margin-top: 3rem;
 		color: var(--muted);

@@ -21,6 +21,15 @@ shim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shim)
 
 
+# Wire-format response: question bardi.ch/A, one answer (compressed
+# name pointer, TTL 60, A 82.136.102.212).
+A_RESPONSE = (
+    b"\xaa\xaa\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00"
+    b"\x05bardi\x02ch\x00\x00\x01\x00\x01"
+    b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04\x52\x88\x66\xd4"
+)
+
+
 def decode_query(data):
     qid, flags, qd, an, ns, ar = struct.unpack("!HHHHHH", data[:12])
     labels, pos = [], 12
@@ -169,9 +178,9 @@ class HandlerTests(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def get(self, path):
+    def get(self, path, headers=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        conn.request("GET", path)
+        conn.request("GET", path, headers=headers or {})
         resp = conn.getresponse()
         body = resp.read()
         conn.close()
@@ -187,11 +196,42 @@ class HandlerTests(unittest.TestCase):
         with mock.patch.object(shim, "fetch_upstream", fake_fetch):
             status, ctype, body = self.get(
                 "/dns-query?" + urllib.parse.urlencode(
-                    {"name": "bardi.ch", "type": "A"}))
+                    {"name": "bardi.ch", "type": "A"}),
+                headers={"Accept": "application/dns-message"})
         self.assertEqual((status, ctype), (200, "application/dns-message"))
         self.assertTrue(body.startswith(b"\xaa\xaa"))
         _, _, _, name, qtype, _ = decode_query(captured["query"])
         self.assertEqual((name, qtype), ("bardi.ch", 1))
+
+    def test_no_accept_returns_text(self):
+        # Browsers and plain curl send no Accept: application/dns-message,
+        # so the shim renders the answer as plain text.
+        with mock.patch.object(shim, "fetch_upstream",
+                               return_value=(200, A_RESPONSE)):
+            status, ctype, body = self.get("/dns-query?name=bardi.ch&type=A")
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "text/plain")
+        self.assertEqual(body, b"bardi.ch. 60 IN 1 82.136.102.212\n")
+
+    def test_text_accept_returns_text(self):
+        with mock.patch.object(shim, "fetch_upstream",
+                               return_value=(200, A_RESPONSE)):
+            status, ctype, body = self.get(
+                "/dns-query?name=bardi.ch&type=A",
+                headers={"Accept": "text/plain"})
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "text/plain")
+        self.assertEqual(body, b"bardi.ch. 60 IN 1 82.136.102.212\n")
+
+    def test_malformed_upstream_falls_back_to_binary(self):
+        # A body that is not a parseable DNS message is passed through
+        # raw rather than rendered as garbage.
+        with mock.patch.object(shim, "fetch_upstream",
+                               return_value=(200, b"not a dns message")):
+            status, ctype, body = self.get("/dns-query?name=bardi.ch&type=A")
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "application/dns-message")
+        self.assertEqual(body, b"not a dns message")
 
     def test_bad_name_or_type_is_400(self):
         for path in ["/dns-query?name=bad..ch&type=A",
