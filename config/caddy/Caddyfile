@@ -96,6 +96,17 @@ bardi.ch:8384 {
 	reverse_proxy @netbird_ui 127.0.0.1:10081
 
 	# DNS over HTTPS (public)
+	# Friendly GET form (?name=<host>&type=<QTYPE>) via loopback shim,
+	# which builds the wire-format query and forwards as RFC 8484 POST.
+	# RFC 8484 GET (?dns=...) and POST pass through to dnsdist unchanged.
+	@doh_simple {
+		host dns.bardi.ch
+		path /dns-query
+		method GET
+		query name=*
+		query type=*
+	}
+	reverse_proxy @doh_simple 127.0.0.1:8054
 	@doh {
 		host dns.bardi.ch
 		path /dns-query
