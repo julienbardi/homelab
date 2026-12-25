@@ -302,3 +302,10 @@ router-ipv6-converge: router-nvram-converge router-dhcp6c-hook-converge router-s
 		fi; \
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 router-ipv6-converge complete"; fi; \
 	'
+
+.PHONY: router-nvram-ipsec-off
+router-nvram-ipsec-off: router-ssh-check
+	@echo "🔒 Enforcing IPsec off (ig/server/client)..."
+	@ssh "$(SSH_HOST_ROUTER)" 'changed=0; for kv in ipsec_ig_enable=0 ipsec_server_enable=0 ipsec_client_enable=0; do k=$${kv%%=*}; want=$${kv#*=}; cur=$$(nvram get $$k 2>/dev/null); if [ "$$cur" != "$$want" ]; then echo "  $$k: $$cur -> $$want"; nvram set $$k=$$want; changed=1; fi; done; if [ $$changed -eq 1 ]; then nvram commit; fi; for k in ipsec_ig_enable ipsec_server_enable ipsec_client_enable; do printf "  %s=%s\n" "$$k" "$$(nvram get $$k)"; done; [ "$$(nvram get ipsec_ig_enable)" = 0 ] && [ "$$(nvram get ipsec_server_enable)" = 0 ] && [ "$$(nvram get ipsec_client_enable)" = 0 ] || exit 1'
+	@ssh "$(SSH_HOST_ROUTER)" 'if pidof charon >/dev/null 2>&1; then echo "  stopping charon/starter..."; ipsec stop >/dev/null 2>&1 || true; sleep 2; fi; if pidof charon starter >/dev/null 2>&1; then echo "❌ charon/starter still running"; exit 1; fi'
+	@echo "✅ IPsec NVRAM invariant OK"
