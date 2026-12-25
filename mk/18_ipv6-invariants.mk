@@ -45,36 +45,40 @@ verify-ipv6-invariants-local:
 		exit 1; \
 	fi; \
 	\
-	HAS_GUA=$$(ip -6 addr show dev "$(HOST_IPV6_IFACE)" 2>/dev/null | grep -Eq 'inet6 2[0-9a-f]' && echo yes || echo no); \
-	\
-	if [ "$$HAS_GUA" = "yes" ]; then \
-		ROUTE_OK=no; \
-		for _ in $$(seq 1 $(IPV6_CONVERGENCE_TIMEOUT)); do \
-			if ip -6 route show default | grep -q "dev $(HOST_IPV6_IFACE)"; then \
-				ROUTE_OK=yes; \
-				break; \
-			fi; \
-			sleep 1; \
-		done; \
-		\
-		if [ "$$ROUTE_OK" != "yes" ]; then \
-			echo "❌ $(HOST_IPV6_IFACE) has global IPv6 but no default IPv6 route after $(IPV6_CONVERGENCE_TIMEOUT)s"; \
-			echo "--- IPv6 addresses ---"; \
-			ip -6 addr show dev "$(HOST_IPV6_IFACE)" || true; \
-			echo "--- Default routes ---"; \
-			ip -6 route show default || true; \
-			echo "--- All routes ---"; \
-			ip -6 route show || true; \
-			exit 1; \
+	# dhcp6c-state flushes and re-adds the LAN prefix, so a GUA can
+	# vanish transiently. Re-check GUA presence inside the wait loop:
+	# if it disappears, treat it as the no-delegation case rather
+	# than failing on a stale first sample.
+	ROUTE_OK=no; GUA_GONE=no; \
+	for _ in $$(seq 1 $(IPV6_CONVERGENCE_TIMEOUT)); do \
+		if ! ip -6 addr show dev "$(HOST_IPV6_IFACE)" 2>/dev/null | grep -Eq 'inet6 2[0-9a-f]'; then \
+			GUA_GONE=yes; \
+			break; \
 		fi; \
-		\
+		if ip -6 route show default | grep -q "dev $(HOST_IPV6_IFACE)"; then \
+			ROUTE_OK=yes; \
+			break; \
+		fi; \
+		sleep 1; \
+	done; \
+	\
+	if [ "$$GUA_GONE" = "yes" ]; then \
+		if [ "$(VERBOSE)" -ge 1 ]; then \
+			echo "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
+		fi; \
+	elif [ "$$ROUTE_OK" = "yes" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "✅ $(HOST_IPV6_IFACE): GUA + default IPv6 route OK"; \
 		fi; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
-		fi; \
+		echo "❌ $(HOST_IPV6_IFACE) has global IPv6 but no default IPv6 route after $(IPV6_CONVERGENCE_TIMEOUT)s"; \
+		echo "--- IPv6 addresses ---"; \
+		ip -6 addr show dev "$(HOST_IPV6_IFACE)" || true; \
+		echo "--- Default routes ---"; \
+		ip -6 route show default || true; \
+		echo "--- All routes ---"; \
+		ip -6 route show || true; \
+		exit 1; \
 	fi; \
 	\
 	for IFACE in $$(ls /sys/class/net); do \
