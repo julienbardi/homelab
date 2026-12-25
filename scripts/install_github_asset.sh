@@ -85,12 +85,25 @@ trap cleanup EXIT
 # Download asset securely to transient file (WAN execution)
 # ------------------------------------------------------------
 TMP_ASSET="$(mktemp 2>/dev/null || mktemp -t 'asset')"
-curl -fsSL \
+if ! curl -fsSL \
     --connect-timeout 5 \
     --max-time 30 \
     --retry 3 \
     --retry-delay 1 \
-    "$URL" -o "$TMP_ASSET"
+    "$URL" -o "$TMP_ASSET"; then
+    # Tolerate a download failure only when the installed binary is
+    # already exactly the expected artifact. Convergence (owner,
+    # group, mode) is still handled by install_file_if_changed_v3.sh
+    # on the next successful run; this keeps a transient DNS/WAN
+    # outage from failing the whole converge.
+    if [ -f "$DEST" ] && \
+        [ "$(sha256sum "$DEST" 2>/dev/null | awk '{print $1}')" = "$SHA256_EXPECTED" ]; then
+        echo "⚠️ Download failed for $URL; existing $DEST already matches expected SHA256, keeping it" >&2
+        exit "${INSTALL_IF_CHANGED_EXIT_UNCHANGED:-0}"
+    fi
+    echo "❌ Download failed for $URL" >&2
+    exit 1
+fi
 
 # ------------------------------------------------------------
 # Verify SHA256 integrity of the downloaded payload

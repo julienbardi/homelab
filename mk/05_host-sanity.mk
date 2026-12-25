@@ -153,9 +153,24 @@ verify-critical-units:
 		echo "✅ critical units healthy"
 
 .PHONY: verify-local-dns
-verify-local-dns:
-	@dig +time=2 +tries=1 auth.bardi.ch @127.0.0.1 >/dev/null || { \
+# Query the unbound backend directly (port $(UNBOUND_PORT)), not dnsdist:53:
+# host-sanity is a sibling of service-phase, so the front-end may not be
+# deployed yet. Use a guaranteed local-data name (pve.bardi.ch) with
+# status/answer checks and retries: dig exits 0 on SERVFAIL, and a single
+# 2s attempt fails during transient upstream/infra-cache flaps.
+verify-local-dns: deploy-unbound enable-unbound
+	@ok=no; \
+	for attempt in 1 2 3 4 5; do \
+		if dig +time=2 +tries=1 +noall +comments pve.bardi.ch @127.0.0.1 -p $(UNBOUND_PORT) 2>/dev/null | grep -q 'status: NOERROR'; then \
+			if [ "$$(dig +time=2 +tries=1 +short pve.bardi.ch @127.0.0.1 -p $(UNBOUND_PORT) 2>/dev/null | grep -cE '^(10\.89\.12\.4|fd89:7a3b:42c0::4)$$')" -ge 1 ]; then \
+				ok=yes; break; \
+			fi; \
+		fi; \
+		[ "$$attempt" -lt 5 ] && sleep 2; \
+	done; \
+	[ "$$ok" = "yes" ] || { \
 		echo "❌ Local DNS zone unhealthy"; \
+		dig +time=2 +tries=1 pve.bardi.ch @127.0.0.1 -p $(UNBOUND_PORT) 2>&1 | head -20 || true; \
 		exit 1; \
 	}
 	@echo "✅ Local DNS healthy"
