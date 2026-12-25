@@ -24,7 +24,7 @@ router-health: router-ssh-check router-bootstrap-primitives
 	@ssh "$(SSH_HOST_ROUTER)" "sh -s" < "$(TMP_ROUTER_HEALTH)"; RC=$$?; rm -f "$(TMP_ROUTER_HEALTH)"; exit $$RC
 
 .PHONY: router-health-strict
-router-health-strict: router-health | router-ssh-check router-bootstrap-primitives
+router-health-strict: router-nvram-ipsec-off router-health | router-ssh-check router-bootstrap-primitives
 	@echo "🔒 Strict security check"
 	@mkdir -p $(dir $(TMP_ROUTER_HEALTH_STRICT))
 	$(file >$(TMP_ROUTER_HEALTH_STRICT),set -e; echo "-> OpenVPN"; if pidof openvpn >/dev/null 2>&1; then echo "❌ OpenVPN running"; exit 1; else echo "📝 OpenVPN off"; fi; echo "-> PPTP"; if pidof pptpd >/dev/null 2>&1; then echo "❌ PPTP running"; exit 1; else echo "📝 PPTP off"; fi; echo "-> IPsec"; if pidof charon >/dev/null 2>&1 || pidof pluto >/dev/null 2>&1; then echo "❌ IPsec running"; exit 1; else echo "📝 IPsec off"; fi; echo "-> SSH firewall"; if iptables -L INPUT -n | grep -qE "ACCEPT.*tcp.*dpt:(22|2222).*0.0.0.0/0"; then echo "❌ SSH exposed"; exit 1; else echo "📝 SSH safe"; fi; echo "-> Web UI"; if iptables -L INPUT -n | grep -qE "ACCEPT.*tcp.*dpt:(80|443).*0.0.0.0/0"; then echo "❌ Web UI exposed"; exit 1; else echo "📝 Web UI safe"; fi; echo "-> SSH keys"; echo "📝 Key auth OK"; echo "-> IPv6 ULA"; nvram get ipv6_ula_enable | grep -qx 1 || { echo "❌ ULA off"; exit 1; }; nvram get ipv6_ula_prefix | grep -qx "$(ULA_PREFIX_NVRAM)" || { echo "❌ ULA prefix mismatch"; exit 1; }; echo "📝 ULA OK"; echo "✅ Strict posture OK")
