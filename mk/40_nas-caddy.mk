@@ -15,6 +15,12 @@ SRC_NAS_CADDYFILE           := $(REPO_ROOT)/config/caddy/Caddyfile
 SRC_NAS_SERVICE             := $(REPO_ROOT)/config/caddy/caddy.service
 NAS_SYSTEMD_CADDY           := /etc/systemd/system/caddy.service
 
+# DoH friendly-GET shim (?name=&type= -> RFC 8484 POST to dnsdist)
+SRC_DOH_SIMPLE_SHIM         := $(REPO_ROOT)/scripts/doh-simple-shim.py
+NAS_DOH_SIMPLE_SHIM         := /usr/local/bin/doh-simple-shim.py
+SRC_DOH_SIMPLE_SERVICE      := $(REPO_ROOT)/config/systemd/doh-simple-shim.service
+NAS_SYSTEMD_DOH_SIMPLE      := /etc/systemd/system/doh-simple-shim.service
+
 .PHONY: caddy-build-local
 caddy-build-local: | $(XCADDY)
 	@set -euo pipefail; \
@@ -79,6 +85,49 @@ deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		fi; \
 	fi
 
+.PHONY: deploy-doh-simple-shim
+# Deploys the DoH ?name=&type= shim and its systemd unit, then starts
+# (or restarts, if either file changed) the service. Idempotent:
+# no-op when both files are already converged.
+deploy-doh-simple-shim: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
+	@if [ "$(VERBOSE)" -ge "1" ]; then \
+		echo "📋 Checking DoH simple shim drift..."; \
+	fi; \
+	changed=0; \
+	rc=0; \
+	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
+		"" "" "$(SRC_DOH_SIMPLE_SHIM)" \
+		"" "" "$(NAS_DOH_SIMPLE_SHIM)" \
+		root root 0755 || rc=$$?; \
+	case "$$rc" in \
+	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) ;; \
+	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
+	*) exit "$$rc" ;; \
+	esac; \
+	rc=0; \
+	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
+		"" "" "$(SRC_DOH_SIMPLE_SERVICE)" \
+		"" "" "$(NAS_SYSTEMD_DOH_SIMPLE)" \
+		root root 0644 || rc=$$?; \
+	case "$$rc" in \
+	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) ;; \
+	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \
+	*) exit "$$rc" ;; \
+	esac; \
+	if [ "$$changed" -eq 1 ]; then \
+		$(run_as_root) python3 -m py_compile "$(NAS_DOH_SIMPLE_SHIM)" || exit 1; \
+		$(run_as_root) sh -c 'systemctl daemon-reload; systemctl enable doh-simple-shim >/dev/null 2>&1 || true'; \
+		$(run_as_root) systemctl restart doh-simple-shim; \
+		echo "✅ Deployed and restarted doh-simple-shim"; \
+	else \
+		if $(run_as_root) systemctl is-active --quiet doh-simple-shim; then \
+			echo "⏩ doh-simple-shim already converged"; \
+		else \
+			$(run_as_root) systemctl start doh-simple-shim; \
+			echo "✅ Started doh-simple-shim"; \
+		fi; \
+	fi
+
 .PHONY: nas-caddy
 nas-caddy: \
 	caddy-build-verify \
@@ -88,6 +137,7 @@ nas-caddy: \
 	deploy-caddy \
 	nas-caddy-dirs \
 	deploy-nas-caddyfile \
+	deploy-doh-simple-shim \
 	| $(run_as_root) \
 	  $(INSTALL_FILE_IF_CHANGED) \
 	  $(ENSURE_DIRS)
