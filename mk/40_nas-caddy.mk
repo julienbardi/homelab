@@ -90,6 +90,10 @@ deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # (or restarts, if either file changed) the service. Idempotent:
 # no-op when both files are already converged.
 deploy-doh-simple-shim: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
+	# The shim posts RFC 8484 queries over HTTP/2 (dnsdist requires it,
+	# RFC 8484 §5.2); python3-h2 provides the client library. Idempotent:
+	# apt_install_group only installs missing packages.
+	$(call apt_install_group,python3-h2)
 	@if [ "$(VERBOSE)" -ge "1" ]; then \
 		echo "📋 Checking DoH simple shim drift..."; \
 	fi; \

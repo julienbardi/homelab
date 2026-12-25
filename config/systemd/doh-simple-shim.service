@@ -10,9 +10,13 @@ Group=nogroup
 ExecStart=/usr/bin/python3 /usr/local/bin/doh-simple-shim.py
 Environment=DOH_SIMPLE_LISTEN=127.0.0.1
 Environment=DOH_SIMPLE_PORT=8054
+# dnsdist's DoH listener is TLS-only (addDOHLocal with a cert); SNI/hostname
+# is bardi.ch, matching Caddy's tls_server_name for this upstream.
+Environment=DOH_SIMPLE_UPSTREAM_SCHEME=https
 Environment=DOH_SIMPLE_UPSTREAM_HOST=10.89.12.4
 Environment=DOH_SIMPLE_UPSTREAM_PORT=8053
 Environment=DOH_SIMPLE_UPSTREAM_PATH=/dns-query
+Environment=DOH_SIMPLE_UPSTREAM_TLS_SERVER_NAME=bardi.ch
 Environment=DOH_SIMPLE_TIMEOUT=5
 NoNewPrivileges=yes
 ProtectSystem=strict
