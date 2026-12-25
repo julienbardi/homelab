@@ -23,6 +23,16 @@ router-health: router-ssh-check router-bootstrap-primitives
 		else \
 			echo "✅  Firewall     WAN HTTPS blocked"; \
 		fi; \
+		# wg-up-router has completed (DAG order via service-phase), but
+		# a concurrent dhcp6c-state / firewall-start run can briefly
+		# leave wgs1 not-yet-listening (br0 GUA goes missing ->
+		# tentative -> confirmed). Probe briefly before declaring it
+		# missing; a persistent absence still fails the run.
+		WG_TRIES=0; \
+		while [ $$WG_TRIES -lt 10 ] && ! wg show wgs1 >/dev/null 2>&1; do \
+			WG_TRIES=$$((WG_TRIES + 1)); \
+			sleep 1; \
+		done; \
 		if wg show wgs1 >/dev/null 2>&1; then \
 			echo "✅  WireGuard    wgs1 interface"; \
 		else \
