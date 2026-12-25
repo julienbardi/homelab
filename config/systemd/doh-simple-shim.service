@@ -1,0 +1,23 @@
+[Unit]
+Description=DNS-over-HTTPS friendly ?name=&type= GET shim (forwards to dnsdist)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nobody
+Group=nogroup
+ExecStart=/usr/bin/python3 /usr/local/bin/doh-simple-shim.py
+Environment=DOH_SIMPLE_LISTEN=127.0.0.1
+Environment=DOH_SIMPLE_PORT=8054
+Environment=DOH_SIMPLE_UPSTREAM_HOST=10.89.12.4
+Environment=DOH_SIMPLE_UPSTREAM_PORT=8053
+Environment=DOH_SIMPLE_UPSTREAM_PATH=/dns-query
+Environment=DOH_SIMPLE_TIMEOUT=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
