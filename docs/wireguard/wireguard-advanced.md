@@ -199,4 +199,4 @@ Applies router firewall rules.
 
 ## 8. Future Extensions
 
-The architecture supports future extensions without breaking invari
+The architecture supports future extensions without breaking invariants.
