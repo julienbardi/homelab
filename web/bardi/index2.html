@@ -75,6 +75,19 @@
 			</div>
 		</a>
 
+		<div class="example">
+			<div class="card-title">DoH example</div>
+			<div class="card-description">
+				Friendly GET form — no base64url wire-format encoding needed.
+				Plain <code>curl</code> (or just surfing the URL) gets a readable
+				text answer; real DoH clients asking for
+				<code>application/dns-message</code> get the wire format:
+			</div>
+			<pre><code>curl -sS 'https://dns.bardi.ch/dns-query?name=bardi.ch&amp;type=A'
+
+bardi.ch. 60 IN 1 82.136.102.212</code></pre>
+		</div>
+
 		<h2>Security Guides</h2>
 
 		<a class="card" href="/pqc.html">

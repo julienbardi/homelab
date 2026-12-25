@@ -4,7 +4,10 @@
 dnsdist's addDOHLocal speaks RFC 8484 only: the GET `dns=` parameter must
 be base64url of a full wire-format message. This loopback-only shim
 accepts the human form, builds the wire-format query, and forwards it as
-an RFC 8484 POST to dnsdist. dnsdist's DoH listener requires HTTP/2
+an RFC 8484 POST to dnsdist. Responses are content-negotiated: clients
+sending `Accept: application/dns-message` get the raw wire format, while
+browsers and plain `curl` (no such Accept) get a readable text/plain
+rendering of the answer section. dnsdist's DoH listener requires HTTP/2
 (RFC 8484 §5.2: "This server implements RFC 8484 - DNS Queries over
 HTTP, and requires HTTP/2"), so the upstream POST is made with the
 `h2` library (python3-h2) over TLS with ALPN `h2` — plain HTTP/1.1
@@ -104,6 +107,77 @@ def _send(handler, status, body, content_type):
     handler.send_header("Content-Length", str(len(body)))
     handler.end_headers()
     handler.wfile.write(body)
+
+
+# QTYPE -> rdata renderer for the text/plain fallback. Only the types
+# whose rdata is trivially printable are decoded; everything else is
+# shown as hex so the output stays honest instead of guessing.
+def _rdata_text(qtype, rdata):
+    if qtype == 1 and len(rdata) == 4:  # A
+        return ".".join(str(b) for b in rdata)
+    if qtype == 28 and len(rdata) == 16:  # AAAA
+        return ":".join(
+            "%x" % int.from_bytes(rdata[i:i + 2], "big")
+            for i in range(0, 16, 2)
+        )
+    if qtype == 16:  # TXT: length-prefixed character-strings
+        out, i = [], 0
+        while i < len(rdata):
+            n = rdata[i]
+            out.append(rdata[i + 1:i + 1 + n].decode("utf-8", "replace"))
+            i += 1 + n
+        return " ".join('"%s"' % s for s in out)
+    return rdata.hex()
+
+
+def _read_name(data, offset):
+    """Read a (possibly compressed) domain name; return (name, next_offset)."""
+    labels, jumped, next_offset = [], False, None
+    while True:
+        size = data[offset]
+        if size == 0:
+            offset += 1
+            break
+        if size & 0xC0 == 0xC0:
+            if not jumped:
+                next_offset = offset + 2
+            offset = ((size & 0x3F) << 8) | data[offset + 1]
+            jumped = True
+            continue
+        labels.append(data[offset + 1:offset + 1 + size].decode("ascii", "replace"))
+        offset += 1 + size
+    return ".".join(labels), (next_offset if jumped else offset)
+
+
+def format_text_response(data):
+    """Render a wire-format DNS response as plain text (answer section only).
+
+    Returns None if the message is too short or malformed, so the caller
+    can fall back to the raw wire format instead of emitting garbage.
+    """
+    if len(data) < 12:
+        return None
+    try:
+        _, flags, qdcount, ancount, _, _ = struct.unpack("!HHHHHH", data[:12])
+        offset = 12
+        for _ in range(qdcount):
+            _, offset = _read_name(data, offset)
+            offset += 4  # qtype + qclass
+        lines = []
+        for _ in range(ancount):
+            name, offset = _read_name(data, offset)
+            qtype, _qclass, ttl, rdlen = struct.unpack(
+                "!HHIH", data[offset:offset + 10])
+            offset += 10
+            rdata = data[offset:offset + rdlen]
+            offset += rdlen
+            lines.append("%s. %d IN %d %s" % (
+                name, ttl, qtype, _rdata_text(qtype, rdata)))
+    except (IndexError, struct.error, UnicodeDecodeError):
+        return None
+    if not lines:
+        return "NOERROR (no answers)\n" if flags & 0x8000 else "no answers\n"
+    return "\n".join(lines) + "\n"
 
 
 def fetch_upstream(query):
@@ -210,7 +284,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (OSError, http.client.HTTPException, ValueError):
             _send(self, 502, b"upstream DNS-over-HTTPS unavailable\n", "text/plain")
             return
-        _send(self, status, body, "application/dns-message")
+        # Content negotiation: real DoH clients ask for the wire format
+        # explicitly; browsers and plain curl do not, so give them text.
+        if "application/dns-message" in self.headers.get("Accept", ""):
+            _send(self, status, body, "application/dns-message")
+            return
+        text = format_text_response(body)
+        if text is not None:
+            _send(self, status, text.encode("utf-8"), "text/plain")
+        else:
+            _send(self, status, body, "application/dns-message")
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
