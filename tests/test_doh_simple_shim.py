@@ -29,6 +29,15 @@ A_RESPONSE = (
     b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04\x52\x88\x66\xd4"
 )
 
+# Wire-format response: question netbird.bardi.ch/A, one CNAME answer
+# whose target is a compression pointer (0xc014) into the question
+# name. Rendering it as hex produced the bogus "c014" output.
+CNAME_RESPONSE = (
+    b"\xaa\xaa\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00"
+    b"\x07netbird\x05bardi\x02ch\x00\x00\x01\x00\x01"
+    b"\xc0\x0c\x00\x05\x00\x01\x00\x00\x54\x60\x00\x02\xc0\x14"
+)
+
 
 def decode_query(data):
     qid, flags, qd, an, ns, ar = struct.unpack("!HHHHHH", data[:12])
@@ -222,6 +231,17 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(ctype, "text/plain")
         self.assertEqual(body, b"bardi.ch. 60 IN A 82.136.102.212\n")
+
+    def test_cname_compression_pointer_rendered_as_name(self):
+        # Regression: a CNAME target encoded as a compression pointer
+        # (0xc014) must render as the target name, not the hex "c014".
+        with mock.patch.object(shim, "fetch_upstream",
+                               return_value=(200, CNAME_RESPONSE)):
+            status, ctype, body = self.get(
+                "/dns-query?name=netbird.bardi.ch&type=A")
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "text/plain")
+        self.assertEqual(body, b"netbird.bardi.ch. 21600 IN CNAME bardi.ch\n")
 
     def test_malformed_upstream_falls_back_to_binary(self):
         # A body that is not a parseable DNS message is passed through

@@ -112,10 +112,13 @@ def _send(handler, status, body, content_type):
     handler.wfile.write(body)
 
 
-# QTYPE -> rdata renderer for the text/plain fallback. Only the types
-# whose rdata is trivially printable are decoded; everything else is
-# shown as hex so the output stays honest instead of guessing.
-def _rdata_text(qtype, rdata):
+# QTYPE -> rdata renderer for the text/plain fallback. Name-bearing
+# rdata (CNAME, NS, ...) may use compression pointers into the full
+# message, so rendering needs the whole message and the rdata offset,
+# not just the rdata bytes. Types not decoded here are shown as hex
+# so the output stays honest instead of guessing.
+def _rdata_text(data, offset, rdlen, qtype):
+    rdata = data[offset:offset + rdlen]
     if qtype == 1 and len(rdata) == 4:  # A
         return ".".join(str(b) for b in rdata)
     if qtype == 28 and len(rdata) == 16:  # AAAA
@@ -130,6 +133,23 @@ def _rdata_text(qtype, rdata):
             out.append(rdata[i + 1:i + 1 + n].decode("utf-8", "replace"))
             i += 1 + n
         return " ".join('"%s"' % s for s in out)
+    if qtype in (2, 5, 12):  # NS, CNAME, PTR: a single (possibly compressed) name
+        name, _ = _read_name(data, offset)
+        return name
+    if qtype == 15 and len(rdata) >= 2:  # MX: preference + exchange name
+        name, _ = _read_name(data, offset + 2)
+        return "%d %s" % (struct.unpack("!H", rdata[:2])[0], name)
+    if qtype == 6:  # SOA: mname, rname, then five uint32 serial fields
+        mname, pos = _read_name(data, offset)
+        rname, pos = _read_name(data, pos)
+        serial, refresh, retry, expire, minimum = struct.unpack(
+            "!IIIII", data[pos:pos + 20])
+        return "%s %s %d %d %d %d %d" % (
+            mname, rname, serial, refresh, retry, expire, minimum)
+    if qtype == 33 and len(rdata) >= 6:  # SRV: priority, weight, port, target
+        priority, weight, port = struct.unpack("!HHH", rdata[:6])
+        target, _ = _read_name(data, offset + 6)
+        return "%d %d %d %s" % (priority, weight, port, target)
     return rdata.hex()
 
 
@@ -172,11 +192,10 @@ def format_text_response(data):
             qtype, _qclass, ttl, rdlen = struct.unpack(
                 "!HHIH", data[offset:offset + 10])
             offset += 10
-            rdata = data[offset:offset + rdlen]
+            rdata_text = _rdata_text(data, offset, rdlen, qtype)
             offset += rdlen
             lines.append("%s. %d IN %s %s" % (
-                name, ttl, QTYPE_BY_NUMBER.get(qtype, qtype),
-                _rdata_text(qtype, rdata)))
+                name, ttl, QTYPE_BY_NUMBER.get(qtype, qtype), rdata_text))
     except (IndexError, struct.error, UnicodeDecodeError):
         return None
     if not lines:
