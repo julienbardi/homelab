@@ -108,3 +108,29 @@ Rationale:
 
 The router MUST forward each WireGuard UDP port from WAN to the appropriate
 host/port (`wgs1:51819` stays on the router; `wg1–wg15:5142N` forward to NAS).
+
+## Unbound Boot-to-Recursion Lifecycle
+
+Unbound starts with Quad9/Cloudflare forwarders (`forward-zone` in
+`config/unbound/unbound.conf`) as a boot-time fallback, because the network
+stack may not yet be ready for root-server recursion. The forwarders are
+never removed from the config: every Unbound start restores them.
+
+`scripts/unbound-recursion-transition.sh` (oneshot
+`homelab-unbound-recursion.service`, run at boot and after every
+`deploy-unbound` drift restart) transitions Unbound to full iterative
+recursion:
+
+1. If forwarding is already disabled (`unbound-control list_forwards`),
+   exit without changes.
+2. Disable forwarding (`forward_off`).
+3. Verify local recursion: `cloudflare.com` must resolve with RRSIG and
+   the AD flag, and `dnssec-failed.org` must return SERVFAIL.
+4. On any verification failure (or interruption), restore forwarding
+   (`forward_on`) and exit non-zero.
+
+The transition never restarts Unbound and never disables forwarding
+without a verified recursive path. `homelab-dns-health.service` runs
+after the transition so the DNS suite validates the recursive state.
+Tests: `tests/test_unbound_recursion_transition.sh` (stubbed
+`unbound-control`/`dig`).

@@ -1,7 +1,7 @@
 # homelab-dns-heath.service
 [Unit]
 Description=Homelab DNS Boot-Time Health Check
-After=network-online.target dnsdist.service homelab-unbound.service
+After=network-online.target dnsdist.service homelab-unbound.service homelab-unbound-recursion.service
 Wants=network-online.target
 
 [Service]
