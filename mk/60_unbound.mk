@@ -20,6 +20,7 @@ UNBOUND_LOCAL_INTERNAL_DST := /etc/unbound/unbound.conf.d/local-internal.conf
 	ensure-dnssec-trust-anchor \
 	deploy-unbound-config \
 	deploy-unbound-local-internal \
+	deploy-unbound-recursion \
 	unbound-health
 
 # ------------------------------------------------------------
@@ -199,11 +200,37 @@ deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		*) exit "$$rc" ;; \
 	esac
 
-deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service
+# ------------------------------------------------------------
+# Boot-to-recursion transition (runtime control, no restart)
+# ------------------------------------------------------------
+# Installs the transition script + oneshot unit. The script disables
+# the boot-time forwarders only after verifying local recursive
+# resolution and DNSSEC enforcement, restoring them on failure.
+# Runs after every drift restart (forwarding is restored by the
+# restart itself) and once at boot via the enabled unit.
+deploy-unbound-recursion: $(INSTALL_PATH)/unbound-recursion-transition.sh | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
+	@rc=0; \
+	$(call install_file,$(REPO_ROOT)/config/systemd/homelab-unbound-recursion.service,/etc/systemd/system/homelab-unbound-recursion.service,root,root,0644) || rc=$$?; \
+	case "$${rc:-0}" in \
+		0) ;; \
+		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
+			echo "🔄 homelab-unbound-recursion.service unit updated — reloading systemd context"; \
+			$(run_as_root) systemctl daemon-reload; \
+			;; \
+		*) exit "$$rc" ;; \
+	esac; \
+	if ! systemctl is-enabled --quiet homelab-unbound-recursion.service 2>/dev/null; then \
+		$(run_as_root) systemctl enable homelab-unbound-recursion.service; \
+		echo "🟢 homelab-unbound-recursion.service enabled"; \
+	fi
+
+deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service deploy-unbound-recursion
 	@if [ -f "$(UNBOUND_RESTART_STAMP)" ]; then \
 		echo "🔄 Executing deferred restart for homelab-unbound.service due to configuration drift"; \
 		$(run_as_root) sh -c '[ -f /etc/unbound/unbound_server.pem ] || unbound-control-setup -d /etc/unbound'; \
 		$(run_as_root) sh -c 'systemctl restart homelab-unbound.service && rm -f "$(UNBOUND_RESTART_STAMP)"'; \
+		echo "🔄 Re-running boot-to-recursion transition after restart"; \
+		$(run_as_root) /usr/local/bin/unbound-recursion-transition.sh || echo "⚠️ recursion transition failed; boot forwarders restored"; \
 	else \
 		if [ "$(VERBOSE)" -ge "1" ]; then echo "🟢 Unbound configuration layout holds no drift"; fi;\
 	fi
