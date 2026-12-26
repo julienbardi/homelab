@@ -30,17 +30,23 @@ setup() {
   TMP="$(mktemp -d)"
   WG_ROOT="$TMP/wireguard"
   mkdir -p "$WG_ROOT/input" "$WG_ROOT/output"
-  printf 'iface\thost\tport\tmtu\tv4\tv6\tenabled\n' > "$WG_ROOT/input/wg-interfaces.tsv"
-  printf 'wg7\tnas\t51427\t1420\t10.7.0.1/24\tfd89:7a3b:42c0:7::1/64\t1\n' >> "$WG_ROOT/input/wg-interfaces.tsv"
-  printf 'wgs1\trouter\t51819\t1420\t10.101.0.1/24\tfd89:7a3b:42c0:101::1/64\t1\n' >> "$WG_ROOT/input/wg-interfaces.tsv"
-  printf 'name\tos\tiface\tmode\tlan\tenabled\n' > "$WG_ROOT/input/clients.tsv"
-  printf 'omen-julie\twindows\twg7\tfull\t1\t1\n' >> "$WG_ROOT/input/clients.tsv"
-  printf 'phone-julie\tandroid\twgs1\tsplit\t0\t1\n' >> "$WG_ROOT/input/clients.tsv"
-  printf 'win-router\twindows\twgs1\tfull\t1\t1\n' >> "$WG_ROOT/input/clients.tsv"
-  printf 'pubkey\tname\tiface\tipv4\tipv6\taccess\tlan\n' > "$WG_ROOT/output/peer-map.tsv"
-  printf 'PUB-OMEN\tomen-julie\twg7\t10.7.0.5\tfd89:7a3b:42c0:7::5\tfull\t1\n' >> "$WG_ROOT/output/peer-map.tsv"
-  printf 'PUB-PHONE\tphone-julie\twgs1\t10.101.0.9\tfd89:7a3b:42c0:101::9\tsplit\t0\n' >> "$WG_ROOT/output/peer-map.tsv"
-  printf 'PUB-WIN\twin-router\twgs1\t10.101.0.11\tfd89:7a3b:42c0:101::11\tfull\t1\n' >> "$WG_ROOT/output/peer-map.tsv"
+  {
+    printf 'iface\thost\tport\tmtu\tv4\tv6\tenabled\n'
+    printf 'wg7\tnas\t51427\t1420\t10.7.0.1/24\tfd89:7a3b:42c0:7::1/64\t1\n'
+    printf 'wgs1\trouter\t51819\t1420\t10.101.0.1/24\tfd89:7a3b:42c0:101::1/64\t1\n'
+  } > "$WG_ROOT/input/wg-interfaces.tsv"
+  {
+    printf 'name\tos\tiface\tmode\tlan\tenabled\n'
+    printf 'omen-julie\twindows\twg7\tfull\t1\t1\n'
+    printf 'phone-julie\tandroid\twgs1\tsplit\t0\t1\n'
+    printf 'win-router\twindows\twgs1\tfull\t1\t1\n'
+  } > "$WG_ROOT/input/clients.tsv"
+  {
+    printf 'pubkey\tname\tiface\tipv4\tipv6\taccess\tlan\n'
+    printf 'PUB-OMEN\tomen-julie\twg7\t10.7.0.5\tfd89:7a3b:42c0:7::5\tfull\t1\n'
+    printf 'PUB-PHONE\tphone-julie\twgs1\t10.101.0.9\tfd89:7a3b:42c0:101::9\tsplit\t0\n'
+    printf 'PUB-WIN\twin-router\twgs1\t10.101.0.11\tfd89:7a3b:42c0:101::11\tfull\t1\n'
+  } > "$WG_ROOT/output/peer-map.tsv"
   # Canned runtime dump: interface headers (5 fields, "(none)") + peers.
   # win-router is Windows full-tunnel on router-hosted wgs1, so its
   # expected AllowedIPs include LAN_NET/LAN6_NET (generator rule).
