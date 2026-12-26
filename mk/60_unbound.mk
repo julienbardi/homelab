@@ -207,7 +207,9 @@ deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # the boot-time forwarders only after verifying local recursive
 # resolution and DNSSEC enforcement, restoring them on failure.
 # Runs after every drift restart (forwarding is restored by the
-# restart itself) and once at boot via the enabled unit.
+# restart itself), once at boot via the enabled unit, and on every
+# deploy-unbound-recursion run (enabling alone does not start a
+# WantedBy=multi-user.target unit after boot).
 deploy-unbound-recursion: $(INSTALL_PATH)/unbound-recursion-transition.sh | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@rc=0; \
 	$(call install_file,$(REPO_ROOT)/config/systemd/homelab-unbound-recursion.service,/etc/systemd/system/homelab-unbound-recursion.service,root,root,0644) || rc=$$?; \
@@ -222,7 +224,8 @@ deploy-unbound-recursion: $(INSTALL_PATH)/unbound-recursion-transition.sh | $(ru
 	if ! systemctl is-enabled --quiet homelab-unbound-recursion.service 2>/dev/null; then \
 		$(run_as_root) systemctl enable homelab-unbound-recursion.service; \
 		echo "🟢 homelab-unbound-recursion.service enabled"; \
-	fi
+	fi; \
+	$(run_as_root) systemctl start homelab-unbound-recursion.service || echo "⚠️ recursion transition failed; boot forwarders restored"
 
 deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service deploy-unbound-recursion
 	@if [ -f "$(UNBOUND_RESTART_STAMP)" ]; then \
