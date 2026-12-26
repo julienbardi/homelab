@@ -203,7 +203,11 @@ homelab-all: \
 	@echo "🎉 Homelab fully converged."
 
 # Enforce strict DAG sequencing for parallel execution (-j)
-verify-ipv6-invariants: service-phase
+# verify-ipv6-invariants is read-only; this order-only sequencing keeps
+# service-phase first under -j without making it a prerequisite.
+verify-ipv6-invariants: | service-phase
+# router-health is a converge+inspect umbrella (see mk/router/90_health.mk);
+# service-phase ordering is a normal prerequisite, not an inspect claim.
 router-health: service-phase
 service-phase: wg-network-phase
 wg-network-phase: \
@@ -267,7 +271,8 @@ service-phase: wg-network-phase
 
 # Unbound must be enabled and its configuration applied before DNS verification.
 deploy-unbound: enable-unbound
-verify-internal-dns: deploy-unbound
+# verify-internal-dns is read-only (mk/60_unbound.mk); service-phase
+# already orders enable-unbound before it. No deploy prerequisite here.
 
 # Sub-groupings
 tailscaled-dependencies-met: headscale-stack tailscaled

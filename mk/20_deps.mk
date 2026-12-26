@@ -375,7 +375,9 @@ remove-pkg-tailscale: | $(run_as_root)
 	$(call apt_remove,tailscale,$(call STAMP_PATH_FROM_KEY,tailscale))
 
 .PHONY: verify-pkg-tailscale
-verify-pkg-tailscale: ensure-host-default-route | $(run_as_root)
+# Read-only: no ensure-host-default-route prerequisite (that mutates
+# routing). Converge the route via prereqs-run / homelab-all instead.
+verify-pkg-tailscale: | $(run_as_root)
 	@if ! dpkg -s tailscale >/dev/null 2>&1; then \
 		echo "ℹ️ Tailscale is not installed (skipping verification)"; \
 		exit 0; \

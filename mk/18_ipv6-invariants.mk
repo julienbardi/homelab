@@ -20,7 +20,10 @@ IPV6_CONVERGENCE_TIMEOUT ?= 15
 
 # deploy everything then verify
 .PHONY: verify-ipv6-invariants
-verify-ipv6-invariants: service-phase verify-ipv6-invariants-local
+# Read-only: no service-phase prerequisite. homelab-all orders
+# service-phase before this target via graph.mk; standalone runs only
+# inspect local IPv6 state.
+verify-ipv6-invariants: verify-ipv6-invariants-local
 
 # check only
 .PHONY: verify-ipv6-invariants-local
