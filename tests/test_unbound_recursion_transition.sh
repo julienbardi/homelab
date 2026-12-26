@@ -49,10 +49,10 @@ echo "dig \$*" >> "$CALLS"
 case "\$*" in
   *cloudflare.com*)
     case "\$DIG_MODE" in
-      good) printf ';; flags: qr rd ra ad\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
-      no-rrsig) printf ';; flags: qr rd ra ad\\ncloudflare.com. 300 IN A 104.21.0.1\\n' ;;
-      no-ad) printf ';; flags: qr rd ra\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
-      no-a) printf ';; flags: qr rd ra ad\\n;; ANSWER: 0\\n' ;;
+      good) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 3\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
+      no-rrsig) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 1\\ncloudflare.com. 300 IN A 104.21.0.1\\n' ;;
+      no-ad) printf ';; flags: qr rd ra; QUERY: 1, ANSWER: 2\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
+      no-a) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 0\\n;; ANSWER: 0\\n' ;;
     esac
     ;;
   *dnssec-failed.org*)
