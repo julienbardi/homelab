@@ -12,6 +12,10 @@ repair-host-after-ro-root: $(run_as_root)
 	@$(run_as_root) systemctl restart docker
 	@echo "✅ Recovery actions completed"
 
+# Read-only umbrella: every prerequisite is a verify-* target. The
+# write-probe exceptions (verify-root-rw, verify-var-log-rw) are
+# documented in scripts/check-read-only.py. Converge prerequisites
+# (journald-persistent-configure, deploy-unbound) are separate targets.
 .PHONY: host-sanity
 host-sanity: \
 	verify-root-rw \
@@ -158,7 +162,9 @@ verify-critical-units: | $(run_as_root)
 # deployed yet. Use a guaranteed local-data name (pve.bardi.ch) with
 # status/answer checks and retries: dig exits 0 on SERVFAIL, and a single
 # 2s attempt fails during transient upstream/infra-cache flaps.
-verify-local-dns: deploy-unbound enable-unbound
+# Read-only: no deploy/enable prerequisites. Converge unbound via
+# service-phase / homelab-all; this target only queries it.
+verify-local-dns:
 	@ok=no; \
 	for attempt in 1 2 3 4 5; do \
 		if dig +time=2 +tries=1 +noall +comments pve.bardi.ch @127.0.0.1 -p $(UNBOUND_PORT) 2>/dev/null | grep -q 'status: NOERROR'; then \
@@ -286,7 +292,9 @@ journald-persistent-configure: verify-root-rw verify-var-log-rw | $(run_as_root)
 	@[ "$(VERBOSE)" != "1" ] || echo "✅ Persistent journald configured"
 
 .PHONY: verify-journald-persistent
-verify-journald-persistent: journald-persistent-configure | $(run_as_root)
+# Read-only: no journald-persistent-configure prerequisite (that writes
+# config and restarts journald). Converge via journald-persistent-configure.
+verify-journald-persistent: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		test -d "$(JOURNALD_DIR)" || { \
 			echo "❌ Persistent journal directory missing"; \

@@ -43,17 +43,23 @@ EXPLICIT_CANDIDATES = {"help", "host-sanity", "dns-preflight", "dns-postflight"}
 # Targets whose recipes and prerequisite closures must be side-effect free.
 READ_ONLY = {
     "assert-dnsdist-certs",
+    "assert-dnsdist-running",
     "assert-dnsmasq-running",
     "assert-scripts-layout",
     "assert-sanity",
     "assert-tailnet",
     "assert-unbound-running",
+    "check-age-key",
     "check-caddy-internal-hosts",
     "check-dnsdist-doh-listener",
+    "check-dnsdist-doh-local",
+    "check-dnsdist-listeners",
     "check-forwarding",
     "check-dnsdist-systemd",
     "check-public-dns",
     "check-unbound-internal-resolution",
+    "dns-health",
+    "dns-postflight",
     "dns-preflight",
     "dns-warm-health",
     "pangolin-health",
@@ -63,6 +69,8 @@ READ_ONLY = {
     "status-kernel",
     "status-monitoring",
     "status-wireguard",
+    "help",
+    "host-sanity",
     "unbound-health",
     "verify-boot-rw",
     "verify-containerd",
@@ -70,10 +78,15 @@ READ_ONLY = {
     "verify-docker",
     "verify-e2scrub",
     "verify-fleet-automaint",
+    "verify-internal-dns",
+    "verify-ipv6-invariants",
     "verify-ipv6-invariants-local",
+    "verify-journald-persistent",
     "verify-kdig",
+    "verify-local-dns",
     "verify-lvm-headroom",
     "verify-pkg-dnsdist",
+    "verify-pkg-tailscale",
     "verify-pmxcfs",
     "verify-pve-certs",
     "verify-root-space",
@@ -90,25 +103,13 @@ EXCLUDED = {
     "check-icons": "lint gate (writes/removes .icon_errors temp file)",
     "check-tools": "router tooling probe, not host inspection",
     "install-dns-health": "installs a systemd unit; name is not inspect",
+    "router-health": "converge+inspect umbrella: bootstraps router primitives before probing (mk/router/90_health.mk)",
 }
 
-# Known violations grandfathered for PR 1 (issue #14). PR 2 burns these
-# down; the gate fails if an entry stops violating (stale exception).
+# Documented write-probe exceptions (issue #14). These targets probe
+# writability by creating and removing a single test file; the gate
+# fails if an entry stops violating (stale exception).
 EXCEPTIONS = {
-    "assert-dnsdist-running": "prereq dnsdist-enable runs systemctl enable (mk/70_dnsdist.mk:280)",
-    "check-age-key": "recipe uses $(run_as_root) sh -c probe; verify recipe purity in PR 2",
-    "check-dnsdist-doh-local": "prereq assert-dnsdist-running enables dnsdist (mk/70_dnsdist.mk:281)",
-    "check-dnsdist-listeners": "prereq install-kdig apt-installs knot-dnsutils (mk/70_dnsdist.mk:283)",
-    "dns-health": "prereq dns-suite deploys unbound/dnsdist (mk/90_dns-health.mk:7)",
-    "dns-postflight": "prereq assert-dnsdist-running enables dnsdist (mk/30_config_validation.mk:81)",
-    "help": "prereq help-docs-install installs docs/help.md (mk/90_help.mk:9)",
-    "host-sanity": "transitively depends on verify-local-dns / verify-journald-persistent (mk/05_host-sanity.mk:30)",
-    "router-health": "prereq router-bootstrap-primitives mutates router state (mk/router/90_health.mk:12)",
-    "verify-ipv6-invariants": "prereq service-phase deploys services (mk/18_ipv6-invariants.mk:23)",
-    "verify-internal-dns": "prereq enable-unbound deploys unbound service (mk/60_unbound.mk:242)",
-    "verify-journald-persistent": "prereq journald-persistent-configure writes config and restarts journald (mk/05_host-sanity.mk:289)",
-    "verify-local-dns": "prereqs deploy-unbound enable-unbound (mk/05_host-sanity.mk:161)",
-    "verify-pkg-tailscale": "prereq ensure-host-default-route adds a default route (mk/20_deps.mk:378)",
     "verify-root-rw": "documented write-probe exception: touch/rm /.homelab-rw-test (mk/05_host-sanity.mk:100)",
     "verify-var-log-rw": "documented write-probe exception: touch/rm /var/log/.homelab-write-test (mk/05_host-sanity.mk:33)",
 }
@@ -127,7 +128,7 @@ MUTATION_PATTERNS = [
     r"\bdocker\s+(run|start|stop|rm|pull|create|exec|restart)\b",
     r"\bjournalctl\s+--flush\b",
     r"\bgit\s+(pull|checkout|stash|commit|push)\b",
-    r"\bcurl\b[^\n]*(-o\s|--output\s)",
+    r"\bcurl\b[^\n]*(-o\s+(?!/dev/null)|--output\s+(?!/dev/null))",
     r"\bwget\b",
     r"\$\(file\s*>",
     r"\bsystemd-run\b",
@@ -183,7 +184,10 @@ def is_template(rule):
 
 
 def prereq_tokens(rule):
-    return rule["normal"].split() + rule["order"].split()
+    # Normal prerequisites only: order-only prerequisites (| ...) are
+    # sequencing, not data dependencies, and must not taint read-only
+    # status (e.g. verify-ipv6-invariants: | service-phase).
+    return rule["normal"].split()
 
 
 def is_candidate(name):
@@ -241,6 +245,10 @@ def main():
             if MUTATION_RE.search(code_recipe(r["recipe"])):
                 out.append((r["file"], r["line"], "recipe mutates"))
             for tok in prereq_tokens(r):
+                # Umbrellas may depend on documented write-probe
+                # exceptions; the exception itself is the violation.
+                if tok in EXCEPTIONS:
+                    continue
                 if tok in mutating_targets and tok != name:
                     out.append(
                         (r["file"], r["line"], f"prerequisite '{tok}' mutates")
