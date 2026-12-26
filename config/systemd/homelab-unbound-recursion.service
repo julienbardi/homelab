@@ -1,0 +1,14 @@
+# homelab-unbound-recursion.service
+[Unit]
+Description=Unbound boot-to-recursion transition (disable boot forwarders after verification)
+After=network-online.target homelab-unbound.service
+Wants=network-online.target
+Requires=homelab-unbound.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/unbound-recursion-transition.sh
+TimeoutSec=30
+
+[Install]
+WantedBy=multi-user.target
