@@ -14,7 +14,7 @@
 # State & Stamp Directories (root + user + runtime)
 # --------------------------------------------------------------------
 .PHONY: ensure-state-dirs
-ensure-state-dirs:
+ensure-state-dirs: | $(run_as_root)
 	@{ \
 	# --- ROOT STAMP --- \
 	if [ ! -d "$(STAMP_DIR_ROOT)" ]; then \

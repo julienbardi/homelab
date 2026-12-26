@@ -100,7 +100,7 @@ $$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
 endef
 
 .PHONY: install-node24
-install-node24:
+install-node24: | $(run_as_root)
 	@NODE_MAJOR="$(strip $(_mcp_node_major))"; \
 	if [ "$$NODE_MAJOR" -ge 24 ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \

@@ -159,7 +159,7 @@ bootstrap: \
 .PHONY: logs clean-soft
 
 .PHONY: test
-test: logs
+test: logs | $(run_as_root)
 	@echo "🔧 Running run_as_root harness"
 	@$(run_as_root) bash $(INSTALL_PATH)/test_run_as_root.sh
 

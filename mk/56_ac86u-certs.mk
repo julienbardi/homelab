@@ -119,7 +119,7 @@ ac86u-certs-deploy: \
 
 .PHONY: ac86u-certs-validate
 
-ac86u-certs-validate:
+ac86u-certs-validate: | $(run_as_root)
 	@$(call WITH_SECRETS, \
 		$(run_as_root) env \
 			SSL_CANONICAL_DIR="$(SSL_CANONICAL_DIR)" \

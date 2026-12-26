@@ -4,7 +4,7 @@ DOCKER_DAEMON_STAMP := $(call STAMP_PATH_FROM_KEY,docker-daemon)
 
 .PHONY: docker-daemon
 
-docker-daemon: ensure-state-dirs
+docker-daemon: ensure-state-dirs | $(run_as_root)
 	@tmp="$$(mktemp)"; \
 	trap 'rm -f "$$tmp"' EXIT; \
 	printf '%s\n' \

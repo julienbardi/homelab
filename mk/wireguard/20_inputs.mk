@@ -23,7 +23,7 @@ $(WG_INTERFACES_TSV): enforce-wireguard-input
 WG_SUBNETS_STAMP := $(call STAMP_PATH_FROM_KEY,wg-subnets-ok)
 
 .PHONY: wg-subnets
-wg-subnets: $(WG_ROOT)/input/wg-interfaces.tsv $(INSTALL_PATH)/wg-plan-subnets.sh ensure-state-dirs
+wg-subnets: $(WG_ROOT)/input/wg-interfaces.tsv $(INSTALL_PATH)/wg-plan-subnets.sh ensure-state-dirs | $(run_as_root)
 	@$(call verbose_echo,🌐 Generating WireGuard subnet map); \
 	WG_ROOT="$(WG_ROOT)" WG_SUBNETS_MK="$(WG_SUBNETS_MK)" \
 		$(WG_SUDO) $(INSTALL_PATH)/wg-plan-subnets.sh

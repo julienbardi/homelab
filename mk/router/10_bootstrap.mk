@@ -170,7 +170,7 @@ router-bootstrap: \
 	@echo "🛠️ Router bootstrap complete — all base services provisioned"
 
 .PHONY: ensure-router-ula
-ensure-router-ula: ensure-state-dirs secrets-ready router-bootstrap-primitives | $(INSTALL_FILES_IF_CHANGED)
+ensure-router-ula: ensure-state-dirs secrets-ready router-bootstrap-primitives | $(INSTALL_FILES_IF_CHANGED) $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔧 Ensuring router ULA ($(ROUTER_ULA_VALUE))"; fi; \
 	$(call TMPFILE_BLOCK,"$(TMP_ROUTER_ULA)", \
 		$(call WITH_SECRETS, sh -c '\

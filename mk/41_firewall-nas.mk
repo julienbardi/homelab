@@ -24,7 +24,7 @@ $(if $(wildcard $(IP6TABLES)),,$(error ip6tables not found at $(IP6TABLES)))
 # IPv6 rules only if router WG IPv6 subnet exists
 ifneq ($(strip $(ROUTER_WG_SUBNET6)),)
 
-firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk
+firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔓 Allowing router-terminated WireGuard clients to access NAS"; \
 	fi
@@ -55,7 +55,7 @@ firewall-nas:
 	fi
 else
 
-firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk
+firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔓 Allowing router-terminated WireGuard clients to access NAS (IPv4 only)"; \
 	fi
@@ -75,7 +75,7 @@ endif  # IPv6/IPv4 branch
 .PHONY: install-nft-apply nft-apply nft-confirm nft-install nft-status nft-install nft-verify nft-install-rollback
 .NOTPARALLEL: nft-confirm nft-apply
 
-install-nft-apply:
+install-nft-apply: | $(run_as_root)
 	@$(run_as_root) install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 $(REPO_ROOT)/scripts/homelab-nft-apply.sh $(INSTALL_PATH)/homelab-nft-apply.sh
 
 nft-sync: $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
@@ -103,7 +103,7 @@ nft-apply: install-nft-apply nft-sync
 		fi; \
 	'
 
-nft-confirm:
+nft-confirm: | $(run_as_root)
 	@status=0; \
 	$(run_as_root) sh -c '$(INSTALL_PATH)/homelab-nft-confirm.sh' || status=$$?; \
 	case "$$status" in ''|*[!0-9]*) status=1 ;; esac; \
@@ -112,7 +112,7 @@ nft-confirm:
 		exit $$status; \
 	fi
 
-nft-install: install-nft-apply
+nft-install: install-nft-apply | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🛡️ Installing homelab nftables firewall"; \
@@ -129,10 +129,10 @@ nft-install: install-nft-apply
 		fi; \
 	'
 
-nft-status:
+nft-status: | $(run_as_root)
 	@$(run_as_root) nft list table inet homelab_filter
 
-nft-install-rollback:
+nft-install-rollback: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "⏪ Installing homelab nft rollback units"; \

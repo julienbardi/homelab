@@ -213,7 +213,7 @@ define HEADSCALE_VERIFY_FN
 	'
 endef
 
-headscale-debug:
+headscale-debug: | $(run_as_root)
 	@$(run_as_root) systemctl status headscale --no-pager
 	@$(run_as_root) journalctl -u headscale -n 200 --no-pager
 
@@ -286,7 +286,7 @@ test-headscale-override: headscale-user headscale-dirs
 # --------------------------------------------------------------------
 # Diagnostics and Administrative Helpers
 # --------------------------------------------------------------------
-headscale-logs:
+headscale-logs: | $(run_as_root)
 	@echo "📜 Tailing Headscale logs (Ctrl-C to exit)"
 	@$(run_as_root) journalctl -u headscale -f -n 100
 

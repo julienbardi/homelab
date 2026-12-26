@@ -96,7 +96,7 @@ tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas
 # - No exit-node advertisement
 # - No DNS hijack
 # --------------------------------------------------------------------
-tailscaled-wan: tailscaled-check-deps
+tailscaled-wan: tailscaled-check-deps | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ tailscaled-wan: USE_TAILSCALED=$(USE_TAILSCALED); skipping WAN enrollment"; \
@@ -172,7 +172,7 @@ stop-tailscaled: | $(run_as_root)
 # --------------------------------------------------------------------
 # Status and logs
 # --------------------------------------------------------------------
-tailscaled-status: install-pkg-vnstat
+tailscaled-status: install-pkg-vnstat | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ tailscaled-status: USE_TAILSCALED=$(USE_TAILSCALED); skipping status check"; \

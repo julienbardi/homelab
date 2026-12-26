@@ -84,7 +84,8 @@ lint: lint-all
 # Fast lint: shell syntax + shellcheck + checkmake (permissive)
 lint-fast: lint-gitignore lint-scripts lint-makefile \
 	check-control-plane-reasoning \
-	check-exec-surface
+	check-exec-surface \
+	check-run-as-root-order
 
 # cspell:ignore alnum checkmake headscale shellcheck
 # Full lint: fast + spell checks + headscale config test (permissive)
@@ -95,6 +96,7 @@ lint-all: lint-fast lint-spell lint-headscale lint-no-recursive-make lint-sensit
 lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-semantic-strict \
 	check-control-plane-reasoning \
 	check-exec-surface \
+	check-run-as-root-order \
 	lint-sensitive \
 	lint-paths \
 	wireguard-exposed-fingerprints-verify
@@ -249,7 +251,7 @@ lint-makefile-strict:
 # headscale installs to /usr/local/bin, which is NOT in run-as-root's
 # hardened PATH (/usr/sbin:/usr/bin:/sbin:/bin) — resolve the absolute
 # path up front instead of relying on command lookup after escalation.
-lint-headscale:
+lint-headscale: | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Linting /etc/headscale/config.yaml"; \
 	fi; \
@@ -276,7 +278,7 @@ lint-headscale:
 	fi
 
 # Headscale config validation (strict)
-lint-headscale-strict:
+lint-headscale-strict: | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Linting /etc/headscale/config.yaml (strict)..."; \
 	fi; \
@@ -315,6 +317,13 @@ check-control-plane-reasoning:
 			echo "✅ No forbidden semantic reasoning detected"; \
 		fi; \
 	fi
+
+.PHONY: check-run-as-root-order
+check-run-as-root-order:
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking run_as_root order-only dependencies..."; \
+	fi; \
+	python3 "$(REPO_ROOT)/scripts/check-run-as-root-order.py"
 
 .PHONY: check-exec-surface
 check-exec-surface:

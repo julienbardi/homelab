@@ -26,7 +26,7 @@ fix-tailscale-repo:
 	'
 
 .PHONY: prereqs-tailscale-install
-prereqs-tailscale-install: $(TAILSCALE_KEYRING)
+prereqs-tailscale-install: $(TAILSCALE_KEYRING) | $(run_as_root)
 	@$(call verbose_echo,📦 Ensuring Tailscale installation (Proxmox-safe))
 	@if ! dpkg-query -W -f='${Status}' tailscale 2>/dev/null | grep -q "ok installed"; then \
 		echo "ℹ️ Installing Tailscale via APT"; \

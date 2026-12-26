@@ -83,7 +83,7 @@ deploy-mdns: $(AVAHI_CONF_SRC) $(AVAHI_SMB_SRC) prereqs-ok | $(run_as_root)
 	@echo "✅ mDNS deployed — 'pve' advertised via _smb._tcp on vmbr0 only"
 
 .PHONY: samba-status
-samba-status:
+samba-status: | $(run_as_root)
 	@if ! command -v avahi-browse >/dev/null 2>&1; then \
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
 		exit 0; \

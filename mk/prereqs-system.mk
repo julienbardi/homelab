@@ -55,7 +55,7 @@ prereqs-python-venv-verify:
 	}
 
 .PHONY: prereqs-python-venv
-prereqs-python-venv:
+prereqs-python-venv: | $(run_as_root)
 	@$(PYTHON) -c 'import sys; required=tuple(map(int, "$(PYTHON_MIN)".split("."))); sys.exit(0 if sys.version_info[:len(required)] >= required else 1)' || { \
 		echo "❌ Python version below $(PYTHON_MIN)"; \
 		exit 1; \
@@ -69,7 +69,7 @@ prereqs-python-venv:
 	}
 
 .PHONY: prereqs-helper-scripts
-prereqs-helper-scripts:
+prereqs-helper-scripts: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		install -d -m 0755 "$(INSTALL_PATH)"; \
 		install -m 0755 "$(REPO_ROOT)/scripts/ensure_dirs.sh" "$(INSTALL_PATH)/ensure_dirs.sh"; \

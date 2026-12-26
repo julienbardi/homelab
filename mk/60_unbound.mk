@@ -131,7 +131,7 @@ deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # ------------------------------------------------------------
 # Unbound health (read-only, no lifecycle control)
 # ------------------------------------------------------------
-unbound-health:
+unbound-health: | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🔍 Unbound health check"; fi; \
 	\
 	# 1. Process check \
