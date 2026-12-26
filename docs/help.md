@@ -199,6 +199,7 @@ Peer lifecycle:
 - `make wg-add-peer NAME=<peer> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]` — Enroll peer (server-generated keypair + PSK in SOPS)
 - `make wg-add-peer-pubkey NAME=<peer> PUBKEY=<base64 pub> [OS=windows] [IFACE=wg7] [MODE=full|split] [LAN=1]` — Enroll BYOK peer (client keeps its private key; server stores pubkey + PSK in SOPS, emits a `.byok.md` import guide instead of a client `.conf`). Refuses revoked or duplicate public keys.
 - `make wg-revoke-peer NAME=<peer> [REASON=<text>]` — Revoke: fingerprints the peer's public key into `wireguard/revoked-pubkeys.txt`, removes the TSV row, shreds key material, drops the PSK from SOPS. The revoked key can never be re-enrolled (checked at enrollment and at every `wg-generate`).
+- `make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]` — Rotate in place: fingerprints the old public key into `wireguard/revoked-pubkeys.txt`, provisions a fresh keypair + PSK, and preserves the `clients.tsv` row (same iface/mode/lan, same hash-derived tunnel IP). BYOK peers rotate by supplying the client's new `PUBKEY`. Next: `make wg-generate && deploy`, then import the new client config.
 - `make wg-revoke-list` — Show revoked public keys
 
 Bring-up & converge:
