@@ -156,7 +156,7 @@ endef
 # --------------------------------------------------------------------
 # Dependencies & Setup
 # --------------------------------------------------------------------
-assert-dnsdist-certs:
+assert-dnsdist-certs: | $(run_as_root)
 	@$(run_as_root) sh -eu -c 'for f in "$(DNSDIST_CERT)" "$(DNSDIST_KEY)"; do \
 		[ -r "$$f" ] || { echo "❌ Missing/unreadable: $$f"; exit 1; }; \
 	done'
@@ -241,7 +241,7 @@ dnsdist-enable: deploy-dnsdist-certs
 	fi
 	@$(run_as_root) systemctl enable $(DNSDIST_UNIT)
 
-check-dnsdist-doh-local:
+check-dnsdist-doh-local: | $(run_as_root)
 	@[ -r "$(DOH_TLS_CA)" ] || { echo "❌ Missing CA bundle: $(DOH_TLS_CA)"; exit 1; }; \
 	KDIG_BIN=$$(command -v $(KDIG) || true); \
 	if [ -n "$$KDIG_BIN" ]; then \
@@ -303,7 +303,7 @@ ci-doh-check:
 		echo "❌ ci-doh-check: probe $$TEST failed (kdig)"; exit 1; \
 	fi
 
-check-dnsdist-systemd:
+check-dnsdist-systemd: | $(run_as_root)
 	@if ! $(run_as_root) systemctl is-active --quiet $(DNSDIST_UNIT); then \
 		echo "❌ $(DNSDIST_UNIT) is not active"; \
 		$(run_as_root) systemctl --no-pager status $(DNSDIST_UNIT) || true; \
@@ -313,7 +313,7 @@ check-dnsdist-systemd:
 		echo "✅ $(DNSDIST_UNIT) active"; \
 	fi
 
-check-dnsdist-doh-listener:
+check-dnsdist-doh-listener: | $(run_as_root)
 	@if ! $(run_as_root) ss -ltn "sport = :$(DOH_PORT)" | grep -q LISTEN; then \
 		echo "❌ DoH listener not present on :$(DOH_PORT)"; \
 		$(run_as_root) ss -ltn | sed -n '1,120p' || true; \
@@ -328,14 +328,14 @@ assert-dnsdist-running: check-dnsdist-systemd check-dnsdist-doh-listener dnsdist
 		echo "✅ dnsdist service and listener OK"; \
 	fi
 
-dnsdist-pre-reboot-check:
+dnsdist-pre-reboot-check: | $(run_as_root)
 	@echo "🔍 Validating dnsdist before reboot"
 	@$(run_as_root) $(DNSDIST_BIN) --check-config
 	@$(run_as_root) ss -lnt | grep -q ":$(DOH_PORT)" \
 		|| { echo "❌ dnsdist not listening on :$(DOH_PORT)"; exit 1; }
 	@echo "✅ dnsdist healthy"
 
-check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh
+check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Checking dnsdist listeners"; \
 	fi
@@ -348,7 +348,7 @@ check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh
 STAMP_DNSDIST := $(call STAMP_PATH_FROM_KEY,dnsdist)
 
 .PHONY: install-pkg-dnsdist remove-pkg-dnsdist verify-pkg-dnsdist dnsdist-install
-install-pkg-dnsdist: ensure-state-dirs
+install-pkg-dnsdist: ensure-state-dirs | $(run_as_root)
 	@set -euo pipefail; \
 	if [ -f "$(STAMP_DNSDIST)" ] && [ ! -L "$(STAMP_DNSDIST)" ] && dpkg -s dnsdist >/dev/null 2>&1; then \
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' dnsdist 2>/dev/null || echo "")"; \
@@ -377,7 +377,7 @@ install-pkg-dnsdist: ensure-state-dirs
 	} | $(run_as_root) tee "$(STAMP_DNSDIST)" >/dev/null; \
 	echo "✅ dnsdist installed"
 
-remove-pkg-dnsdist:
+remove-pkg-dnsdist: | $(run_as_root)
 	@$(run_as_root) sh -c ' \
 		apt-get purge -y dnsdist >/dev/null 2>&1 || true; \
 		apt-get autoremove -y >/dev/null 2>&1 || true; \

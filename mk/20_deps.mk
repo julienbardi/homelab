@@ -288,7 +288,7 @@ deps: deps-ok
 # Tailscale repository
 # ------------------------------------------------------------
 .PHONY: tailscale-repo
-tailscale-repo: ensure-host-default-route ensure-state-dirs
+tailscale-repo: ensure-host-default-route ensure-state-dirs | $(run_as_root)
 	@set -euo pipefail; \
 	STAMP_PATH="$(call STAMP_PATH_FROM_KEY,tailscale-repo)"; \
 	KEY_URL="https://pkgs.tailscale.com/stable/debian/$(DEBIAN_CODENAME).noarmor.gpg"; \
@@ -320,7 +320,7 @@ tailscale-repo: ensure-host-default-route ensure-state-dirs
 	$(call verbose_echo,✅ Tailscale apt repository (Debian $(DEBIAN_CODENAME)) configured)
 
 .PHONY: install-pkg-tailscale upgrade-pkg-tailscale remove-pkg-tailscale
-install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dirs
+install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dirs | $(run_as_root)
 	@set -euo pipefail; \
 	STAMP_PATH="$(call STAMP_PATH_FROM_KEY,tailscale)"; \
 	if [ -f "$$STAMP_PATH" ] && [ ! -L "$$STAMP_PATH" ] && dpkg -s tailscale >/dev/null 2>&1; then \
@@ -345,7 +345,7 @@ install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dir
 	} | $(run_as_root) install -m 0644 /dev/stdin "$$STAMP_PATH"; \
 	$(call verbose_echo,✅ Tailscale (client + daemon) installed and running)
 
-upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route
+upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route | $(run_as_root)
 	@set -euo pipefail; \
 	$(call verbose_echo,⬆️ Upgrading Tailscale to latest stable); \
 	$(call apt_update_if_needed); \
@@ -366,7 +366,7 @@ upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route
 	fi; \
 	$(call verbose_echo,✅ Tailscale upgraded)
 
-remove-pkg-tailscale:
+remove-pkg-tailscale: | $(run_as_root)
 	@set -euo pipefail; \
 	$(run_as_root) sh -c ' \
 		systemctl stop tailscaled >/dev/null 2>&1 || true; \
@@ -375,7 +375,7 @@ remove-pkg-tailscale:
 	$(call apt_remove,tailscale,$(call STAMP_PATH_FROM_KEY,tailscale))
 
 .PHONY: verify-pkg-tailscale
-verify-pkg-tailscale: ensure-host-default-route
+verify-pkg-tailscale: ensure-host-default-route | $(run_as_root)
 	@if ! dpkg -s tailscale >/dev/null 2>&1; then \
 		echo "ℹ️ Tailscale is not installed (skipping verification)"; \
 		exit 0; \
@@ -396,7 +396,7 @@ verify-pkg-tailscale: ensure-host-default-route
 $(STAMP_GO): install-pkg-go
 
 .PHONY: install-pkg-go
-install-pkg-go: | ensure-state-dirs
+install-pkg-go: | ensure-state-dirs $(run_as_root)
 	@set -euo pipefail; \
 	$(call verbose_echo,📦 go $(GO_MODERN_VERSION)); \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_GO),$(GO_MODERN_BIN),$(GO_MODERN_VERSION)); then \
@@ -444,7 +444,7 @@ install-pkg-go: | ensure-state-dirs
 	echo "✅ /usr/local/bin/go → $$GO_VER";
 
 .PHONY: remove-pkg-go
-remove-pkg-go:
+remove-pkg-go: | $(run_as_root)
 	@set -euo pipefail; \
 	$(run_as_root) apt-get purge -y golang-go 'golang-[0-9]*-go' 2>/dev/null || true; \
 	$(run_as_root) apt-get autoremove -y || true; \
@@ -456,7 +456,7 @@ remove-pkg-go:
 # ------------------------------------------------------------
 
 .PHONY: install-pkg-vnstat remove-pkg-vnstat
-install-pkg-vnstat: prereqs-ok ensure-host-default-route
+install-pkg-vnstat: prereqs-ok ensure-host-default-route | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "ℹ️ install-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
@@ -712,7 +712,7 @@ remove-pkg-pandoc:
 # deps-probes and hygiene stamps
 # ------------------------------------------------------------
 
-deps-probes: ensure-state-dirs
+deps-probes: ensure-state-dirs | $(run_as_root)
 	@if [ -f "$(PROBES_STAMP)" ]; then \
 		$(call verbose_echo,⏩ deps-probes unchanged (fast-path OK)); \
 		exit 0; \

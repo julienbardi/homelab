@@ -27,7 +27,7 @@ endif
     apt-cacher-ng-enable-https \
     apt-proxy-auto-enable
 
-apt-cacher-ng-setup:
+apt-cacher-ng-setup: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		if [ ! -d /tank ]; then \
 			echo "ℹ️ /tank not found; skipping ZFS cache relocation"; \
@@ -84,7 +84,7 @@ apt-cacher-ng-setup:
 		systemctl daemon-reload; \
 		restorecon -R /var/cache/apt-cacher-ng /var/log/apt-cacher-ng /tank/cache/apt-cacher-ng /tank/log/apt-cacher-ng 2>/dev/null || true'
 
-apt-cacher-ng-enable-https: apt-cacher-ng-setup
+apt-cacher-ng-enable-https: apt-cacher-ng-setup | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		if [ ! -f /etc/apt-cacher-ng/acng.conf ]; then \
 			echo "ℹ️ apt-cacher-ng not found or config missing; skipping server-side tweak"; \
@@ -115,7 +115,7 @@ apt-cacher-ng-enable-https: apt-cacher-ng-setup
 		fi; \
 		echo "🔄 Restarted apt-cacher-ng successfully"'
 
-apt-proxy-auto-install: apt-cacher-ng-enable-https $(INSTALL_FILE_IF_CHANGED)
+apt-proxy-auto-install: apt-cacher-ng-enable-https $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@set -eu; \
 	changed=0; \
 	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) -q "" "" "$(APT_PROXY_AUTO_SERVICE_SRC)" "" "" "$(APT_PROXY_AUTO_SERVICE_DST)" "root" "root" "0644" && true || \
@@ -159,12 +159,12 @@ apt-proxy-auto-install: apt-cacher-ng-enable-https $(INSTALL_FILE_IF_CHANGED)
 	fi; \
 	test -z "$(VERBOSE)" || echo "✅ apt-proxy-auto installed"
 
-apt-proxy-auto-enable: apt-proxy-auto-install
+apt-proxy-auto-enable: apt-proxy-auto-install | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		systemctl enable --now apt-proxy-auto.timer; \
 		"$(APT_PROXY_AUTO)"'
 
-apt-proxy-auto-uninstall:
+apt-proxy-auto-uninstall: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		systemctl disable --now apt-proxy-auto.timer apt-proxy-auto.service 2>/dev/null || true; \
 		rm -f \
@@ -176,7 +176,7 @@ apt-proxy-auto-uninstall:
 		systemctl daemon-reload'
 	@echo "✅ apt-proxy-auto completely uninstalled"
 
-apt-proxy-auto-status:
+apt-proxy-auto-status: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		if [ ! -f "$(APT_PROXY_AUTO)" ] && [ ! -f "$(APT_PROXY_AUTO_TIMER_DST)" ]; then \
 			echo "ℹ️ apt-proxy-auto is completely uninstalled"; \

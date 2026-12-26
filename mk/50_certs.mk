@@ -32,10 +32,10 @@ STAMP_PREPARE         := $(call STAMP_PATH_FROM_KEY,prepare)
 .PHONY: certs-create certs-deploy certs-ensure certs-status certs-expiry \
 		certs-rotate certs-rotate-dangerous gen-client-cert
 
-certs-create: $(CERTS_CREATE)
+certs-create: $(CERTS_CREATE) | $(run_as_root)
 	@$(run_as_root) $(CERTS_CREATE)
 
-gen-client-cert: $(GEN_CLIENT_WRAPPER) $(GEN_CLIENT_CERT)
+gen-client-cert: $(GEN_CLIENT_WRAPPER) $(GEN_CLIENT_CERT) | $(run_as_root)
 	@if [ -z "$(CN)" ]; then \
 	  echo "❌ Usage: make gen-client-cert CN=<name> [FORCE=1]"; exit 1; \
 	fi
@@ -61,22 +61,22 @@ certs-deploy: \
 		echo "🔐 Certificates deployed"; \
 	fi
 
-certs-deploy-caddy:
+certs-deploy-caddy: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy caddy
 
-certs-deploy-dnsdist:
+certs-deploy-dnsdist: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy dnsdist
 
-certs-deploy-headscale:
+certs-deploy-headscale: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy headscale
 
-certs-deploy-proxmox:
+certs-deploy-proxmox: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy proxmox
 
-certs-deploy-router:
+certs-deploy-router: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy router
 
-certs-deploy-qnap:
+certs-deploy-qnap: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy qnap
 
 certs-ensure: certs-deploy
@@ -90,7 +90,7 @@ certs-status:
 	@echo "Caddy CA: $(CADDY_DEPLOY_DIR)/homelab_bardi_CA.pem"; ls -l "$(CADDY_DEPLOY_DIR)/homelab_bardi_CA.pem" || true
 	@echo "Client store: /etc/ssl/caddy/clients"; ls -l /etc/ssl/caddy/clients || true
 
-certs-expiry:
+certs-expiry: | $(run_as_root)
 	@if [ -f "$(CA_PUB)" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🔍 CA public cert: $(CA_PUB)"; \
@@ -208,7 +208,7 @@ deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP
 		echo "⚠️ Headscale not running — skipping reload"; \
 	fi
 
-deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
+deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔧 Deploying dnsdist certificates"; \
 	fi; \
@@ -320,10 +320,10 @@ validate-diskstation:
 
 .PHONY: validate-proxmox all-proxmox
 
-validate-proxmox:
+validate-proxmox: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) validate proxmox
 
-all-proxmox: $(STAMP_PREPARE)
+all-proxmox: $(STAMP_PREPARE) | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy proxmox
 	@$(run_as_root) $(CERTS_DEPLOY) validate proxmox
 
@@ -347,7 +347,7 @@ all-remote: \
 # ============================================================
 # Cert watchers
 # ============================================================
-setup-cert-watch-%: scripts/systemd/cert-reload@.service scripts/systemd/$*-cert.path
+setup-cert-watch-%: scripts/systemd/cert-reload@.service scripts/systemd/$*-cert.path | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		install -m 0644 scripts/systemd/cert-reload@.service /etc/systemd/system/cert-reload@.service && \
 		install -m 0644 scripts/systemd/$*-cert.path /etc/systemd/system/$*-cert.path && \

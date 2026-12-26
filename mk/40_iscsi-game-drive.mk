@@ -14,10 +14,10 @@
 iscsi-game-drive: install-all
 	@$(run_as_root) $(INSTALL_PATH)/deploy_iscsi.sh
 
-iscsi-check: $(INSTALL_PATH)/deploy_iscsi.sh
+iscsi-check: $(INSTALL_PATH)/deploy_iscsi.sh | $(run_as_root)
 	@$(run_as_root) $(INSTALL_PATH)/deploy_iscsi.sh --check
 
-iscsi-remove:
+iscsi-remove: | $(run_as_root)
 	@test "$(CONFIRM)" = "DESTROY-GAME-LUN" || { \
 		echo "❌ Destructive operation refused."; \
 		echo "Usage: make iscsi-remove CONFIRM=DESTROY-GAME-LUN"; \
@@ -32,7 +32,7 @@ iscsi-remove:
 		echo "✅ iSCSI game drive removed."; \
 	'
 
-iscsi-status:
+iscsi-status: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		echo "=== iSCSI Game Drive Status ==="; \
 		echo "ZFS Zvol:"; \

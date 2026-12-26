@@ -19,7 +19,7 @@ DEVICE_NAME ?= $(shell hostname)
 # Public targets
 # -------------------------------------------------
 
-tailnet: $(TAILNET_BIN)
+tailnet: $(TAILNET_BIN) | $(run_as_root)
 	@echo "Registering device $(DEVICE_NAME) into tailnet..."
 	@$(run_as_root) $(TAILNET_BIN) $(DEVICE_NAME)
 

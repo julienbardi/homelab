@@ -13,7 +13,7 @@ PANGOLIN_SELF_SERVICE_SRC := $(REPO_ROOT)/config/systemd/pangolin-site-agent-sel
 
 .PHONY: pangolin-selfhost-install pangolin-selfhost-enable pangolin-selfhost-status pangolin-selfhost-health
 
-pangolin-selfhost-install:
+pangolin-selfhost-install: | $(run_as_root)
 	@echo "📦 Installing *self-hosted* Pangolin Site Agent..."
 	@$(run_as_root) sh -c 'mkdir -p $(PANGOLIN_SELF_DIR) && chmod 700 $(PANGOLIN_SELF_DIR)'
 
@@ -38,16 +38,16 @@ pangolin-selfhost-install:
 	@$(run_as_root) systemctl daemon-reload
 	@echo "✅ Self-hosted Pangolin install complete"
 
-pangolin-selfhost-enable: pangolin-selfhost-install
+pangolin-selfhost-enable: pangolin-selfhost-install | $(run_as_root)
 	@echo "🚀 Enabling self-hosted Pangolin Site Agent..."
 	@$(run_as_root) systemctl enable --now pangolin-site-agent-selfhost.service
 	@$(run_as_root) systemctl is-active --quiet pangolin-site-agent-selfhost.service && \
 		echo "   ✅ Agent active" || echo "   ❌ Agent not running"
 
-pangolin-selfhost-status:
+pangolin-selfhost-status: | $(run_as_root)
 	@$(run_as_root) systemctl status pangolin-site-agent-selfhost.service --no-pager || true
 
-pangolin-selfhost-health:
+pangolin-selfhost-health: | $(run_as_root)
 	@echo "🔍 Self-hosted Pangolin Agent Health"
 	@if $(run_as_root) systemctl is-active --quiet pangolin-site-agent-selfhost.service; then \
 		echo "   ✅ Service active"; \
