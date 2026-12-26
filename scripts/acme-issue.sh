@@ -4,8 +4,14 @@
 #
 # CONTRACT:
 # - Maintains two independent certificate lineages:
-#     bardi.ch
-#     bardi.ch_ecc
+#     bardi.ch       (RSA-4096, DSM compatibility)
+#     bardi.ch_ecc   (ECDSA P-256, canonical homelab certificate)
+# - Issuance order is normative: RSA MUST be issued before ECC.
+#   acme.sh assigns the bare $DOMAIN directory to the first lineage
+#   issued for a domain and key-type-suffixed directories (_ecc,
+#   _rsa) to subsequent ones. Issuing ECC first would place ECC in
+#   $ACME_HOME/$DOMAIN and RSA in $ACME_HOME/${DOMAIN}_rsa, breaking
+#   every path in mk/config.mk and acme-renew.sh (see issue #27).
 # - ECC is the canonical homelab certificate
 # - RSA exists for DSM compatibility
 # - Safe to run repeatedly
@@ -269,27 +275,9 @@ else
 fi
 
 # ------------------------------------------------------------------
-# ECC
-# ------------------------------------------------------------------
-
-if ! validate_cert "$ECC_CERT" "$ECC_KEY" ecc ECC; then
-	echo "🚀 issuing ECC certificate"
-
-	"$ACME_BIN" \
-		--issue \
-		--server letsencrypt \
-		--dns dns_infomaniak \
-		--home "$ACME_HOME" \
-		-d "$PRIMARY_DOMAIN" \
-		-d "*.$PRIMARY_DOMAIN" \
-		-d "*.lan.$PRIMARY_DOMAIN"
-
-	echo "🔍 re-validating ECC certificate"
-	validate_cert "$ECC_CERT" "$ECC_KEY" ecc ECC;
-fi
-
-# ------------------------------------------------------------------
-# RSA
+# RSA first: acme.sh assigns the bare $DOMAIN directory to the first
+# lineage issued for a domain (see header contract). RSA must claim
+# $ACME_HOME/$DOMAIN before ECC claims $ACME_HOME/${DOMAIN}_ecc.
 # ------------------------------------------------------------------
 
 if ! validate_cert "$RSA_CERT" "$RSA_KEY" rsa RSA; then
@@ -308,6 +296,48 @@ if ! validate_cert "$RSA_CERT" "$RSA_KEY" rsa RSA; then
 	echo "🔍 re-validating RSA certificate"
 	validate_cert "$RSA_CERT" "$RSA_KEY" rsa RSA;
 fi
+
+# ------------------------------------------------------------------
+# ECC
+# ------------------------------------------------------------------
+
+if ! validate_cert "$ECC_CERT" "$ECC_KEY" ecc ECC; then
+	echo "🚀 issuing ECC certificate"
+
+	"$ACME_BIN" \
+		--issue \
+		--server letsencrypt \
+		--dns dns_infomaniak \
+		--home "$ACME_HOME" \
+		--keylength ec-256 \
+		-d "$PRIMARY_DOMAIN" \
+		-d "*.$PRIMARY_DOMAIN" \
+		-d "*.lan.$PRIMARY_DOMAIN"
+
+	echo "🔍 re-validating ECC certificate"
+	validate_cert "$ECC_CERT" "$ECC_KEY" ecc ECC;
+fi
+
+# ------------------------------------------------------------------
+# Inventory cross-check
+# ------------------------------------------------------------------
+# On-disk validation alone cannot detect a lineage that acme.sh has
+# lost from its inventory (e.g. a restored backup). Require --list
+# to show both key types for $DOMAIN, so renewal state is auditable
+# against the actual certificates rather than metadata alone.
+
+INVENTORY="$("$ACME_BIN" --list --home "$ACME_HOME" 2>/dev/null || true)"
+
+printf '%s\n' "$INVENTORY" | awk -v d="$PRIMARY_DOMAIN" '
+	{ gsub(/"/, "", $2) }
+	$1 == d && $2 == "4096" { rsa = 1 }
+	$1 == d && $2 == "ec-256" { ecc = 1 }
+	END { exit !(rsa && ecc) }
+' || {
+	echo "❌ acme.sh inventory does not show both RSA-4096 and ec-256 lineages for $PRIMARY_DOMAIN"
+	echo "   expected: $ACME_LINEAGE_RSA (4096) and $ACME_LINEAGE_ECC (ec-256)"
+	exit 1
+}
 
 ecc_sans="$(normalize_sans "$ECC_CERT")"
 rsa_sans="$(normalize_sans "$RSA_CERT")"
