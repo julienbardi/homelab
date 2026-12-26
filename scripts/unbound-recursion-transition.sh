@@ -94,7 +94,7 @@ verify_recursion() {
 
   printf '%s\n' "$good_out" | grep -Eq 'IN[[:space:]]+A' || { log "verification failed: cloudflare.com has no A record"; return 1; }
   printf '%s\n' "$good_out" | grep -q 'RRSIG' || { log "verification failed: cloudflare.com has no RRSIG"; return 1; }
-  printf '%s\n' "$good_out" | grep -E '^;; flags:' | grep -Eq ' ad( |$)' || { log "verification failed: cloudflare.com AD flag missing"; return 1; }
+  printf '%s\n' "$good_out" | grep -E '^;; flags:' | grep -Eq ' ad([ ;]|$)' || { log "verification failed: cloudflare.com AD flag missing"; return 1; }
   printf '%s\n' "$bad_out" | grep -Eq '^;; status:[[:space:]]*SERVFAIL' || { log "verification failed: dnssec-failed.org did not return SERVFAIL"; return 1; }
   return 0
 }
