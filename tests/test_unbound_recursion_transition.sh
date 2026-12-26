@@ -11,22 +11,36 @@ setup() {
   CALLS="$TMP/calls.log"
   : > "$CALLS"
   # Fake unbound-control: state file holds "on" or "off".
+  # list_forwards mimics Unbound 1.26 output: ". IN forward <addrs>".
   cat > "$TMP/unbound-control" <<EOF
 #!/usr/bin/env bash
 echo "unbound-control \$*" >> "$CALLS"
-# args: -c <conf> <cmd>
-cmd="\${@: -1}"
+# args: -c <conf> <cmd> [args...]
+cmd="\$3"
 case "\$cmd" in
   list_forwards)
     if [ "\$(cat "$TMP/state")" = "on" ]; then
-      echo "forward-addr: 9.9.9.9"
-      echo "forward-addr: 1.1.1.1"
+      echo ". IN forward 9.9.9.9 149.112.112.112 2620:fe::fe 2620:fe::9 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001"
     fi
     ;;
-  forward_off) echo off > "$TMP/state" ;;
-  forward_on)  echo on  > "$TMP/state" ;;
+  forward_remove) echo off > "$TMP/state" ;;
+  forward_add)    echo on  > "$TMP/state" ;;
   *) exit 1 ;;
 esac
+EOF
+  # Fake config: forward-addr lines the script parses for rollback.
+  cat > "$TMP/unbound.conf" <<'EOF'
+forward-zone:
+    name: "."
+    forward-first: yes
+    forward-addr: 9.9.9.9
+    forward-addr: 149.112.112.112
+    forward-addr: 2620:fe::fe
+    forward-addr: 2620:fe::9
+    forward-addr: 1.1.1.1
+    forward-addr: 1.0.0.1
+    forward-addr: 2606:4700:4700::1111
+    forward-addr: 2606:4700:4700::1001
 EOF
   # Fake dig: behaviour selected by DIG_MODE env var.
   cat > "$TMP/dig" <<EOF
@@ -55,7 +69,7 @@ EOF
 
 run_transition() {
   UNBOUND_CONTROL="$TMP/unbound-control" \
-  UNBOUND_CONF=/etc/unbound/unbound.conf \
+  UNBOUND_CONF="$TMP/unbound.conf" \
   DIG="$TMP/dig" \
   UNBOUND_PORT=15335 \
   LOCK_FILE="$TMP/lock" \
@@ -68,18 +82,19 @@ check() { # name expected actual
   if [[ "$2" == "$3" ]]; then PASS=$((PASS+1)); echo "ok - $1"; else FAIL=$((FAIL+1)); echo "FAIL - $1 (expected $2, got $3)"; fi
 }
 
-# 1. Forwarding already off -> no-op, exit 0, no forward_off/on calls.
+# 1. Forward zone already removed -> no-op, exit 0, no remove/add calls.
 setup; echo off > "$TMP/state"
 rc=$(run_transition)
 check "already-off exits 0" 0 "$rc"
-check "already-off makes no forward_off/on calls" 0 "$(grep -cE 'forward_(off|on)' "$CALLS" || true)"
+check "already-off makes no forward_remove/add calls" 0 "$(grep -cE 'forward_(remove|add)' "$CALLS" || true)"
 
-# 2. Healthy recursion -> forward_off, stays off, exit 0.
+# 2. Healthy recursion -> forward_remove, stays off, exit 0.
 setup; DIG_MODE=good rc=$(run_transition)
 check "healthy exits 0" 0 "$rc"
 check "healthy leaves forwarding off" off "$(cat "$TMP/state")"
-check "healthy calls forward_off once" 1 "$(grep -c 'forward_off' "$CALLS" || true)"
-check "healthy never calls forward_on" 0 "$(grep -c 'forward_on' "$CALLS" || true)"
+check "healthy calls forward_remove once" 1 "$(grep -c 'forward_remove' "$CALLS" || true)"
+check "healthy never calls forward_add" 0 "$(grep -c 'forward_add' "$CALLS" || true)"
+check "healthy forward_remove targets root zone" 1 "$(grep -c 'forward_remove \.' "$CALLS" || true)"
 
 # 3. Missing RRSIG -> restore forwarding, exit 1.
 setup; DIG_MODE=no-rrsig rc=$(run_transition)
@@ -111,7 +126,11 @@ check "control failure leaves forwarding on" on "$(cat "$TMP/state")"
 setup; DIG_MODE=good run_transition >/dev/null
 rc=$(run_transition)
 check "second run exits 0" 0 "$rc"
-check "second run does not re-disable" 1 "$(grep -c 'forward_off' "$CALLS" || true)"
+check "second run does not re-remove" 1 "$(grep -c 'forward_remove' "$CALLS" || true)"
+
+# 8. Rollback restores all configured addresses via forward_add.
+setup; DIG_MODE=no-rrsig rc=$(run_transition)
+check "rollback forward_add carries all 8 addresses" 1 "$(grep -c 'forward_add \. 9.9.9.9 149.112.112.112 2620:fe::fe 2620:fe::9 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001' "$CALLS" || true)"
 
 echo
 echo "passed: $PASS  failed: $FAIL"
