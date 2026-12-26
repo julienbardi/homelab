@@ -30,7 +30,7 @@ host-sanity: \
 	verify-root-space
 
 .PHONY: verify-var-log-rw
-verify-var-log-rw:
+verify-var-log-rw: | $(run_as_root)
 	@findmnt -n -o OPTIONS /var/log | grep -qw rw || { \
 		echo "❌ /var/log is mounted read-only"; \
 		echo "Recovery: make repair-host-after-ro-root"; \
@@ -45,7 +45,7 @@ verify-var-log-rw:
 	@echo "✅ /var/log writable"
 
 .PHONY: verify-pmxcfs
-verify-pmxcfs:
+verify-pmxcfs: | $(run_as_root)
 	@$(run_as_root) test -f /etc/pve/storage.cfg || { \
 		echo "❌ /etc/pve inaccessible"; \
 		exit 1; \
@@ -97,7 +97,7 @@ doctor-gh:
 # never flipped / from the kernel's initial ro mount; fixed by adding
 # explicit `rw` to the kernel cmdline. Guarded by verify-boot-rw (HC-003).
 .PHONY: verify-root-rw
-verify-root-rw:
+verify-root-rw: | $(run_as_root)
 	@findmnt -n -o OPTIONS / | grep -qw rw || { \
 		echo "❌ Root filesystem mounted read-only"; \
 		findmnt /; \
@@ -111,7 +111,7 @@ verify-root-rw:
 	@echo "✅ Root filesystem writable"
 
 .PHONY: verify-containerd
-verify-containerd:
+verify-containerd: | $(run_as_root)
 	@$(run_as_root) systemctl is-active --quiet containerd || { \
 		echo "❌ containerd not running"; \
 		$(run_as_root) systemctl is-active containerd || true; \
@@ -120,7 +120,7 @@ verify-containerd:
 	@echo "✅ containerd active"
 
 .PHONY: verify-docker
-verify-docker:
+verify-docker: | $(run_as_root)
 	@$(run_as_root) systemctl is-active --quiet docker || { \
 		echo "❌ docker not running"; \
 		$(run_as_root) systemctl is-active docker || true; \
@@ -129,7 +129,7 @@ verify-docker:
 	@echo "✅ docker active"
 
 .PHONY: verify-critical-units
-verify-critical-units:
+verify-critical-units: | $(run_as_root)
 	@for svc in \
 		containerd.service \
 		docker.service \
@@ -177,7 +177,7 @@ verify-local-dns: deploy-unbound enable-unbound
 
 
 .PHONY: verify-pve-certs
-verify-pve-certs:
+verify-pve-certs: | $(run_as_root)
 	@$(run_as_root) test -s /etc/pve/local/pveproxy-ssl.pem || { \
 		echo "❌ Missing Proxmox proxy certificate"; \
 		exit 1; \
@@ -209,7 +209,7 @@ verify-pve-certs:
 # Proxmox-installed pve/data thin pool consumed 81G of an 118G VG while 0%
 # filled — reclaim it (lvremove + recreate small) instead of growing the VG.
 .PHONY: verify-lvm-headroom
-verify-lvm-headroom:
+verify-lvm-headroom: | $(run_as_root)
 	@	vg_free_kb="$$( $(run_as_root) sh -c 'vgs --noheadings --nosuffix --units b -o vg_free pve 2>/dev/null' | tr -d ' ' | cut -d. -f1 || true )"; \
 	if [ -z "$$vg_free_kb" ]; then \
 		echo "⚠️ pve VG not found — skipping LVM headroom check"; \
@@ -261,7 +261,7 @@ JOURNALD_CONF := /etc/systemd/journald.conf.d/90-homelab-persistent.conf
 JOURNALD_DIR := /var/log/journal
 
 .PHONY: journald-persistent-configure
-journald-persistent-configure: verify-root-rw verify-var-log-rw
+journald-persistent-configure: verify-root-rw verify-var-log-rw | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		conf="$(JOURNALD_CONF)"; \
 		dir="$(JOURNALD_DIR)"; \
@@ -286,7 +286,7 @@ journald-persistent-configure: verify-root-rw verify-var-log-rw
 	@[ "$(VERBOSE)" != "1" ] || echo "✅ Persistent journald configured"
 
 .PHONY: verify-journald-persistent
-verify-journald-persistent: journald-persistent-configure
+verify-journald-persistent: journald-persistent-configure | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		test -d "$(JOURNALD_DIR)" || { \
 			echo "❌ Persistent journal directory missing"; \

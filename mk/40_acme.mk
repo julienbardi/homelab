@@ -95,7 +95,7 @@ define INSTALL_ACME_FILES
 endef
 
 .PHONY: acme-bootstrap
-acme-bootstrap: acme-validate-paths
+acme-bootstrap: acme-validate-paths | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔧 Installing ACME scripts and rendering systemd units"; fi; \
 		$(INSTALL_ACME_FILES); \
@@ -144,7 +144,7 @@ acme-validate-units:
 # ACME Systemd Syntax Validation
 # ============================================================================
 .PHONY: acme-validate-systemd
-acme-validate-systemd: acme-bootstrap
+acme-validate-systemd: acme-bootstrap | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating systemd syntax"; fi; \
 		systemctl daemon-reload; \
@@ -161,7 +161,7 @@ acme-validate-systemd: acme-bootstrap
 # ACME Timer Validation
 # ============================================================================
 .PHONY: acme-validate-timer
-acme-validate-timer: acme-bootstrap
+acme-validate-timer: acme-bootstrap | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME renewal timer"; fi; \
 		if ! systemctl is-enabled --quiet acme-renew.timer; then \
@@ -175,7 +175,7 @@ acme-validate-timer: acme-bootstrap
 # ACME_HOME Validation
 # ============================================================================
 .PHONY: acme-validate-home
-acme-validate-home:
+acme-validate-home: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME_HOME"; fi; \
 		if [ ! -d "$(ACME_HOME)" ]; then \
@@ -193,7 +193,7 @@ acme-validate-home:
 # Infomaniak Token Validation
 # ============================================================================
 .PHONY: acme-validate-token
-acme-validate-token:
+acme-validate-token: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating Infomaniak token"; fi; \
 		if [ ! -f "$(ACME_HOME)/account.conf" ]; then \
@@ -211,7 +211,7 @@ acme-validate-token:
 # Issuance Directory Validation
 # ============================================================================
 .PHONY: acme-validate-lineages
-acme-validate-lineages:
+acme-validate-lineages: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🔍 Validating ACME lineages"; \
@@ -249,7 +249,7 @@ acme-selftest: \
 # ============================================================================
 
 .PHONY: acme-issue
-acme-issue: acme-bootstrap ddns-env acme-install acme-write-infomaniak-token $(ACME_ISSUE_SCRIPT)
+acme-issue: acme-bootstrap ddns-env acme-install acme-write-infomaniak-token $(ACME_ISSUE_SCRIPT) | $(run_as_root)
 	@$(run_as_root) $(ACME_ISSUE_SCRIPT)
 
 .PHONY: acme-issue-sync
@@ -259,7 +259,7 @@ acme-issue-sync: acme-issue
 # 3. ACME Renewal (safe, idempotent, daily)
 # ============================================================================
 .PHONY: acme-renew
-acme-renew: acme-issue
+acme-renew: acme-issue | $(run_as_root)
 	@$(run_as_root) $(ACME_RENEW_SCRIPT)
 
 # ============================================================================
@@ -276,7 +276,7 @@ acme-renew: acme-issue
 # ============================================================================
 
 .PHONY: acme-migrate-and-deploy
-acme-migrate-and-deploy:
+acme-migrate-and-deploy: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$${MIGRATE:-0}" != "1" ]; then \
 			echo "❌ MIGRATE=1 required"; exit 1; \
@@ -304,5 +304,5 @@ acme-migrate-and-deploy:
 # 5. Systemd Reload Helper
 # ============================================================================
 .PHONY: systemd-reload
-systemd-reload:
+systemd-reload: | $(run_as_root)
 	@$(run_as_root) systemctl daemon-reload

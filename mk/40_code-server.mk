@@ -93,7 +93,7 @@ code-server-install:
 		curl -fsSL https://code-server.dev/install.sh | sh; \
 	fi
 
-code-server-update:
+code-server-update: | $(run_as_root)
 	@if [ "$(CODE_SERVER_INSTALLED_VERSION)" = "$(CODE_SERVER_LATEST_VERSION)" ]; then \
 		echo "📝 code-server already at latest version ($(CODE_SERVER_INSTALLED_VERSION))"; \
 	else \
@@ -104,7 +104,7 @@ code-server-update:
 		echo "📝 Update complete"; \
 	fi
 
-code-server-ensure-running: code-server-enable
+code-server-ensure-running: code-server-enable | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 	if systemctl is-active --quiet code-server@$(USER); then \
 		echo "🔄 Restarting code-server"; \
@@ -123,7 +123,7 @@ code-server-ensure-running: code-server-enable
 	fi; \
 	'
 
-code-server-enable: $(CODE_SERVER_CONFIG_DST) $(CODE_SERVER_SYSTEMD_OVERRIDE)
+code-server-enable: $(CODE_SERVER_CONFIG_DST) $(CODE_SERVER_SYSTEMD_OVERRIDE) | $(run_as_root)
 	@if $(run_as_root) systemctl is-enabled --quiet code-server@$(USER) 2>/dev/null; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🟢 code-server already enabled"; \
@@ -142,7 +142,7 @@ code-server: \
 
 .PHONY: vscode-server-usage
 
-vscode-server-usage:
+vscode-server-usage: | $(run_as_root)
 	@echo "👤 User VS Code Server:"
 	@du -sh "$(VSCODE_SERVER_USER_DIR)" 2>/dev/null || true
 	@echo
@@ -156,7 +156,7 @@ vscode-server-usage:
 
 .PHONY: vscode-server-list
 
-vscode-server-list:
+vscode-server-list: | $(run_as_root)
 	@echo "👤 User VS Code Server versions:"
 	@ls -1dt "$(VSCODE_SERVER_USER_DIR)"/cli/servers/Stable-* 2>/dev/null || true
 	@echo
@@ -170,7 +170,7 @@ vscode-server-list:
 
 .PHONY: vscode-server-prune
 
-vscode-server-prune:
+vscode-server-prune: | $(run_as_root)
 	@sh -eu -c '\
 	[ -d "$(VSCODE_SERVER_USER_DIR)/cli/servers" ] || exit 0; \
 	ls -1dt "$(VSCODE_SERVER_USER_DIR)"/cli/servers/Stable-* 2>/dev/null | \

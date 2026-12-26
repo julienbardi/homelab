@@ -67,7 +67,7 @@ wg-converge-runtime: runtime-snapshot-before runtime-snapshot-after runtime-diff
 # ------------------------------------------------------------
 runtime-snapshot-before runtime-snapshot-after: | install-all
 
-runtime-snapshot-before:
+runtime-snapshot-before: | $(run_as_root)
 	@[ "$(VERBOSE)" -lt 1 ] || echo "📸 Capturing runtime network state (before)"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		tmpdir="$$(mktemp -d /run/homelab-net.before.XXXXXX 2>/dev/null || true)"; \
@@ -80,7 +80,7 @@ runtime-snapshot-before:
 		rm -rf "$(RUNTIME_SNAP_BEFORE)" || true; \
 		mv "$$tmpdir" "$(RUNTIME_SNAP_BEFORE)"'
 
-runtime-snapshot-after:
+runtime-snapshot-after: | $(run_as_root)
 	@[ "$(VERBOSE)" -lt 1 ] || echo "📸 Capturing runtime network state (after)"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		tmpdir="$$(mktemp -d /run/homelab-net.after.XXXXXX 2>/dev/null || true)"; \
@@ -102,7 +102,7 @@ runtime-diff: install-all
 # ------------------------------------------------------------
 # Infrastructure checks and status
 # ------------------------------------------------------------
-check-forwarding:
+check-forwarding: | $(run_as_root)
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		out="$$(echo $$(cat /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv6/conf/all/forwarding 2>/dev/null) || echo "0 0")"; \
 		set -- $$out; \
@@ -115,7 +115,7 @@ check-forwarding:
 		[ "$(VERBOSE)" -lt 1 ] || echo "♻️ Kernel forwarding already enabled"'
 
 .PHONY: converge-forwarding
-converge-forwarding:
+converge-forwarding: | $(run_as_root)
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		out="$$(echo $$(cat /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv6/conf/all/forwarding 2>/dev/null) || echo "0 0")"; \
 		set -- $$out; \
@@ -131,7 +131,7 @@ converge-forwarding:
 			[ "$(VERBOSE)" -lt 1 ] || echo "♻️ Kernel forwarding already enabled"; \
 		fi'
 
-network-status:
+network-status: | $(run_as_root)
 	@[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Kernel forwarding"
 	@$(run_as_root) $(SYSCTL_BIN) net.ipv4.ip_forward net.ipv6.conf.all.forwarding
 	@[ "$(VERBOSE)" -lt 1 ] || echo
@@ -150,7 +150,7 @@ network-status:
 			echo "➡️ Run: sudo make nft-apply"; \
 		fi'
 
-nft-verify: check-forwarding
+nft-verify: check-forwarding | $(run_as_root)
 	@[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Verifying nftables applied state"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		if [ ! -f "$(HOMELAB_NFT_RULESET)" ]; then \

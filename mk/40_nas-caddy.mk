@@ -266,7 +266,7 @@ free-web-ports:
 	fi
 
 .PHONY: nas-assert-caddy-ports-free
-nas-assert-caddy-ports-free:
+nas-assert-caddy-ports-free: | $(run_as_root)
 	@conflict=$$($(run_as_root) ss -H -tlnp '( sport = :80 or sport = :443 )' | grep -v caddy || true); \
 	if [ -n "$$conflict" ]; then \
 		echo "❌ ERROR: Port 80 or 443 is already in use:"; \

@@ -5,7 +5,7 @@
 # ------------------------------------------------------------
 
 .PHONY: install-dns-health
-install-dns-health:
+install-dns-health: | $(run_as_root)
 	@$(run_as_root) install -m 0644 -o $(ROOT_UID) -g $(ROOT_GID) \
 		$(REPO_SYSTEMD)/homelab-dns-health.service \
 		$(SYSTEMD_DIR)/homelab-dns-health.service
@@ -15,7 +15,7 @@ install-dns-health:
 # mk/60_unbound.mk — single producer; do not duplicate it here.
 
 .PHONY: install-nas-prefix-watchdog
-install-nas-prefix-watchdog:
+install-nas-prefix-watchdog: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		# --- NAS IPv6 prefix watchdog --- \
 		rc="$$( \
@@ -40,7 +40,7 @@ install-nas-prefix-watchdog:
 	'
 
 .PHONY: install-nas-prefix-watchdog-v1
-install-nas-prefix-watchdog-v1:
+install-nas-prefix-watchdog-v1: | $(run_as_root)
 	@echo "🔧 Installing NAS IPv6 prefix watchdog"
 	@$(run_as_root) sh -c "\
 		set -e; \
@@ -93,18 +93,18 @@ enable-systemd: install-systemd
 # Verification
 # ------------------------------------------------------------
 
-verify-systemd:
+verify-systemd: | $(run_as_root)
 	@$(run_as_root) systemctl status unbound --no-pager || true
 
 # ------------------------------------------------------------
 # Uninstall (minimal)
 # ------------------------------------------------------------
 
-uninstall-systemd:
+uninstall-systemd: | $(run_as_root)
 	$(run_as_root) systemctl daemon-reload
 
 .PHONY: clean
-clean:
+clean: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		echo " Removing tailscaled role units"; \
 		systemctl disable tailscaled-lan.service >/dev/null 2>&1 || true; \
@@ -114,7 +114,7 @@ clean:
 	'
 
 .PHONY: reload
-reload:
+reload: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		echo "🔄 Reloading systemd units"; \
 		systemctl daemon-reload; \
@@ -122,7 +122,7 @@ reload:
 	'
 
 .PHONY: restart
-restart:
+restart: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		echo "🔄 Restarting tailscaled services"; \
 		systemctl restart tailscaled >/dev/null 2>&1 || true; \
@@ -144,7 +144,7 @@ DDNS_TIMER_DST := /etc/systemd/system/homelab-infomaniak-ddns.timer
 install-infomaniak-ddns: \
 	ddns-runtime \
 	ensure-state-dirs \
-	$(INSTALL_PATH)/homelab-infomaniak-ddns.sh
+	$(INSTALL_PATH)/homelab-infomaniak-ddns.sh | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🛠️ Installing Infomaniak DDNS services" || true; fi; \
 	CHANGED=0; \
 	\
@@ -208,5 +208,5 @@ install-infomaniak-ddns: \
 	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 Infomaniak DDNS timer active" || true; fi
 
 .PHONY: ddns-now
-ddns-now:
+ddns-now: | $(run_as_root)
 	@$(run_as_root) systemctl start homelab-infomaniak-ddns.service
