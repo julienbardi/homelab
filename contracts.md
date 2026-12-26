@@ -55,6 +55,7 @@ Enforcement & evolution:
 - Change control & evolution
 - Contract supersession & lifecycle
 - Authorized history rewrite: credential purge (2026-12-26)
+- Authorized history rewrite: signature restoration (2026-12-26)
 - Versioning & release semantics
 - Contract violation handling & review blocking
 - Drift-aware verification & remediation
@@ -1144,6 +1145,39 @@ Rationale:
   in history. The keys are no longer live on any interface.
 - Removal from history is the only remediation for material already
   published; rotation alone cannot retract published blobs.
+
+-------------------------------------------------------------------------------
+
+-------------------------------------------------------------------------------
+
+CONTRACT: Authorized history rewrite: signature restoration (2026-12-26)
+
+-------------------------------------------------------------------------------
+
+This contract authorizes exactly one history rewrite of the authoritative
+repository, under the Repository authority & source of truth contract.
+
+Rules:
+
+- The rewrite MUST re-sign every commit with the repository owner's
+  configured signing key, restoring the signatures stripped by the
+  credential-purge rewrite authorized by the preceding contract.
+- The rewrite MUST NOT remove, alter, or rename any path.
+- The rewrite MUST NOT alter commit messages, authors, or dates.
+- The rewrite MUST be performed on a scratch clone and verified before
+  any force-push to the authoritative repository.
+- Verification MUST demonstrate that the current tree is unchanged and
+  that every commit carries a valid signature.
+- After the force-push, all local clones MUST be re-cloned or reset to
+  the rewritten history; stale clones MUST NOT be treated as authoritative.
+- No further history rewrite is authorized by this contract.
+
+Rationale:
+
+- The credential-purge rewrite dropped all commit signatures, including
+  signatures the owner applied over months of work. The Protect main
+  ruleset requires verified signatures on new pushes; restoring them
+  preserves the evidentiary value of the history.
 
 -------------------------------------------------------------------------------
 
