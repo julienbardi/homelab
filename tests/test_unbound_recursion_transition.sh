@@ -57,8 +57,8 @@ case "\$*" in
     ;;
   *dnssec-failed.org*)
     case "\$DIG_MODE" in
-      good|no-rrsig|no-ad|no-a) printf ';; flags: qr rd ra\\n;; status: SERVFAIL\\n' ;;
-      bad-not-servfail) printf ';; flags: qr rd ra\\n;; status: NOERROR\\n' ;;
+      good|no-rrsig|no-ad|no-a) printf ';; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 10241\\n;; flags: qr rd ra; QUERY: 1, ANSWER: 0\\n' ;;
+      bad-not-servfail) printf ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 10242\\n;; flags: qr rd ra; QUERY: 1, ANSWER: 1\\n' ;;
     esac
     ;;
 esac
