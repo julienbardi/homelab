@@ -3,15 +3,19 @@
 # homelab-infomaniak-ddns.sh
 #
 # CONTRACT
-# - Sole authority for public DynDNS records at Infomaniak
-#   - A + AAAA for ddns_topdomain and ddns_netbird_domain
-#   - Names that resolve to a CNAME are skipped (managed manually as
-#     aliases, e.g. netbird -> apex); the updater must never touch them.
-# - The router does NOT participate in DDNS; its ddns-start was retired.
-# - IPv4 is discovered via egress probing (identical NAT path as the router,
-#   so the address published equals the WAN IP the router holds).
-# - IPv6 is the actual global address assigned to vmbr0.
-# - Idempotent: verifies authoritative DNS before updating.
+# - Sole authority for public DynDNS records at Infomaniak, run ONLY
+#   on the PVE host (homelab-infomaniak-ddns.timer). The router does
+#   NOT participate in DDNS; its ddns-start was retired.
+# - IPv6 ONLY: AAAA records for ddns_topdomain and ddns_netbird_domain,
+#   published from the PVE host's own global IPv6 address on vmbr0
+#   (first inet6 2... scope global). No IPv4 discovery, no egress
+#   probing, no A-record updates: the public IPv4 address is not
+#   owned by this host and must never be published from here.
+# - Names that resolve to a CNAME are skipped (managed manually as
+#   aliases, e.g. netbird -> apex); the updater must never touch them.
+# - Idempotent: verifies authoritative DNS before updating, and again
+#   after any good/nochg reply. A "nochg" reply while the authoritative
+#   zone still disagrees is a failure, never a success.
 # ============================================================================
 
 set -eu
@@ -78,6 +82,10 @@ done < "$DDNS_CONF"
 # Discover current public addresses
 # ---------------------------------------------------------------------------
 
+# PVE-only, IPv6-only: the address published is this host's own
+# global IPv6 address on vmbr0 (first inet6 2... scope global).
+# No egress probing: the address must come from the local interface,
+# never from an external echo service.
 CURRENT_IPV6="$(
     ip -6 addr show dev "$IFACE" scope global \
     | awk '/inet6 2/ {print $2}' \
@@ -85,14 +93,8 @@ CURRENT_IPV6="$(
     | head -n1
 )"
 
-# Public IPv4 == egress NAT address; identical to the router WAN IP by
-# construction (all v4 egress traverses the router masquerade).
-CURRENT_IPV4="$(
-    curl -4 -fsS --max-time 15 https://icanhazip.com 2>/dev/null | tr -d '\n' || true
-)"
-
-if [ -z "$CURRENT_IPV6" ] && [ -z "$CURRENT_IPV4" ]; then
-    log "ERROR: neither global IPv6 nor public IPv4 discoverable"
+if [ -z "$CURRENT_IPV6" ]; then
+    log "ERROR: no global IPv6 address (inet6 2...) on $IFACE"
     exit 1
 fi
 
@@ -112,11 +114,10 @@ if [ -z "$AUTH_NS" ]; then
     exit 1
 fi
 
-# update_record <fqdn> <family> <current_ip>
+# update_record <fqdn> <current_ipv6> — AAAA only.
 update_record() {
     fqdn="$1"
-    family="$2"
-    current_ip="$3"
+    current_ip="$2"
 
     # Never fight an alias: a CNAME means the name is deliberately managed
     # as a pointer (e.g. netbird -> apex). Skip it without error.
@@ -125,34 +126,39 @@ update_record() {
         return 0
     fi
 
-    case "$family" in
-        A)    published="$(dig +short A "$fqdn" @"$AUTH_NS" | head -n1)" ;;
-        AAAA) published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)" ;;
-    esac
+    published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)"
 
     if [ "$current_ip" = "$published" ]; then
-        log "DNS already correct: $fqdn $family $current_ip"
+        log "DNS already correct: $fqdn AAAA $current_ip"
         return 0
     fi
 
-    log "DNS mismatch: $fqdn $family DNS=${published:-<none>} HOST=$current_ip"
-
-    param="myip6=$current_ip"
-    [ "$family" = "A" ] && param="myip=$current_ip"
+    log "DNS mismatch: $fqdn AAAA DNS=${published:-<none>} HOST=$current_ip"
 
     response="$(
         curl -fsS \
             -u "${DDNS_USERNAME}:${DDNS_PASSWORD}" \
-            "https://infomaniak.com/nic/update?hostname=${fqdn}&${param}"
+            "https://infomaniak.com/nic/update?hostname=${fqdn}&myip6=${current_ip}"
     )"
 
     status="$(printf '%s\n' "$response" | awk '{print $1}')"
     case "$status" in
         good|nochg)
-            log "SUCCESS: $fqdn $family -> $current_ip ($status)"
+            # The nic/update endpoint can answer "nochg" (no change needed)
+            # while the authoritative zone still serves a different address
+            # (observed 2026-12-26: AAAA stuck on a stale EUI-64 address
+            # despite repeated "nochg" replies). Trust only the zone:
+            # re-query the authoritative server and require agreement.
+            published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)"
+            if [ "$current_ip" = "$published" ]; then
+                log "SUCCESS: $fqdn AAAA -> $current_ip ($status)"
+            else
+                log "ERROR: DynDNS update reported $status but authoritative DNS still serves ${published:-<none>} for $fqdn AAAA (expected $current_ip)"
+                return 1
+            fi
             ;;
         *)
-            log "ERROR: DynDNS update failed for $fqdn $family"
+            log "ERROR: DynDNS update failed for $fqdn AAAA"
             log "RESPONSE=$response"
             return 1
             ;;
@@ -161,28 +167,18 @@ update_record() {
 
 overall=0
 
-# Main domain: A (IPv4) + AAAA (IPv6)
-if [ -n "$CURRENT_IPV4" ]; then
-    update_record "$DDNS_TOPDOMAIN" A "$CURRENT_IPV4" || overall=1
-fi
-if [ -n "$CURRENT_IPV6" ]; then
-    update_record "$DDNS_TOPDOMAIN" AAAA "$CURRENT_IPV6" || overall=1
-fi
+# Main domain: AAAA only (IPv6 from this PVE host).
+update_record "$DDNS_TOPDOMAIN" "$CURRENT_IPV6" || overall=1
 
-# NetBird subdomain: A (IPv4) + AAAA (IPv6). Public AAAA is only used by
-# off-LAN peers; LAN clients are pinned to the NAS by router split-DNS.
+# NetBird subdomain: AAAA only. Public AAAA is only used by off-LAN
+# peers; LAN clients are pinned to the NAS by router split-DNS.
 # If the name has been converted to a CNAME manually, it is skipped.
 if [ -n "$DDNS_NETBIRD_DOMAIN" ]; then
-    if [ -n "$CURRENT_IPV4" ]; then
-        update_record "$DDNS_NETBIRD_DOMAIN" A "$CURRENT_IPV4" || overall=1
-    fi
-    if [ -n "$CURRENT_IPV6" ]; then
-        update_record "$DDNS_NETBIRD_DOMAIN" AAAA "$CURRENT_IPV6" || overall=1
-    fi
+    update_record "$DDNS_NETBIRD_DOMAIN" "$CURRENT_IPV6" || overall=1
 fi
 
 if [ "$overall" -eq 0 ]; then
-    printf '%s %s\n' "$(date -Iseconds)" "$CURRENT_IPV4|$CURRENT_IPV6" > "$STATE_FILE"
+    printf '%s %s\n' "$(date -Iseconds)" "$CURRENT_IPV6" > "$STATE_FILE"
     exit 0
 fi
 exit 1
