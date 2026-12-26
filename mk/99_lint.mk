@@ -85,7 +85,8 @@ lint: lint-all
 lint-fast: lint-gitignore lint-scripts lint-makefile \
 	check-control-plane-reasoning \
 	check-exec-surface \
-	check-run-as-root-order
+	check-run-as-root-order \
+	check-read-only
 
 # cspell:ignore alnum checkmake headscale shellcheck
 # Full lint: fast + spell checks + headscale config test (permissive)
@@ -97,6 +98,7 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-sema
 	check-control-plane-reasoning \
 	check-exec-surface \
 	check-run-as-root-order \
+	check-read-only \
 	lint-sensitive \
 	lint-paths \
 	wireguard-exposed-fingerprints-verify
@@ -324,6 +326,13 @@ check-run-as-root-order:
 		echo "🔍 Checking run_as_root order-only dependencies..."; \
 	fi; \
 	python3 "$(REPO_ROOT)/scripts/check-run-as-root-order.py"
+
+.PHONY: check-read-only
+check-read-only:
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking read-only boundary..."; \
+	fi; \
+	python3 "$(REPO_ROOT)/scripts/check-read-only.py"
 
 .PHONY: check-exec-surface
 check-exec-surface:
