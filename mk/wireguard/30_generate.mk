@@ -157,6 +157,19 @@ wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh
 	$(call WITH_SECRETS, env NAME="$(NAME)" PUBKEY="$(PUBKEY)" REASON="$(REASON)" WG_ROOT="$(WG_ROOT)" SECRETS_FILE="$(SECRETS_FILE)" SOPS_BIN="$(SOPS_BIN)" SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" $(INSTALL_PATH)/wg-rotate-peer.sh)
 
 # --------------------------------------------------------------------
+# Read-only drift verification: live `wg show all dump` vs compiled
+# intent (output/peer-map.tsv joined with input/clients.tsv and
+# input/wg-interfaces.tsv). Side-effect free by contract
+# (Drift-aware verification & remediation): no install-all prerequisite,
+# no remediation — exits 1 with findings + remediation command, 2 when
+# verification itself cannot run.
+# --------------------------------------------------------------------
+
+.PHONY: wg-drift-verify
+wg-drift-verify: $(INSTALL_PATH)/wg-drift-verify.sh
+	@env WG_ROOT="$(WG_ROOT)" LAN_NET="$(LAN_NET)" LAN6_NET="$(LAN6_NET)" $(INSTALL_PATH)/wg-drift-verify.sh
+
+# --------------------------------------------------------------------
 # List revoked public keys
 # --------------------------------------------------------------------
 
