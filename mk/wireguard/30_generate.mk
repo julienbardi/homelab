@@ -170,6 +170,39 @@ wg-drift-verify: $(INSTALL_PATH)/wg-drift-verify.sh
 	@env WG_ROOT="$(WG_ROOT)" LAN_NET="$(LAN_NET)" LAN6_NET="$(LAN6_NET)" $(INSTALL_PATH)/wg-drift-verify.sh
 
 # --------------------------------------------------------------------
+# Read-only file metadata drift verification (owner/group/mode/content)
+# for WireGuard generated artifacts. The manifest is derived from the
+# intent TSVs (input/wg-interfaces.tsv, input/clients.tsv) and the
+# install_content() contract in scripts/wg-generate-configs.sh
+# (owner root, group $(USER_GID), modes 0600/0640/0644/0755). Content
+# is checked as "-" (metadata-only): generated configs are not stored
+# in the repo, so their content drift is covered by wg-drift-verify
+# (runtime vs peer-map.tsv) and by IFC v3 at install time. Side-effect
+# free by contract (Drift-aware verification & remediation): no
+# install-all prerequisite, no remediation — exits 1 with findings +
+# remediation command, 2 when verification itself cannot run.
+# --------------------------------------------------------------------
+
+.PHONY: file-drift-verify
+file-drift-verify: $(INSTALL_PATH)/file-drift-verify.sh
+	@MANIFEST=$$(mktemp); trap 'rm -f "$$MANIFEST"' EXIT; \
+	awk -F'\t' -v root="$(ROOT_UID)" -v gid="$(USER_GID)" -v out="$(WG_ROOT)/output" \
+		'$$1 !~ /^#/ && $$1 != "" && $$1 != "iface" && $$7 == "1" { \
+			if ($$2 == "router") printf "%s/router/%s.conf\t%s\t%s\t0640\t-\n", out, $$1, root, gid; \
+			else printf "%s/server/%s.conf\t%s\t%s\t0640\t-\n", out, $$1, root, gid; }' \
+		"$(WG_ROOT)/input/wg-interfaces.tsv" > "$$MANIFEST"; \
+	awk -F'\t' -v root="$(ROOT_UID)" -v gid="$(USER_GID)" -v out="$(WG_ROOT)/output" -v keys="$(WG_ROOT)/keys/clients" \
+		'$$1 !~ /^#/ && $$1 != "" && $$1 != "name" { \
+			if (system("test -f " keys "/" $$1 ".key") == 0) \
+				printf "%s/clients/%s.conf\t%s\t%s\t0600\t-\n", out, $$1, root, gid; \
+			else if (system("test -f " keys "/" $$1 ".pub") == 0) \
+				printf "%s/clients/%s.byok.md\t%s\t%s\t0644\t-\n", out, $$1, root, gid; }' \
+		"$(WG_ROOT)/input/clients.tsv" >> "$$MANIFEST"; \
+	printf '%s/output/peer-map.tsv\t%s\t%s\t0644\t-\n' "$(WG_ROOT)" "$(ROOT_UID)" "$(USER_GID)" >> "$$MANIFEST"; \
+	printf '%s/output/router/wg-firewall.sh\t%s\t%s\t0755\t-\n' "$(WG_ROOT)" "$(ROOT_UID)" "$(USER_GID)" >> "$$MANIFEST"; \
+	$(INSTALL_PATH)/file-drift-verify.sh "$$MANIFEST"
+
+# --------------------------------------------------------------------
 # List revoked public keys
 # --------------------------------------------------------------------
 
