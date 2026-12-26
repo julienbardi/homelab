@@ -10,6 +10,10 @@ install-dns-health:
 		$(REPO_SYSTEMD)/homelab-dns-health.service \
 		$(SYSTEMD_DIR)/homelab-dns-health.service
 
+# homelab-unbound-recursion.service is installed (IFC v3, drift-detected,
+# daemon-reload on change, enable) by deploy-unbound-recursion in
+# mk/60_unbound.mk — single producer; do not duplicate it here.
+
 .PHONY: install-nas-prefix-watchdog
 install-nas-prefix-watchdog:
 	@$(run_as_root) sh -c '\
@@ -53,7 +57,7 @@ install-nas-prefix-watchdog-v1:
 
 .PHONY: install-systemd enable-systemd verify-systemd uninstall-systemd
 
-install-systemd: install-dns-health install-infomaniak-ddns
+install-systemd: install-dns-health deploy-unbound-recursion install-infomaniak-ddns
 	@$(run_as_root) sh -c '\
 		# --- fix vendor-broken index_serv.service --- \
 		mkdir -p "$(SYSTEMD_DIR)/index_serv.service.d"; \
