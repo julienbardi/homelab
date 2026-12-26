@@ -306,7 +306,7 @@ secrets-init:
 	echo "🟢 secrets.enc.yaml created and encrypted"
 
 .PHONY: check-age-key
-check-age-key:
+check-age-key: | $(run_as_root)
 	@echo "🔍 Checking system AGE key ($(SOPS_AGE_KEY_FILE))"
 
 	@$(run_as_root) sh -eu -c '\
@@ -350,11 +350,11 @@ secrets-runtime-init:
 DDNS_ENV_FILE := /etc/homelab/ddns.env
 
 .PHONY: ddns-env-dir
-ddns-env-dir:
+ddns-env-dir: | $(run_as_root)
 	@$(run_as_root) install -d -m 0755 -o $(ROOT_UID) -g $(ROOT_GID) /etc/homelab
 
 .PHONY: ddns-env
-ddns-env: ddns-env-dir secrets-runtime-init $(YQ_STAMP)
+ddns-env: ddns-env-dir secrets-runtime-init $(YQ_STAMP) | $(run_as_root)
 	@{ \
 		export SOPS_BIN="$(SOPS_BIN)"; \
 		export SECRETS_FILE="$(SECRETS_FILE)"; \
@@ -397,7 +397,7 @@ ddns-runtime: \
 	$(YQ_STAMP) \
 	secrets-runtime-init \
 	$(INSTALL_PATH)/homelab-render-ddns-runtime.sh \
-	$(INSTALL_FILE_IF_CHANGED)
+	$(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@FORCE_RENDER=1 $(run_as_root) "$(INSTALL_PATH)/homelab-render-ddns-runtime.sh"
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔐 DDNS runtime file rendered at $(DDNS_RUNTIME_FILE)"; fi
 
@@ -440,7 +440,7 @@ test-infomaniak-txt-dryrun: $(STAMP_SOPS)
 	)
 
 .PHONY: compute-stamp-salt
-compute-stamp-salt: check-age-key secrets-runtime-init $(INSTALL_FILE_IF_CHANGED)
+compute-stamp-salt: check-age-key secrets-runtime-init $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@{ \
 		tmp="$$(mktemp)"; \
 		trap 'rm -f "$$tmp"' EXIT; \

@@ -23,7 +23,7 @@ endef
 # HOST DEFAULT ROUTE HEALER (always safe, always local)
 # ------------------------------------------------------------
 .PHONY: ensure-host-default-route
-ensure-host-default-route: ensure-state-dirs
+ensure-host-default-route: ensure-state-dirs | $(run_as_root)
 	@{ \
 		IFACE=$$(ip route get "$(LAN_ROUTER)" | \
 			awk '{for(i=1;i<=NF;i++) if($$i=="dev") print $$(i+1)}' | head -n1); \

@@ -71,7 +71,7 @@ export JELLYFIN_LXC_CONF := /etc/pve/lxc/$(JELLYFIN_CT).conf
 jellyfin-bootstrap: jellyfin-verify
 
 .PHONY: jellyfin-ct-create
-jellyfin-ct-create: jellyfin-template-verify jellyfin-storage-create
+jellyfin-ct-create: jellyfin-template-verify jellyfin-storage-create | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating Jellyfin CT $(JELLYFIN_CT)..."
 	@if $(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
@@ -95,7 +95,7 @@ jellyfin-ct-create: jellyfin-template-verify jellyfin-storage-create
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(JELLYFIN_CT) ready"
 
 .PHONY: jellyfin-storage-create
-jellyfin-storage-create:
+jellyfin-storage-create: | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "📁 Creating Jellyfin storage..."
 	@$(run_as_root) sh -eu -c '\
 	install -d \
@@ -168,7 +168,7 @@ jellyfin-ct-configure: jellyfin-mounts-configure
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Jellyfin CT configured"
 
 .PHONY: jellyfin-ct-verify
-jellyfin-ct-verify:
+jellyfin-ct-verify: | $(run_as_root)
 	@echo "🔍 Verifying Jellyfin CT..."
 	@$(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(JELLYFIN_CT) does not exist"; \
@@ -183,7 +183,7 @@ jellyfin-deploy: jellyfin-gpu-host-configure jellyfin-service-verify jellyfin-gp
 		echo "✅ Jellyfin deployed (service + GPU/QSV)"
 
 .PHONY: jellyfin-status
-jellyfin-status:
+jellyfin-status: | $(run_as_root)
 	@echo "📺 Jellyfin status"
 	@$(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(JELLYFIN_CT) does not exist"; \
@@ -192,12 +192,12 @@ jellyfin-status:
 	@$(run_as_root) pct status $(JELLYFIN_CT)
 
 .PHONY: jellyfin-logs
-jellyfin-logs: jellyfin-ct-verify
+jellyfin-logs: jellyfin-ct-verify | $(run_as_root)
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
 		docker logs --tail 200 $(JELLYFIN_CONTAINER)
 
 .PHONY: jellyfin-follow
-jellyfin-follow: jellyfin-ct-verify
+jellyfin-follow: jellyfin-ct-verify | $(run_as_root)
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
 		docker logs -f --tail 100 $(JELLYFIN_CONTAINER)
 

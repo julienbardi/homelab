@@ -45,7 +45,7 @@ $(STAMP_PREREQS_OK): $(PREREQS_SOURCES) | ensure-state-dirs
 		echo "✅ prereqs-ok complete"; \
 	fi
 
-reset-prereqs:
+reset-prereqs: | $(run_as_root)
 	@$(run_as_root) rm -f "$(STAMP_PREREQS_OK)"
 	@echo "🗑️ prereqs-ok reset"
 

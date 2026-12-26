@@ -21,7 +21,7 @@ IMMICH_RESTART_STAMP := $(STAMP_DIR_USER)/immich_restart.stamp
 
 .PHONY: deploy-immich-config
 
-deploy-immich-config: ensure-state-dirs secrets-ready
+deploy-immich-config: ensure-state-dirs secrets-ready | $(run_as_root)
 	@$(call require_file,$(IMMICH_COMPOSE_TEMPLATE))
 	@$(call require_file,$(IMMICH_ENV_TEMPLATE))
 
@@ -90,7 +90,7 @@ deploy-immich-config: ensure-state-dirs secrets-ready
 
 .PHONY: configure-immich-ct
 
-configure-immich-ct:
+configure-immich-ct: | $(run_as_root)
 	@if ! $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
 			echo "🔧 Enabling Immich LXC auto-start..."; \
@@ -99,7 +99,7 @@ configure-immich-ct:
 
 .PHONY: immich-deploy
 
-immich-deploy: configure-immich-ct deploy-immich-config
+immich-deploy: configure-immich-ct deploy-immich-config | $(run_as_root)
 	@if [ -f "$(IMMICH_RESTART_STAMP)" ]; then \
 		echo "🚀 Applying Immich stack..."; \
 		if $(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
@@ -116,7 +116,7 @@ immich-deploy: configure-immich-ct deploy-immich-config
 
 .PHONY: immich-verify
 
-immich-verify:
+immich-verify: | $(run_as_root)
 	@if $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
 		echo "✅ Immich auto-start enabled"; \
 	else \
@@ -126,11 +126,11 @@ immich-verify:
 	fi
 
 .PHONY: immich-status
-immich-status:
+immich-status: | $(run_as_root)
 	@$(run_as_root) pct exec $(IMMICH_CT) -- docker ps
 
 .PHONY: immich-upgrade
-immich-upgrade:
+immich-upgrade: | $(run_as_root)
 	@echo "📦 Upgrading Immich..."
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -c '\
 		cd "$(IMMICH_REMOTE_DIR)" && \
@@ -139,14 +139,14 @@ immich-upgrade:
 	'
 
 .PHONY: immich-logs
-immich-logs:
+immich-logs: | $(run_as_root)
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -c '\
 		cd "$(IMMICH_REMOTE_DIR)" && \
 		docker compose logs --tail=50 immich-server \
 	'
 
 .PHONY: immich-follow
-immich-follow:
+immich-follow: | $(run_as_root)
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -c '\
 		cd "$(IMMICH_REMOTE_DIR)" && \
 		docker compose logs -f immich-server \
@@ -164,7 +164,7 @@ immich-follow:
 #    run `make immich-rotate-db-password immich-deploy` so the rotate
 #    recipe finishes before immich-deploy re-renders .env from SOPS.
 # Old password stops working at step 3 commit; rollback = ALTER back.
-immich-rotate-db-password: secrets-ready
+immich-rotate-db-password: secrets-ready | $(run_as_root)
 	@echo "🔄 Rotating Immich DB password from SOPS…"
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
 		CURRENT=$$(grep "^DB_PASSWORD=" $(IMMICH_REMOTE_DIR)/.env | cut -d= -f2-); \
@@ -187,7 +187,7 @@ immich-rotate-db-password: secrets-ready
 	@echo "   (or make homelab-all; immich-deploy renders the new .env from SOPS)"
 	@echo "✅ Immich DB password rotation complete"
 
-immich-gpu-verify:
+immich-gpu-verify: | $(run_as_root)
 	@echo "🎮 Verifying Immich GPU access..."
 
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
