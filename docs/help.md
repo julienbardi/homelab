@@ -201,6 +201,7 @@ Peer lifecycle:
 - `make wg-revoke-peer NAME=<peer> [REASON=<text>]` — Revoke: fingerprints the peer's public key into `wireguard/revoked-pubkeys.txt`, removes the TSV row, shreds key material, drops the PSK from SOPS. The revoked key can never be re-enrolled (checked at enrollment and at every `wg-generate`).
 - `make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]` — Rotate in place: fingerprints the old public key into `wireguard/revoked-pubkeys.txt`, provisions a fresh keypair + PSK, and preserves the `clients.tsv` row (same iface/mode/lan, same hash-derived tunnel IP). BYOK peers rotate by supplying the client's new `PUBKEY`. Next: `make wg-generate && deploy`, then import the new client config.
 - `make wg-revoke-list` — Show revoked public keys
+- `make wg-drift-verify` — Read-only: compare live `wg show all dump` against compiled intent (`output/peer-map.tsv` joined with `input/clients.tsv`/`input/wg-interfaces.tsv`). Reports missing/extra peers, wrong interface, AllowedIPs mismatch, and revoked keys still live; exits 1 with a remediation command, 2 if verification itself cannot run. Never mutates state.
 
 Bring-up & converge:
 - `make wg-up` — Canonical full converge: generate → install → router up → NAS up
