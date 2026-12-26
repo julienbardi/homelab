@@ -33,7 +33,11 @@ DNS_WARM_POLICY_DST     := $(INSTALL_PATH)/dns-warm-update-domains
     dns-warm-install-systemd dns-warm-async dns-warm-async-install \
     dns-warm-health dns-warm-now
 
-install-dns-warm-policy: install-all
+# Narrow prerequisites: the policy script sources common.sh (which
+# loads homelab.env), and install_file needs $(run_as_root) +
+# $(INSTALL_FILE_IF_CHANGED) — both in $(BOOTSTRAP_CORE). No need for
+# install-all (all BIN_FILES + router watchdog) to install one file.
+install-dns-warm-policy: $(INSTALL_PATH)/common.sh | $(BOOTSTRAP_CORE)
 	@[ "$(VERBOSE)" -ge 1 ] && echo "📦 Deploying DNS warm policy script..." || true
 	@$(call install_file,$(DNS_WARM_POLICY_SRC),$(DNS_WARM_POLICY_DST),root,root,0755)
 
@@ -116,7 +120,7 @@ dns-warm-uninstall: dns-warm-disable
 dns-warm-create-user: enforce-groups
 	@id -u "$(DNS_WARM_USER)" >/dev/null 2>&1 || { echo "❌ User $(DNS_WARM_USER) creation failed in groups.mk"; exit 1; }
 
-dns-warm-dirs:
+dns-warm-dirs: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		install -d -m 0750 -o "$(DNS_WARM_USER)" -g "$(DNS_WARM_GROUP)" "$(DNS_WARM_STATE_DIR)" && \
 		install -d -m 0755 -o root -g root "$(DOMAINS_DIR)"'
