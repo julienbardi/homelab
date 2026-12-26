@@ -33,7 +33,7 @@
 ensure-default-route: \
 		router-provision-nvram \
 		router-ipv6-converge \
-		homelab-prefix-converge
+		homelab-prefix-converge | $(run_as_root)
 	@set -euo pipefail; \
 	[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Ensuring IPv4 default route via $(LAN_ROUTER)"; \
 	current_gw=$$(ip route show default | awk '/default/ {print $$3}'); \
@@ -146,6 +146,6 @@ ensure-ipv6-default-route:
 	[ "$(VERBOSE)" -lt 1 ] || echo "♻️  IPv6 default route present via $$current_gw6"
 
 .PHONY: homelab-prefix-converge
-homelab-prefix-converge: secrets-ready
+homelab-prefix-converge: secrets-ready | $(run_as_root)
 	@[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Running homelab-prefix-converge..."
 	@$(run_as_root) env HOME="$(ACTUAL_HOME)" REPO_ROOT="$(REPO_ROOT)" NAS_LAN_IFACE="$(NAS_LAN_IFACE)" $(INSTALL_PATH)/homelab-prefix-converge.sh

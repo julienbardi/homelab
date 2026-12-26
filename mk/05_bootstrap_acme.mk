@@ -43,7 +43,7 @@ ACME_VERSION := v3.1.8
 # Ensure ACME_HOME exists (identity directory)
 # ------------------------------------------------------------
 .PHONY: acme-ensure-dirs
-acme-ensure-dirs:
+acme-ensure-dirs: | $(run_as_root)
 	@$(run_as_root) install -d -m 0700 -o $(ROOT_UID) -g $(ROOT_GID) "$(ACME_HOME)"
 
 # ------------------------------------------------------------
@@ -52,7 +52,7 @@ acme-ensure-dirs:
 ACME_SRC := $(HOME)/src/acme.sh
 
 .PHONY: acme-install
-acme-install: acme-ensure-dirs
+acme-install: acme-ensure-dirs | $(run_as_root)
 	@if ! command -v curl >/dev/null 2>&1; then \
 		echo "❌ curl missing — required for ACME bootstrap"; \
 		exit 1; \
@@ -117,7 +117,7 @@ acme-install: acme-ensure-dirs
 # Inject Infomaniak API token (idempotent, secrets-aware)
 # ------------------------------------------------------------
 .PHONY: acme-write-infomaniak-token
-acme-write-infomaniak-token: secrets-ready
+acme-write-infomaniak-token: secrets-ready | $(run_as_root)
 	@$(call WITH_SECRETS, sh -euo pipefail -c '\
 		TOKEN="$${infomaniak_api_token:-}"; \
 		if [ -z "$$TOKEN" ]; then \

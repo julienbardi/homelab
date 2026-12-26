@@ -25,7 +25,7 @@ ifc-status: install-all ensure-ifc-root
 
 # Ensure IFC_ROOT exists with correct ownership and permissions
 .PHONY: ensure-ifc-root
-ensure-ifc-root:
+ensure-ifc-root: | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		install -d -m 0755 -o $(ROOT_UID) -g $(ROOT_GID) "$(IFC_ROOT)"; \
 		install -d -m 0755 -o $(ROOT_UID) -g $(ROOT_GID) "$(IFC_ROOT)/objects"; \

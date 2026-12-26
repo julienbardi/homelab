@@ -100,7 +100,7 @@ update-ct225:
 	$(call update_ct,225,immich)
 
 .PHONY: update-vm106
-update-vm106:
+update-vm106: | $(run_as_root)
 	@set -eu; \
 	vmid=106; \
 	name="debian"; \
@@ -226,7 +226,7 @@ update-linux-fleet-pve: update-linux-guests
 E2SCRUB_TIMER := e2scrub_all.timer
 
 .PHONY: e2scrub-configure
-e2scrub-configure:
+e2scrub-configure: | $(run_as_root)
 	@$(run_as_root) systemctl enable --now $(E2SCRUB_TIMER) || { \
 		echo "❌ Failed to enable $(E2SCRUB_TIMER)"; \
 		exit 1; \
@@ -234,7 +234,7 @@ e2scrub-configure:
 	@echo "✅ $(E2SCRUB_TIMER) enabled (periodic online ext4 scrub)"
 
 .PHONY: verify-e2scrub
-verify-e2scrub:
+verify-e2scrub: | $(run_as_root)
 	@$(run_as_root) systemctl is-enabled --quiet $(E2SCRUB_TIMER) || { \
 		echo "❌ $(E2SCRUB_TIMER) not enabled — ext4 filesystems are never checked"; \
 		echo "Recovery: make e2scrub-configure"; \

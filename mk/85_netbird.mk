@@ -287,7 +287,7 @@ netbird-exitnode-template-verify:
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Template available"
 
 .PHONY: netbird-exitnode-ct-create
-netbird-exitnode-ct-create: netbird-exitnode-template-verify
+netbird-exitnode-ct-create: netbird-exitnode-template-verify | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating NetBird exit-node CT $(NETBIRD_EXIT_CT)..."
 	@if $(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
@@ -312,7 +312,7 @@ netbird-exitnode-ct-create: netbird-exitnode-template-verify
 	@echo "➡️ Next: make netbird-exitnode-install"
 
 .PHONY: netbird-exitnode-ct-verify
-netbird-exitnode-ct-verify:
+netbird-exitnode-ct-verify: | $(run_as_root)
 	@echo "🔍 Verifying NetBird exit-node CT..."
 	@$(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(NETBIRD_EXIT_CT) does not exist"; \
@@ -322,7 +322,7 @@ netbird-exitnode-ct-verify:
 	@echo "✅ CT $(NETBIRD_EXIT_CT) exists"
 
 .PHONY: netbird-exitnode-install
-netbird-exitnode-install: netbird-exitnode-ct-verify
+netbird-exitnode-install: netbird-exitnode-ct-verify | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🐧 Installing NetBird client in CT $(NETBIRD_EXIT_CT)..."
 	@$(run_as_root) pct start $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || true
 	@# Fresh Debian templates ship without curl; install it first.
@@ -350,7 +350,7 @@ netbird-exitnode-install: netbird-exitnode-ct-verify
 # (identity reset, socket wait, profile claim) but inside the CT.
 # The exit-node role itself is enabled afterwards in the dashboard
 # (Peers -> <this peer> -> Exit node); there is no CLI toggle in 0.85.2.
-netbird-exitnode-enroll: netbird-exitnode-ct-verify
+netbird-exitnode-enroll: netbird-exitnode-ct-verify | $(run_as_root)
 	@$(run_as_root) pct start $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || true
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
 			netbird down >/dev/null 2>&1 || true; \
@@ -382,7 +382,7 @@ netbird-exitnode-setup: \
 	netbird-exitnode-enroll
 
 .PHONY: netbird-exitnode-status
-netbird-exitnode-status: netbird-exitnode-ct-verify
+netbird-exitnode-status: netbird-exitnode-ct-verify | $(run_as_root)
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird status || true
 	@echo "ℹ️ Exit-node advertisement is configured manually in the NetBird dashboard; see the enrollment hint."
 

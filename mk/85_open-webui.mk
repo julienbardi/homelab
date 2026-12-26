@@ -59,7 +59,7 @@ open-webui-template-verify:
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Template available"
 
 .PHONY: open-webui-ct-create
-open-webui-ct-create: open-webui-template-verify
+open-webui-ct-create: open-webui-template-verify | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating Open WebUI CT $(OPEN_WEBUI_CT)..."
 	@if $(run_as_root) pct config $(OPEN_WEBUI_CT) >/dev/null 2>&1; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
@@ -83,7 +83,7 @@ open-webui-ct-create: open-webui-template-verify
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(OPEN_WEBUI_CT) ready"
 
 .PHONY: open-webui-ct-verify
-open-webui-ct-verify:
+open-webui-ct-verify: | $(run_as_root)
 	@echo "🔍 Verifying Open WebUI CT..."
 	@$(run_as_root) pct config $(OPEN_WEBUI_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(OPEN_WEBUI_CT) does not exist"; \
@@ -93,7 +93,7 @@ open-webui-ct-verify:
 	@echo "✅ CT $(OPEN_WEBUI_CT) exists"
 
 .PHONY: open-webui-docker-install
-open-webui-docker-install: open-webui-ct-verify
+open-webui-docker-install: open-webui-ct-verify | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🐳 Installing Docker in Open WebUI CT..."
 	@$(run_as_root) pct start $(OPEN_WEBUI_CT) >/dev/null 2>&1 || true
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
@@ -110,7 +110,7 @@ open-webui-docker-install: open-webui-ct-verify
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Docker available"
 
 .PHONY: deploy-open-webui-config
-deploy-open-webui-config: open-webui-docker-install ensure-state-dirs secrets-ready
+deploy-open-webui-config: open-webui-docker-install ensure-state-dirs secrets-ready | $(run_as_root)
 	@$(call require_file,$(OPEN_WEBUI_COMPOSE_TEMPLATE))
 	@$(call require_file,$(OPEN_WEBUI_ENV_TEMPLATE))
 
@@ -174,7 +174,7 @@ deploy-open-webui-config: open-webui-docker-install ensure-state-dirs secrets-re
 	fi
 
 .PHONY: configure-open-webui-ct
-configure-open-webui-ct:
+configure-open-webui-ct: | $(run_as_root)
 	@if ! $(run_as_root) pct config $(OPEN_WEBUI_CT) | grep -q '^onboot: 1$$'; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
 			echo "🔧 Enabling Open WebUI LXC auto-start..."; \
@@ -182,7 +182,7 @@ configure-open-webui-ct:
 	fi
 
 .PHONY: open-webui-deploy
-open-webui-deploy: configure-open-webui-ct deploy-open-webui-config
+open-webui-deploy: configure-open-webui-ct deploy-open-webui-config | $(run_as_root)
 	@if [ -f "$(OPEN_WEBUI_RESTART_STAMP)" ]; then \
 		echo "🚀 Applying Open WebUI stack..."; \
 		if $(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
@@ -198,7 +198,7 @@ open-webui-deploy: configure-open-webui-ct deploy-open-webui-config
 	fi
 
 .PHONY: open-webui-service-verify
-open-webui-service-verify: open-webui-deploy
+open-webui-service-verify: open-webui-deploy | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || \
 		echo "🔍 Verifying Open WebUI service..."
 
@@ -245,7 +245,7 @@ open-webui-service-verify: open-webui-deploy
 		echo "✅ Open WebUI service verified"
 
 .PHONY: open-webui-verify
-open-webui-verify: open-webui-service-verify
+open-webui-verify: open-webui-service-verify | $(run_as_root)
 	@if $(run_as_root) pct config $(OPEN_WEBUI_CT) | grep -q '^onboot: 1$$'; then \
 		echo "✅ Open WebUI auto-start enabled"; \
 	else \
@@ -255,11 +255,11 @@ open-webui-verify: open-webui-service-verify
 	fi
 
 .PHONY: open-webui-status
-open-webui-status:
+open-webui-status: | $(run_as_root)
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- docker ps
 
 .PHONY: open-webui-upgrade
-open-webui-upgrade:
+open-webui-upgrade: | $(run_as_root)
 	@echo "📦 Upgrading Open WebUI..."
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -c '\
 		cd "$(OPEN_WEBUI_REMOTE_DIR)" && \
@@ -268,14 +268,14 @@ open-webui-upgrade:
 	'
 
 .PHONY: open-webui-logs
-open-webui-logs:
+open-webui-logs: | $(run_as_root)
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -c '\
 		cd "$(OPEN_WEBUI_REMOTE_DIR)" && \
 		docker compose logs --tail=50 $(OPEN_WEBUI_CONTAINER) \
 	'
 
 .PHONY: open-webui-follow
-open-webui-follow:
+open-webui-follow: | $(run_as_root)
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -c '\
 		cd "$(OPEN_WEBUI_REMOTE_DIR)" && \
 		docker compose logs -f $(OPEN_WEBUI_CONTAINER) \

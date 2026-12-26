@@ -5,7 +5,7 @@
 # export RUNTIME_DIR := $(STAMP_DIR_ROOT)/runtime
 
 .PHONY: ensure-wg-key-dirs
-ensure-wg-key-dirs:
+ensure-wg-key-dirs: | $(run_as_root)
 	@[ -n "$(WG_ROOT)" ] || { \
 		echo "ERROR: WG_ROOT is empty — contract violation"; \
 		exit 1; \
@@ -247,7 +247,7 @@ wg-list-peers:
 # --------------------------------------------------------------------
 
 .PHONY: wg-render-psks
-wg-render-psks: secrets-ready
+wg-render-psks: secrets-ready | $(run_as_root)
 	@$(call WITH_SECRETS, bash -euo pipefail -c '\
 		PSK_DIR="$(WG_PSK_DIR)"; \
 		$(run_as_root) install -d -m 0700 -o $(ROOT_UID) -g $(ROOT_GID) "$$PSK_DIR"; \
@@ -288,7 +288,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		wg-revoke-check \
 		$(WG_INTERFACE_LIST_STAMP) \
 		wg-subnets router-bootstrap-wg-keys \
-		$(INSTALL_PATH)/wg-generate-configs.sh
+		$(INSTALL_PATH)/wg-generate-configs.sh | $(run_as_root)
 	@ROUTER_OLD_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_OLD_HASH=""; \
 	$(run_as_root) env \
 		RUNTIME_DIR="$(RUNTIME_DIR)" \

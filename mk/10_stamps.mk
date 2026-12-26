@@ -154,7 +154,7 @@ LEGACY_STAMPS := \
 	go-$(GO_MODERN_VERSION).stamp:go-$(GO_MODERN_VERSION)
 
 .PHONY: stamps-migrate
-stamps-migrate: ensure-state-dirs
+stamps-migrate: ensure-state-dirs | $(run_as_root)
 	@set -euo pipefail; \
 	moved=0; \
 	for pair in $(LEGACY_STAMPS); do \
@@ -181,7 +181,7 @@ stamps-migrate: ensure-state-dirs
 	echo "✅ stamps-migrate: $$moved stamp(s) rewritten"
 
 .PHONY: stamps-reset
-stamps-reset:
+stamps-reset: | $(run_as_root)
 	@echo "⚠️ Deleting all stamps under $(STAMP_DIR_ROOT) — every stamped target will reconverge."
 	@$(run_as_root) find "$(STAMP_DIR_ROOT)" -type f -name '*.stamp' -delete
 	@$(run_as_root) find "$(STAMP_DIR_ROOT)" -mindepth 1 -type d -empty -delete
