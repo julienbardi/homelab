@@ -229,7 +229,9 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 # --------------------------------------------------------------------
 # Verification & Status
 # --------------------------------------------------------------------
-dnsdist-validate: deploy-dnsdist-certs
+# Read-only: --check-config only. Cert deployment is a converge step
+# (dnsdist-config / dnsdist-enable), not a validation prerequisite.
+dnsdist-validate: | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Validating dnsdist configuration"; \
 	fi
@@ -271,19 +273,25 @@ check-dnsdist-doh-local: | $(run_as_root)
 # Orchestration umbrella (Acyclic Sequential Extension)
 # --------------------------------------------------------------------
 
-# Extend existing targets sequentially without creating cycles
+# Extend existing targets sequentially without creating cycles.
+# Read-only targets (assert-dnsdist-running, check-dnsdist-doh-local,
+# check-dnsdist-listeners) keep their pure-inspect definitions below;
+# the converge chain lives in dnsdist-converge so inspection never
+# installs packages or enables services.
 dnsdist-systemd-dropin: dnsdist-install
 dnsdist-systemd-caps: dnsdist-systemd-dropin
 dnsdist-config: dnsdist-systemd-caps deploy-dnsdist-certs
-dnsdist-validate: dnsdist-config
-dnsdist-enable: dnsdist-validate
-assert-dnsdist-running: dnsdist-enable dnsdist-config
-check-dnsdist-doh-local: assert-dnsdist-running
+# dnsdist-validate stays pure-inspect (--check-config only); the
+# converge chain deploys config before validating via dnsdist-enable.
+dnsdist-enable: dnsdist-config dnsdist-validate
 install-kdig: check-dnsdist-doh-local
-check-dnsdist-listeners: install-kdig
+
+# Converge chain: install kdig, enable dnsdist, then verify.
+.PHONY: dnsdist-converge
+dnsdist-converge: install-kdig dnsdist-enable assert-dnsdist-running check-dnsdist-doh-local check-dnsdist-listeners
 
 # Master umbrella depends on the final verification and setup leaves
-dnsdist: check-dnsdist-listeners
+dnsdist: dnsdist-converge
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🚀 dnsdist DoH frontend ready"; \
 	fi
@@ -335,6 +343,8 @@ dnsdist-pre-reboot-check: | $(run_as_root)
 		|| { echo "❌ dnsdist not listening on :$(DOH_PORT)"; exit 1; }
 	@echo "✅ dnsdist healthy"
 
+# Read-only: the installed script is a file prerequisite (installed by
+# install-all); this target only executes it, never installs it.
 check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🔍 Checking dnsdist listeners"; \

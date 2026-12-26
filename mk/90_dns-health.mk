@@ -2,11 +2,17 @@
 
 .PHONY: dns-suite dns-health pre-reboot-check
 
-dns-health: dns-suite
-
-dns-suite: deploy-unbound dnsdist-config check-dnsdist-listeners prereqs-ok /usr/local/bin/dns-suite.sh
+# Read-only: runs the installed suite only. Converge the stack first
+# via dns-suite-converge (or homelab-all / service-phase).
+dns-health: /usr/local/bin/dns-suite.sh
 	@$(call verbose_echo,📊 Running full DNS suite)
 	@/usr/local/bin/dns-suite.sh
+
+# Converge chain: deploy unbound + dnsdist, then run the suite.
+.PHONY: dns-suite-converge
+dns-suite-converge: deploy-unbound dnsdist-converge prereqs-ok dns-health
+
+dns-suite: dns-suite-converge
 
 pre-reboot-check: dns-suite dnsdist-pre-reboot-check
 	@echo "✅ DNS stack healthy — safe to reboot"

@@ -239,7 +239,9 @@ deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service deploy-unbo
 enable-unbound: enable-homelab-unbound
 
 .PHONY: verify-internal-dns
-verify-internal-dns: enable-unbound
+# Read-only: no enable-unbound prerequisite. service-phase enables
+# unbound before invoking this target; standalone runs only query it.
+verify-internal-dns:
 	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🔍 Verifying internal DNS"; fi; \
 	if [ "$$(dig +short @127.0.0.1 -p $(UNBOUND_PORT) $(DOMAIN) CNAME)" = "" ]; then \
 		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ internal DNS OK"; fi; \

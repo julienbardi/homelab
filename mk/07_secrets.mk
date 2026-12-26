@@ -305,7 +305,18 @@ secrets-init:
 	rm -f "$(SECRETS_FILE).tmp"; \
 	echo "🟢 secrets.enc.yaml created and encrypted"
 
+.PHONY: fix-age-key-perms
+fix-age-key-perms: | $(run_as_root)
+	@$(run_as_root) sh -eu -c '\
+		key="$(SOPS_AGE_KEY_FILE)"; \
+		[ -f "$$key" ] || { echo "❌ AGE key missing at $$key"; exit 1; }; \
+		chown root:admins "$$key"; \
+		chmod 640 "$$key"; \
+		echo "🛠️ AGE key permissions set to $$(stat -c "%a %U %G" "$$key")"; \
+	'
+
 .PHONY: check-age-key
+# Read-only: reports permission drift and fails; fix via fix-age-key-perms.
 check-age-key: | $(run_as_root)
 	@echo "🔍 Checking system AGE key ($(SOPS_AGE_KEY_FILE))"
 
@@ -317,11 +328,9 @@ check-age-key: | $(run_as_root)
 		fi; \
 		info="$$(stat -c "%a %U %G" "$$key")"; \
 		if [ "$$info" != "640 root admins" ]; then \
-			echo "⚠️ AGE key permissions drifted ($$info ➡️ fixing)"; \
-			chown root:admins "$$key"; \
-			chmod 640 "$$key"; \
-			info="$$(stat -c "%a %U %G" "$$key")"; \
-			echo "🛠️ Permissions set to $$info"; \
+			echo "❌ AGE key permissions drifted ($$info ➡️ expected 640 root admins)"; \
+			echo "   Fix with: sudo make fix-age-key-perms"; \
+			exit 1; \
 		fi; \
 	'
 

@@ -4,9 +4,10 @@
 # Help system (pure, dependency-free)
 # --------------------------------------------------------------------
 
-# Public entrypoint (no forced escalation)
+# Public entrypoint (read-only: renders the installed help file only).
+# Installing the file is a separate converge step: make help-docs-install.
 .PHONY: help
-help: help-docs-install help-render
+help: help-render
 
 # Opportunistic doc install (aligned with 01_common.mk contract)
 .PHONY: help-docs-install
