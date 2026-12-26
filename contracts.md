@@ -54,6 +54,7 @@ Enforcement & evolution:
 - Enforcement coverage declaration
 - Change control & evolution
 - Contract supersession & lifecycle
+- Authorized history rewrite: credential purge (2026-12-26)
 - Versioning & release semantics
 - Contract violation handling & review blocking
 - Drift-aware verification & remediation
@@ -1106,6 +1107,44 @@ Review semantics:
 - Code that requires weakening a contract is invalid by definition
 
 Unjustified contract drift is a contract violation
+-------------------------------------------------------------------------------
+
+-------------------------------------------------------------------------------
+
+CONTRACT: Authorized history rewrite: credential purge (2026-12-26)
+
+-------------------------------------------------------------------------------
+
+This contract authorizes exactly one history rewrite of the authoritative
+repository, under the Repository authority & source of truth contract.
+
+Rules:
+
+- The rewrite MUST remove, from all history, only the following paths:
+    - wireguard-clients/**
+    - scripts/v027/wireguard-clients/**
+    - scripts/Archive/v027/wireguard-clients/**
+    - attic-test.token
+    - archive/attic-test.token
+- The rewrite MUST NOT remove, alter, or rename any other path.
+- The rewrite MUST NOT alter commit messages, authors, or dates.
+- The rewrite MUST be performed on a scratch clone and verified before
+  any force-push to the authoritative repository.
+- Verification MUST demonstrate that no removed path remains reachable
+  from any ref and that the current tree is unchanged apart from this
+  contract amendment.
+- After the force-push, all local clones MUST be re-cloned or reset to
+  the rewritten history; stale clones MUST NOT be treated as authoritative.
+- No further history rewrite is authorized by this contract.
+
+Rationale:
+
+- WireGuard private keys and a test token were committed to a public
+  repository in 2025 and deleted from the tree but remained reachable
+  in history. The keys are no longer live on any interface.
+- Removal from history is the only remediation for material already
+  published; rotation alone cannot retract published blobs.
+
 -------------------------------------------------------------------------------
 
 -------------------------------------------------------------------------------
