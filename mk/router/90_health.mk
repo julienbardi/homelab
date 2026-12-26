@@ -8,6 +8,9 @@
 TMP_ROUTER_HEALTH ?= $(RUNTIME_DIR)/.router_health
 TMP_ROUTER_HEALTH_STRICT ?= $(RUNTIME_DIR)/.router_health_strict
 
+# Converge+inspect umbrella: bootstraps router primitives (mutating)
+# then inspects. Not a pure-inspect target — see EXCLUDED in
+# scripts/check-read-only.py. The pure probe is router-health-probe.
 .PHONY: router-health
 router-health: router-ssh-check router-bootstrap-primitives
 	@echo
