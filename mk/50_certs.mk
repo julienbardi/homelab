@@ -124,6 +124,7 @@ install-helpers: $(INSTALL_PATH)/common.sh \
 	$(INSTALL_FILE_IF_CHANGED) \
 	$(CERTS_DEPLOY) \
 	$(INSTALL_PATH)/deploy_dsm.sh \
+	$(INSTALL_PATH)/dsm-cert-probe.sh \
 	$(INSTALL_PATH)/deploy_qnap.sh
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🛠️ Helpers verified and synced"; \
@@ -239,6 +240,13 @@ deploy-dsm: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) $(INSTALL_PATH)/deploy_dsm.sh
 
 deploy-diskstation: deploy-dsm
 	@true
+
+# Read-only DSM certificate inventory probe (issue #28 evidence gathering).
+# Logs in and calls SYNO.Core.Certificate.Cert method=list only — no
+# mutating API calls. Prints every field DSM returns per certificate so
+# a content-matching fix can be designed from observed output.
+dsm-cert-probe: $(STAMP_SOPS) $(INSTALL_PATH)/dsm-cert-probe.sh
+	@$(call WITH_SECRETS, $(INSTALL_PATH)/dsm-cert-probe.sh "$(LAN_SYNOLOGY)" "$$DSM_USER" "" "$(SSL_CANONICAL_DIR)")
 
 # implemented in mk/56_ac86u-certs.mk
 
