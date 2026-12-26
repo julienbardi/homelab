@@ -3,7 +3,7 @@
 # ============================================================
 
 .PHONY: enforce-groups
-enforce-groups:
+enforce-groups: | $(run_as_root)
 	@# Ensure admin groups exist (non-system)
 	@for g in $(ADMIN_GROUPS); do \
 		getent group "$$g" >/dev/null || { \

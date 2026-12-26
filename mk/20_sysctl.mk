@@ -87,7 +87,7 @@ ensure-accept-ra:
 	fi; \
 	echo "✅ net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2 - IPv6 default route will be accepted from router RA."; \
 
-install-homelab-sysctl: set-ipv6-token
+install-homelab-sysctl: set-ipv6-token | $(run_as_root)
 	@set -eu; \
 	if [ "$(VERBOSE)" -ge 1 ]; then echo "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; fi; \
 	tmpfile=$$(mktemp); \
@@ -112,7 +112,7 @@ install-homelab-sysctl: set-ipv6-token
 	$(run_as_root) $(SYSCTL_BIN) -p "$(SYSCTL_DST)" >/dev/null; \
 	echo "✨ Convergence verified: NAS IPv6 address is $(NAS_LAN_IP6)/64 (RA-independent)";
 
-rotate-ipv6-secrets: install-homelab-sysctl
+rotate-ipv6-secrets: install-homelab-sysctl | $(run_as_root)
 	@echo "🔄 Scrambling IPv6 identity (RFC 7217)..."
 	@set -eu; \
 	$(run_as_root) sh -e -c '\

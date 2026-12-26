@@ -58,7 +58,7 @@ prereqs-dns-warm-verify:
 	}
 
 # Install missing tools for dns-warm after core prereqs complete
-prereqs-dns-warm-install: prereqs-ok
+prereqs-dns-warm-install: prereqs-ok | $(run_as_root)
 	@if ! command -v funzip >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1 || [ ! -f /usr/include/ares.h ]; then \
 		$(call apt_install, funzip, unzip, libc-ares-dev); \
 	fi
@@ -79,10 +79,10 @@ dns-warm-install: \
     dns-warm-install-systemd \
     dns-warm-enable
 
-dns-warm-status:
+dns-warm-status: | $(run_as_root)
 	@$(run_as_root) sh -c 'systemctl status "$(TIMER)" --no-pager || true; systemctl status "$(SERVICE)" --no-pager || true'
 
-dns-warm-enable: dns-warm-install-systemd
+dns-warm-enable: dns-warm-install-systemd | $(run_as_root)
 	@$(run_as_root) sh -c ' \
 		if ! systemctl is-enabled --quiet "$(TIMER)" || ! systemctl is-active --quiet "$(TIMER)"; then \
 			echo "⚙️ Enabling and starting dns-warm timer..."; \
@@ -93,17 +93,17 @@ dns-warm-enable: dns-warm-install-systemd
 		fi \
 	'
 
-dns-warm-disable:
+dns-warm-disable: | $(run_as_root)
 	@echo "Disabling dns-warm timer..."
 	-@$(run_as_root) sh -c 'systemctl disable --now "$(TIMER)" && systemctl stop "$(SERVICE)"'
 
-dns-warm-start:
+dns-warm-start: | $(run_as_root)
 	@$(run_as_root) systemctl start "$(SERVICE)"
 
-dns-warm-stop:
+dns-warm-stop: | $(run_as_root)
 	@$(run_as_root) systemctl stop "$(SERVICE)"
 
-dns-warm-uninstall: dns-warm-disable
+dns-warm-uninstall: dns-warm-disable | $(run_as_root)
 	@echo "Removing dns-warm components..."
 	@$(run_as_root) sh -c ' \
 		rm -f "$(SERVICE_PATH)" "$(TIMER_PATH)" "$(ROTATE_SCRIPT_PATH)" "$(DNS_WARM_POLICY_DST)" "$(DNS_WARM_ASYNC_BIN)" && \
@@ -125,7 +125,7 @@ dns-warm-dirs: | $(run_as_root)
 		install -d -m 0750 -o "$(DNS_WARM_USER)" -g "$(DNS_WARM_GROUP)" "$(DNS_WARM_STATE_DIR)" && \
 		install -d -m 0755 -o root -g root "$(DOMAINS_DIR)"'
 
-dns-warm-install-systemd: $(ROTATE_SCRIPT_PATH) dns-warm-async-install
+dns-warm-install-systemd: $(ROTATE_SCRIPT_PATH) dns-warm-async-install | $(run_as_root)
 	@[ "$(VERBOSE)" -ge 1 ] && echo "📦 Checking systemd service and timer..." || true
 	@$(run_as_root) sh -c '\
 		mkdir -p "$(SYSTEMD_DIR)" && \
@@ -164,10 +164,10 @@ $(DNS_WARM_ASYNC_BIN): $(DNS_WARM_ASYNC_SRC) prereqs-ok
 
 dns-warm-async: $(DNS_WARM_ASYNC_BIN)
 
-dns-warm-async-install: $(DNS_WARM_ASYNC_BIN)
+dns-warm-async-install: $(DNS_WARM_ASYNC_BIN) | $(run_as_root)
 	@$(run_as_root) chmod 0755 "$(DNS_WARM_ASYNC_BIN)"
 
-dns-warm-health:
+dns-warm-health: | $(run_as_root)
 	@echo "🔍 DNS-warm Health"
 	@echo
 

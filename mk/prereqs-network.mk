@@ -63,7 +63,7 @@ prereqs-tailscale-repo-verify: | ensure-host-default-route
 	if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ Tailscale repo hygiene check passed"; fi
 
 .PHONY: ensure-bootstrap-dns
-ensure-bootstrap-dns:
+ensure-bootstrap-dns: | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Checking bootstrap DNS..."; fi; \
 	set -euo pipefail; \
 	ready=0; \

@@ -71,7 +71,7 @@ $(INSTALL_PATH)/common.sh: $(COMMON_SRC) homelab-env | $(BOOTSTRAP_CORE)
 install-all: assert-sanity $(BOOTSTRAP_FILES) $(OTHER_SBIN_FILES) $(BIN_FILES) install-router-prefix-watchdog $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📦 Homelab bootstrap complete."; fi
 
-uninstall-all:
+uninstall-all: | $(run_as_root)
 	@echo "🗑️  Uninstalling all homelab scripts..."
 	-@$(run_as_root) rm -f $(BIN_FILES) $(OTHER_SBIN_FILES) $(BOOTSTRAP_FILES) || true
 

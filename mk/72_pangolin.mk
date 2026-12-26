@@ -9,7 +9,7 @@ PANGOLIN_SERVICE_SRC := $(REPO_ROOT)/config/systemd/pangolin-site-agent.service
 
 .PHONY: pangolin-install pangolin-enable pangolin-status pangolin-health pangolin-node-check
 
-pangolin-install: pangolin-node-check
+pangolin-install: pangolin-node-check | $(run_as_root)
 	@$(call verbose_echo,📦 Installing Pangolin Site Agent...)
 	@$(run_as_root) sh -c 'mkdir -p $(PANGOLIN_DIR) && chmod 700 $(PANGOLIN_DIR)'
 
@@ -34,16 +34,16 @@ pangolin-install: pangolin-node-check
 	@$(run_as_root) systemctl daemon-reload
 	@echo "✅ Pangolin install complete"
 
-pangolin-enable: pangolin-install
+pangolin-enable: pangolin-install | $(run_as_root)
 	@$(call verbose_echo,🚀 Enabling Pangolin Site Agent...)
 	@$(run_as_root) systemctl enable --now pangolin-site-agent.service
 	@$(run_as_root) systemctl is-active --quiet pangolin-site-agent.service && \
 		echo "   ✅ Agent active" || echo "   ❌ Agent not running"
 
-pangolin-status:
+pangolin-status: | $(run_as_root)
 	@$(run_as_root) systemctl status pangolin-site-agent.service --no-pager || true
 
-pangolin-health:
+pangolin-health: | $(run_as_root)
 	@echo "🔍 Pangolin Agent Health"
 	@if $(run_as_root) systemctl is-active --quiet pangolin-site-agent.service; then \
 		echo "   ✅ Service active"; \
@@ -51,7 +51,7 @@ pangolin-health:
 		echo "   ❌ Service inactive"; \
 	fi
 
-pangolin-node-check:
+pangolin-node-check: | $(run_as_root)
 	@if ! $(run_as_root) systemctl status pangolin-node.service >/dev/null 2>&1; then \
 		echo "❌ Pangolin Node Agent not detected."; \
 		echo "➡️ You must install the Pangolin Node first:"; \

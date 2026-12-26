@@ -9,7 +9,7 @@ STAMP_KDIG := $(call STAMP_PATH_FROM_KEY,kdig)
 
 .PHONY: install-kdig remove-kdig verify-kdig
 
-install-kdig: ensure-state-dirs
+install-kdig: ensure-state-dirs | $(run_as_root)
 	@set -euo pipefail; \
 	if [ -f "$(STAMP_KDIG)" ] && [ ! -L "$(STAMP_KDIG)" ] && dpkg -s knot-dnsutils >/dev/null 2>&1; then \
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' knot-dnsutils 2>/dev/null || echo "")"; \

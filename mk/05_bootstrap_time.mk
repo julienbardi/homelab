@@ -6,7 +6,7 @@
 TIMEZONE ?= Europe/Zurich
 
 .PHONY: time-bootstrap
-time-bootstrap:
+time-bootstrap: | $(run_as_root)
 	@set -euo pipefail; \
 	CURRENT_TZ="$$(timedatectl show --property=Timezone --value)"; \
 	if [ "$$CURRENT_TZ" != "$(TIMEZONE)" ]; then \

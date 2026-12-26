@@ -36,7 +36,7 @@ PROMETHEUS_DATA_DIR := /tank/prometheus
 
 .PHONY: prometheus-dirs
 
-prometheus-dirs:
+prometheus-dirs: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 	install -d \
 		-o "$(PROMETHEUS_USER)" \
@@ -64,7 +64,7 @@ prometheus: \
 	$(PROMETHEUS_UNIT_SHADOW) \
 	$(PROMETHEUS_CONFIG_SHADOW) \
 	prometheus-enable \
-	prometheus-restart
+	prometheus-restart | $(run_as_root)
 	@if $(run_as_root) systemctl is-active --quiet $(PROMETHEUS_SERVICE); then \
 		echo "📊 Prometheus UI reachable at: http://$(PROMETHEUS_ADDR)"; \
 		echo "🚀 Prometheus observability ready"; \
@@ -76,7 +76,7 @@ prometheus: \
 # --------------------------------------------------------------------
 # Installation (Gated by binary existence to bypass apt completely)
 # --------------------------------------------------------------------
-prometheus-install: | ensure-host-default-route
+prometheus-install: | ensure-host-default-route $(run_as_root)
 	@if ! command -v prometheus >/dev/null 2>&1; then \
 		echo "📦 Installing Prometheus via package toolchain..."; \
 		$(call apt_update_if_needed); \
@@ -136,7 +136,7 @@ $(PROMETHEUS_CONFIG_SHADOW): $(PROMETHEUS_CONFIG_SRC) install-all | prometheus-i
 # --------------------------------------------------------------------
 # Enable and State Management
 # --------------------------------------------------------------------
-prometheus-enable: $(PROMETHEUS_UNIT_SHADOW) prometheus-dirs
+prometheus-enable: $(PROMETHEUS_UNIT_SHADOW) prometheus-dirs | $(run_as_root)
 	@if ! $(run_as_root) systemctl is-enabled --quiet $(PROMETHEUS_SERVICE) 2>/dev/null; then \
 		echo "⚙️ Enabling Prometheus service"; \
 		$(run_as_root) systemctl enable $(PROMETHEUS_SERVICE); \
@@ -145,7 +145,7 @@ prometheus-enable: $(PROMETHEUS_UNIT_SHADOW) prometheus-dirs
 # --------------------------------------------------------------------
 # Service Recycles (Strictly Conditional on Flags)
 # --------------------------------------------------------------------
-prometheus-restart: prometheus-dirs
+prometheus-restart: prometheus-dirs | $(run_as_root)
 	@NEED_RELOAD=0; NEED_RESTART=0; \
 	UNIT_STAMP=""; CONFIG_STAMP=""; \
 	if mv "$(PROMETHEUS_UNIT_CHANGED_STAMP)" \
@@ -179,5 +179,5 @@ prometheus-restart: prometheus-dirs
 # --------------------------------------------------------------------
 # Status Helper
 # --------------------------------------------------------------------
-prometheus-status:
+prometheus-status: | $(run_as_root)
 	@$(run_as_root) systemctl status $(PROMETHEUS_SERVICE) --no-pager

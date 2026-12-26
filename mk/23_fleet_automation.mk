@@ -59,7 +59,7 @@ fleet-automaint-install: ensure-state-dirs $(BOOTSTRAP_CORE)
 	$(run_as_root) systemctl disable --now homelab-fleet-reboot.service 2>/dev/null || true; \
 	echo "✅ fleet automation installed (update weekly Sun 04:30, reboot opt-in)"
 
-fleet-automaint-uninstall:
+fleet-automaint-uninstall: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		systemctl disable --now homelab-fleet-update.timer homelab-fleet-reboot.timer \
 			homelab-fleet-update.service homelab-fleet-reboot.service 2>/dev/null || true; \
@@ -69,7 +69,7 @@ fleet-automaint-uninstall:
 	@echo "✅ fleet automation uninstalled (opt-in flag preserved: $(FLEET_REBOOT_OPTIN_FILE))"
 
 # Opt-in: the ONLY way an automatic reboot can ever happen.
-fleet-reboot-optin:
+fleet-reboot-optin: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		mkdir -p /etc/homelab; \
 		touch "$(FLEET_REBOOT_OPTIN_FILE)"; \
@@ -79,7 +79,7 @@ fleet-reboot-optin:
 	@echo "   only within the reboot window (monthly, Sunday 04:45),"
 	@echo "   and only after fleet-update converged successfully."
 
-fleet-reboot-optout:
+fleet-reboot-optout: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		rm -f "$(FLEET_REBOOT_OPTIN_FILE)"; \
 		systemctl stop homelab-fleet-reboot.timer 2>/dev/null || true'
@@ -88,7 +88,7 @@ fleet-reboot-optout:
 fleet-reboot-install: fleet-automaint-install
 
 # Manual controlled reboot path (also what the opt-in timer calls).
-reboot-if-required:
+reboot-if-required: | $(run_as_root)
 	@if [ ! -f /var/run/reboot-required ]; then \
 		echo "✅ No reboot required"; \
 		exit 0; \
@@ -104,7 +104,7 @@ reboot-if-required:
 
 # HC-005: fleet automation must be present and armed.
 .PHONY: verify-fleet-automaint
-verify-fleet-automaint:
+verify-fleet-automaint: | $(run_as_root)
 	@$(run_as_root) systemctl is-enabled --quiet homelab-fleet-update.timer || { \
 		echo "❌ homelab-fleet-update.timer not enabled — fleet never updates automatically"; \
 		echo "Recovery: make fleet-automaint-install"; \
