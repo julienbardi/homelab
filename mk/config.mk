@@ -186,6 +186,12 @@ export SSL_CANONICAL_DIR
 # ------------------------------------------------------------
 
 # Canonical certificate lineages
+# NOTE: acme.sh assigns the bare $(DOMAIN) directory to the FIRST
+# lineage issued for a domain and key-type-suffixed directories
+# (_ecc, _rsa) to subsequent ones. scripts/acme-issue.sh therefore
+# issues RSA first so RSA claims $(DOMAIN) and ECC claims
+# $(DOMAIN)_ecc. Do not reorder issuance or rename these paths
+# without re-verifying `acme.sh --list` (see issue #27).
 ACME_LINEAGE_RSA := $(ACME_HOME)/$(DOMAIN)
 ACME_LINEAGE_ECC := $(ACME_HOME)/$(DOMAIN)_ecc
 
