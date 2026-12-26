@@ -9,8 +9,41 @@
 > - Converge targets are idempotent; destructive targets are never implicit.
 > - `FORCE=1` is required only where runtime drift reconciliation mutates state.
 
+## Inspect / compile / deploy / verify workflows
+
+Four distinct phases. Keep them separate: an inspect or verify target
+must never regenerate, install, or restart anything — it reports drift
+and fails loudly with a `Fix:` line naming the converge target to run.
+This is enforced by `make check-read-only` (in `lint-fast` / `lint-ci`):
+every `status-*` / `verify-*` / `check-*` / `assert-*` / `*-health`
+target is classified in `scripts/check-read-only.py`, and the gate
+fails if a read-only target's recipe or prerequisite closure mutates
+state. Two documented write-probe exceptions exist
+(`verify-root-rw`, `verify-var-log-rw` — they create and remove a
+single test file to prove writability).
+
+| Phase | Meaning | Examples |
+| ----- | ------- | -------- |
+| **Inspect** | Read-only observation of live state. No writes, no installs, no service actions. | `make status`, `make status-kernel`, `make help`, `make sysctl-inspect`, `make deps-updates` |
+| **Compile** | Render artifacts from repo intent (TSVs, templates) into generated output. No install, no service action. | `make wg-generate`, `make jellyfin-compose-render`, `make ssh-config` |
+| **Deploy** | Install compiled artifacts and converge services. Idempotent; may restart/reload. | `make wg-install-router`, `make deploy-unbound`, `make dnsdist-converge`, `make dns-suite-converge`, `make help-docs-install` |
+| **Verify** | Read-only assertion that deployed state matches intent. Fails loudly with a `Fix:` line; never remediates. | `make verify-internal-dns`, `make verify-ipv6-invariants`, `make dns-health`, `make check-age-key` |
+
+Rules of thumb:
+
+- Run **inspect** freely, any time, including during incidents.
+- Run **verify** after a deploy (or as part of `homelab-all` /
+  `service-phase`, which order deploy before verify). A verify failure
+  is a report, not a repair — run the named `Fix:` target yourself.
+- Run **compile** before **deploy** when the artifact is generated
+  (e.g. `make wg-generate && make wg-install-router`).
+- Umbrellas that both converge and inspect (e.g. `homelab-all`,
+  `dns-suite`, `router-health`) are deploy-phase entrypoints, not
+  inspect targets — do not use them as diagnostics.
+
 ## 📑 Table of Contents
 
+- [Inspect / compile / deploy / verify workflows](#inspect--compile--deploy--verify-workflows)
 - [Core orchestration](#core-orchestration)
 - [Host sanity & recovery (HC-001…HC-004)](#host-sanity--recovery-hc-001hc-004)
 - [Prerequisites & dependencies](#prerequisites--dependencies)
@@ -39,7 +72,8 @@
 
 | Target | Purpose |
 | ------ | ------- |
-| `make help` | Render this documentation (`docs/help.md` → `$DOCS_DIR`) |
+- `make help` | Render this documentation (read-only; renders the installed `$DOCS_DIR/help.md`) |
+- `make help-docs-install` | Converge: install `docs/help.md` into `$DOCS_DIR` (run once before `make help`) |
 | `make bootstrap` | Zero-state → functional identity: sanity, time, security, ACME dirs, apt-proxy, sops, known hosts, secrets |
 | `make homelab-all` / `make all` | Full steady-state converge: lint → host-sanity → router-health → IPv6 invariants → apt-proxy → docker prune |
 | `make sanity` | Validate DAG variables and core invariants (maps to `assert-sanity`) |
@@ -65,7 +99,7 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 | `verify-lvm-headroom` (HC-006) | `pve` VG has ≥2 GB free (fail) / ≥4 GB (warn) so e2scrub snapshots can be created |
 | `verify-root-space` | Root FS usage < 80% (warn) / < 90% (fail) |
 
-- `make host-sanity` — run all checks (read-only except write-probe touch files)
+- `make host-sanity` — run all checks (read-only except the two documented write-probe exceptions `verify-root-rw` / `verify-var-log-rw`)
 - `make repair-host-after-ro-root` — Recovery for RO-root: remount rw + restart pve-cluster/pvestatd/pveproxy/containerd/docker
 - `make e2scrub-configure` — Converge `e2scrub_all.timer` (needs ~2 GB free extents in `pve` VG for snapshot checks)
   - e2scrub snapshot creation silently no-ops when the VG is fully allocated (VFree=0). If `verify-lvm-headroom` fails: the stock `pve/data` thin pool usually over-allocates the VG. With zero thin volumes (`lvs -a pve` shows no `vm-*` disks), reclaim via `sudo lvremove -y pve/data && sudo lvcreate --thin -L 16G --poolmetadatasize 512M -Zn -c 64k --thinpool data pve`. Thin pools cannot be shrunk in place.
@@ -172,7 +206,7 @@ Deployment:
 The router is runtime-only; all config generation happens on the NAS/PVE host.
 
 - `make router-ssh-check` — Non-interactive SSH access (port 2222)
-- `make router-health` — Read-only health: WAN HTTPS blocked, wgs1, UDP 51819, per-peer fail-closed forwarding, **Caddy retired**, IPv6 per-peer model
+- `make router-health` — Converge+inspect umbrella (not pure inspect): bootstraps router primitives, then probes WAN HTTPS blocked, wgs1, UDP 51819, per-peer fail-closed forwarding, **Caddy retired**, IPv6 per-peer model
 - `make router-health-strict` — Hard security invariants
 - `make router-bootstrap` — Minimal control plane (SSH, helpers, DDNS, firewall hooks) — never exposes services
 - `make router-firewall` / `router-firewall-install` / `router-firewall-started` / `router-firewall-hardened` / `router-firewall-audit`
@@ -262,10 +296,11 @@ Verification:
 Unbound (recursive resolver on PVE/NAS):
 - `make enable-unbound` / `deploy-unbound` / `deploy-unbound-config` / `deploy-unbound-local-internal`
 - `make unbound-health` / `verify-internal-dns`
-- `make dns-health` / `dns-suite` — DNS validation suite
+- `make dns-health` — Read-only DNS validation suite (runs the installed `dns-suite.sh` only)
+- `make dns-suite` — Converge+verify umbrella: `deploy-unbound` → `dnsdist-converge` → `dns-health`
 - `make install-dns-health`
 
-dnsdist (DoH frontend): `make dnsdist` / `dnsdist-install` / `dnsdist-enable` / `dnsdist-validate` / `deploy-dnsdist-certs`
+dnsdist (DoH frontend): `make dnsdist` / `dnsdist-install` / `dnsdist-enable` / `dnsdist-validate` / `deploy-dnsdist-certs` (`dnsdist-converge` installs kdig, enables, then asserts + checks)
 
 dns-warm (prefetch subsystem):
 - `dns-warm-install` / `dns-warm-enable` / `dns-warm-disable` / `dns-warm-start` / `dns-warm-stop` / `dns-warm-status` / `dns-warm-health` / `dns-warm-uninstall` / `dns-warm-now`
