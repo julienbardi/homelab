@@ -71,7 +71,7 @@ show_status() {
     if [[ -s wireguard/output/peer-map.tsv ]]; then
         column -t -s$'\t' wireguard/output/peer-map.tsv | sed 's/^/  /'
     else
-        printf '  %s(no peer-map generated yet — run option 7)%s\n' "$DIM" "$NC"
+        printf '  %s(no peer-map generated yet — run option 8)%s\n' "$DIM" "$NC"
     fi
     printf '\n%sRevoked keys:%s\n' "$BOLD" "$NC"
     if [[ -f wireguard/revoked-pubkeys.txt ]]; then
@@ -163,6 +163,30 @@ act_revoke() {
     fi
 }
 
+act_rotate() {
+    printf '\n%sRotate a peer keypair + PSK (peer stays enrolled, same tunnel IP)%s\n' "$BOLD" "$NC"
+    ask_peer || return
+    local peer="$PEER_SELECTED" reason pubkey=""
+    read -r -p "Reason (optional, recorded in the blocklist): " reason
+    if [[ ! -f "wireguard/keys/clients/${peer}.key" ]]; then
+        printf '%sBYOK peer: paste the client-generated new public key.%s\n' "$DIM" "$NC"
+        read -r -p "New public key (44-char base64): " pubkey
+        [[ -n "$pubkey" ]] || { abort_msg; return; }
+    fi
+    confirm "Rotate '$peer'? The old key is blocked forever." || { abort_msg; return; }
+    if [[ -n "$pubkey" ]]; then
+        if [[ -n "$reason" ]]; then
+            delegate wg-rotate-peer NAME="$peer" PUBKEY="$pubkey" REASON="$reason"
+        else
+            delegate wg-rotate-peer NAME="$peer" PUBKEY="$pubkey"
+        fi
+    elif [[ -n "$reason" ]]; then
+        delegate wg-rotate-peer NAME="$peer" REASON="$reason"
+    else
+        delegate wg-rotate-peer NAME="$peer"
+    fi
+}
+
 act_revoke_list() {
     if [[ -f wireguard/revoked-pubkeys.txt ]]; then
         printf '\n%sRevocation blocklist:%s\n' "$BOLD" "$NC"
@@ -178,7 +202,7 @@ act_show_conf() {
         mapfile -t confs < <(find wireguard/output/clients -maxdepth 1 -name '*.conf' -printf '%f\n' | sort)
     fi
     if [[ ${#confs[@]} -eq 0 ]]; then
-        printf '\n  %s(no client configs — run option 7 first)%s\n' "$DIM" "$NC"
+        printf '\n  %s(no client configs — run option 8 first)%s\n' "$DIM" "$NC"
         return
     fi
     printf '\n%sGenerated client configs:%s\n' "$BOLD" "$NC"
@@ -220,6 +244,7 @@ act_help() {
     wg-add-peer         server-generated keypair + PSK in SOPS
     wg-add-peer-pubkey  BYOK: client-supplied public key + PSK in SOPS
     wg-revoke-peer      fingerprint into revoked-pubkeys.txt, shred, de-enroll
+    wg-rotate-peer      fresh keypair + PSK, old key blocked, TSV row kept
     wg-revoke-check     fail wg-generate if an active key is revoked
     wg-list-peers       roster from clients.tsv
     wg-generate         regenerate configs, peer-map, firewall inputs
@@ -228,7 +253,7 @@ act_help() {
   Onboarding a new machine:
     1. Enroll the peer (option 3; BYOK via option 4 if the client made
        its own keypair).
-    2. Generate configs (option 7).
+    2. Generate configs (option 8).
     3. Option 2 shows the client config / renders a scannable QR:
        - Windows/macOS/Android/iPhone: official WireGuard app -> import
          tunnel (or scan the QR).
@@ -254,9 +279,10 @@ MENU_ITEMS=(
     "3" "Enroll peer (server-generated keypair)"
     "4" "Enroll peer (BYOK — client provides public key)"
     "5" "Revoke peer (permanent)"
-    "6" "Show revocation list"
-    "7" "Generate configs (wg-generate)"
-    "8" "Deploy & converge (wg-up)"
+    "6" "Rotate peer keypair + PSK"
+    "7" "Show revocation list"
+    "8" "Generate configs (wg-generate)"
+    "9" "Deploy & converge (wg-up)"
     "h" "Help"
     "q" "Quit"
 )
@@ -287,9 +313,10 @@ while true; do
         3) act_add ;;
         4) act_add_byok ;;
         5) act_revoke ;;
-        6) act_revoke_list ;;
-        7) delegate wg-generate ;;
-        8) delegate wg-up ;;
+        6) act_rotate ;;
+        7) act_revoke_list ;;
+        8) delegate wg-generate ;;
+        9) delegate wg-up ;;
         h|H) act_help ;;
         q|Q) printf '%sBye.%s\n' "$GREEN" "$NC"; exit 0 ;;
         *) printf '%sUnknown option.%s\n' "$RED" "$NC"; sleep 1 ;;
