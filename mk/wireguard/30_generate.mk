@@ -141,6 +141,22 @@ wg-revoke-peer:
 	echo "➡️ Next: make wg-generate && deploy — the peer disappears from peer-map/server configs"
 
 # --------------------------------------------------------------------
+# Rotate a peer's keypair + PSK in place: the clients.tsv row (iface,
+# mode, lan) is preserved, so the hash-derived tunnel IP is unchanged.
+# The OLD public key is fingerprinted into revoked-pubkeys.txt (same
+# blocklist as wg-revoke-peer), so the old key can never be re-enrolled
+# or re-activated. Server-generated peers get a fresh local keypair;
+# BYOK peers rotate by supplying the client's new PUBKEY.
+# Usage: make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]
+# --------------------------------------------------------------------
+
+.PHONY: wg-rotate-peer
+wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh
+	@set -euo pipefail; \
+	[ -n "$(NAME)" ] || { echo "usage: make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]"; exit 1; }; \
+	$(call WITH_SECRETS, env NAME="$(NAME)" PUBKEY="$(PUBKEY)" REASON="$(REASON)" WG_ROOT="$(WG_ROOT)" SECRETS_FILE="$(SECRETS_FILE)" SOPS_BIN="$(SOPS_BIN)" SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" $(INSTALL_PATH)/wg-rotate-peer.sh)
+
+# --------------------------------------------------------------------
 # List revoked public keys
 # --------------------------------------------------------------------
 
