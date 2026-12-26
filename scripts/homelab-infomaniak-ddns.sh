@@ -171,6 +171,10 @@ update_record() {
                 log "SUCCESS: $fqdn $family -> $current_ip ($status)"
             else
                 log "ERROR: DynDNS update reported $status but authoritative DNS still serves ${published:-<none>} for $fqdn $family (expected $current_ip)"
+                # Log the full reply (status + the address the server
+                # believes is current) — it contains no secrets and is
+                # the only evidence of what the endpoint thinks it did.
+                log "RESPONSE=$response"
                 return 1
             fi
             ;;

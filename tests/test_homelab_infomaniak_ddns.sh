@@ -158,6 +158,7 @@ rc=$?
 check "nochg-stale: exit 1" test $rc -eq 1
 check "nochg-stale: no state file" file_absent "$WORK/state/ddns-ipv6.last"
 check "nochg-stale: error logged" grep_q 'authoritative DNS still serves' "$WORK/out.log"
+check "nochg-stale: full endpoint response logged" grep_q 'RESPONSE=nochg' "$WORK/out.log"
 
 # --- Scenario 4: nochg and zone now matches ----------------------------
 printf 'bardi.ch A 82.136.102.212\nbardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone4"
