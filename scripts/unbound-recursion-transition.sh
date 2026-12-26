@@ -7,14 +7,14 @@ set -euo pipefail
 # config/unbound/unbound.conf) as a boot-time fallback. This script
 # transitions it to full iterative recursion once the network is up:
 #
-#   1. If forwarding is already off, exit 0 (idempotent no-op).
-#   2. Disable forwarding via unbound-control forward_off.
+#   1. If the root forward zone is already removed, exit 0 (idempotent).
+#   2. Remove the root forward zone via unbound-control forward_remove.
 #   3. Verify local recursion: cloudflare.com must resolve with RRSIG
 #      and the AD flag, and dnssec-failed.org must return SERVFAIL
 #      (proves DNSSEC enforcement, not just "some resolver answered").
-#   4. On any verification failure, restore forwarding (forward_on)
-#      and exit non-zero. An EXIT trap restores forwarding if the
-#      script is interrupted before verification passes.
+#   4. On any verification failure, restore the forward zone from the
+#      config (forward_add) and exit non-zero. An EXIT trap restores
+#      it if the script is interrupted before verification passes.
 #
 # Forwarding is never disabled without a verified recursive path, and
 # Unbound is never restarted by this script: the forward-zone stays in
@@ -49,9 +49,9 @@ committed=0
 
 restore_forwarding() {
   if [[ "$forwarding_disabled_by_us" == "1" && "$committed" == "0" ]]; then
-    log "restoring forwarding (forward_on)"
-    if ! "$UNBOUND_CONTROL" -c "$UNBOUND_CONF" forward_on; then
-      log "ERROR: forward_on failed; forwarding may remain disabled"
+    log "restoring forward zone from $UNBOUND_CONF"
+    if ! "$UNBOUND_CONTROL" -c "$UNBOUND_CONF" forward_add . "${FORWARD_ADDRS[@]}"; then
+      log "ERROR: forward_add failed; forward zone may remain removed"
       return 1
     fi
     forwarding_disabled_by_us=0
@@ -60,20 +60,28 @@ restore_forwarding() {
 }
 trap restore_forwarding EXIT
 
-# 1. Idempotency guard: forwarding already off -> nothing to do.
+# Restore addresses come from the config itself, so rollback matches
+# the configured forward-zone exactly (no duplicated address list).
+mapfile -t FORWARD_ADDRS < <(awk '/^[[:space:]]*forward-addr:/ {print $2}' "$UNBOUND_CONF")
+if [[ "${#FORWARD_ADDRS[@]}" -eq 0 ]]; then
+  log "ERROR: no forward-addr entries in $UNBOUND_CONF; refusing to touch forwarding"
+  exit 1
+fi
+
+# 1. Idempotency guard: root forward zone already removed -> nothing to do.
 if ! forwards="$("$UNBOUND_CONTROL" -c "$UNBOUND_CONF" list_forwards 2>&1)"; then
   log "ERROR: unbound-control list_forwards failed; leaving forwarding untouched"
   exit 1
 fi
-if ! printf '%s\n' "$forwards" | grep -q '^forward-addr:'; then
-  log "forwarding already disabled; nothing to do"
+if ! printf '%s\n' "$forwards" | grep -Eq '^\. IN forward( |$)'; then
+  log "root forward zone already removed; nothing to do"
   exit 0
 fi
 
-# 2. Disable forwarding.
-log "disabling forwarding (forward_off)"
-if ! "$UNBOUND_CONTROL" -c "$UNBOUND_CONF" forward_off; then
-  log "ERROR: forward_off failed; leaving forwarding enabled"
+# 2. Remove the root forward zone.
+log "removing root forward zone (forward_remove .)"
+if ! "$UNBOUND_CONTROL" -c "$UNBOUND_CONF" forward_remove .; then
+  log "ERROR: forward_remove failed; leaving forwarding enabled"
   exit 1
 fi
 forwarding_disabled_by_us=1
