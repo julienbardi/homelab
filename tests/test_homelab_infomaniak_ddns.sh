@@ -7,10 +7,10 @@
 # "fqdn family address" per line) and the curl stub simulates the
 # Infomaniak nic/update endpoint, optionally mutating the zone.
 #
-# Contract under test: pve-only, IPv6-only. The updater publishes
-# AAAA records from the PVE host's own vmbr0 global IPv6 address.
-# It must never probe an external IPv4 echo service and never send
-# an A-record (myip=) update.
+# Contract under test: pve-only, both families. DDNS was moved
+# from the router to PVE, so PVE publishes A records (from its
+# egress probe, which equals the router WAN IP) and AAAA records
+# (from its own vmbr0 global IPv6 address).
 #
 # Scenarios:
 #   1. already-correct: zone matches host -> exit 0, no update call.
@@ -22,7 +22,8 @@
 #   4. nochg-correct: zone stale, endpoint answers "nochg" and the
 #      zone now matches -> exit 0.
 #   5. bad-response: endpoint answers "badauth" -> exit 1.
-#   6. ipv6-only: no icanhazip call, no myip= call, only myip6= calls.
+#   6. both-families: stale A and AAAA -> one myip= and one myip6=
+#      call, both from PVE.
 #
 # Usage: sh tests/test_homelab_infomaniak_ddns.sh
 
@@ -75,11 +76,14 @@ exit 0
 EOF
 cat > "$WORK/bin/curl" <<'EOF'
 #!/bin/sh
-# curl stub: nic/update -> $DDNS_RESPONSE, optionally updating
-# $ZONE_FILE when $DDNS_APPLY=1. Any other URL (e.g. an IPv4 echo
-# service) is logged to $CALL_LOG and fails, so IPv4 probing is
-# caught by the ipv6-only scenario.
+# curl stub: icanhazip -> fixed IPv4 (PVE egress probe); nic/update
+# -> $DDNS_RESPONSE, optionally updating $ZONE_FILE when
+# $DDNS_APPLY=1.
 case "$*" in
+    *icanhazip.com*)
+        printf '82.136.102.212\n'
+        exit 0
+        ;;
     *nic/update*)
         url="$*"
         fqdn=$(printf '%s' "$url" | sed -n 's/.*hostname=\([^&]*\).*/\1/p')
@@ -96,11 +100,8 @@ case "$*" in
         printf '%s\n' "${DDNS_RESPONSE:-good}"
         exit 0
         ;;
-    *)
-        printf 'OTHER %s\n' "$*" >> "$CALL_LOG"
-        exit 1
-        ;;
 esac
+exit 1
 EOF
 cat > "$WORK/bin/ip" <<'EOF'
 #!/bin/sh
@@ -132,7 +133,7 @@ run_ddns() {
 }
 
 # --- Scenario 1: already correct ---------------------------------------
-printf 'bardi.ch AAAA 2a01:8b81:4802:ff00:6e1f:f7ff:fe8d:9510\n' > "$WORK/zone1"
+printf 'bardi.ch A 82.136.102.212\nbardi.ch AAAA 2a01:8b81:4802:ff00:6e1f:f7ff:fe8d:9510\n' > "$WORK/zone1"
 : > "$WORK/calls.log"; rm -f "$WORK/state/ddns-ipv6.last"
 run_ddns "$WORK/zone1" good 0
 rc=$?
@@ -141,7 +142,7 @@ check "already-correct: no update call" test ! -s "$WORK/calls.log"
 check "already-correct: state file written" file_exists "$WORK/state/ddns-ipv6.last"
 
 # --- Scenario 2: good update -------------------------------------------
-printf 'bardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone2"
+printf 'bardi.ch A 82.136.102.212\nbardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone2"
 : > "$WORK/calls.log"; rm -f "$WORK/state/ddns-ipv6.last"
 run_ddns "$WORK/zone2" good 1
 rc=$?
@@ -150,7 +151,7 @@ check "good-update: update call made" grep_q 'bardi.ch AAAA 2a01:8b81:4802:ff00:
 check "good-update: state file written" file_exists "$WORK/state/ddns-ipv6.last"
 
 # --- Scenario 3: nochg but zone still stale (regression) ---------------
-printf 'bardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone3"
+printf 'bardi.ch A 82.136.102.212\nbardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone3"
 : > "$WORK/calls.log"; rm -f "$WORK/state/ddns-ipv6.last"
 run_ddns "$WORK/zone3" nochg 0
 rc=$?
@@ -159,7 +160,7 @@ check "nochg-stale: no state file" file_absent "$WORK/state/ddns-ipv6.last"
 check "nochg-stale: error logged" grep_q 'authoritative DNS still serves' "$WORK/out.log"
 
 # --- Scenario 4: nochg and zone now matches ----------------------------
-printf 'bardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone4"
+printf 'bardi.ch A 82.136.102.212\nbardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone4"
 : > "$WORK/calls.log"; rm -f "$WORK/state/ddns-ipv6.last"
 run_ddns "$WORK/zone4" nochg 1
 rc=$?
@@ -167,25 +168,24 @@ check "nochg-correct: exit 0" test $rc -eq 0
 check "nochg-correct: state file written" file_exists "$WORK/state/ddns-ipv6.last"
 
 # --- Scenario 5: bad response ------------------------------------------
-printf 'bardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone5"
+printf 'bardi.ch A 82.136.102.212\nbardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone5"
 : > "$WORK/calls.log"; rm -f "$WORK/state/ddns-ipv6.last"
 run_ddns "$WORK/zone5" badauth 0
 rc=$?
 check "bad-response: exit 1" test $rc -eq 1
 check "bad-response: no state file" file_absent "$WORK/state/ddns-ipv6.last"
 
-# --- Scenario 6: IPv6-only (pve-only contract) -------------------------
-# Stale zone + good update: exactly one myip6= call for the apex,
-# no icanhazip probe, no myip= (A-record) call.
-printf 'bardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone6"
+# --- Scenario 6: both families (pve publishes A and AAAA) --------------
+# Stale A and AAAA + good update: exactly one myip= call (IPv4 from
+# the PVE egress probe) and one myip6= call (IPv6 from vmbr0).
+printf 'bardi.ch A 1.2.3.4\nbardi.ch AAAA 2a01:8b81:4802:ff00:be24:11ff:fe76:ad4\n' > "$WORK/zone6"
 : > "$WORK/calls.log"; rm -f "$WORK/state/ddns-ipv6.last"
 run_ddns "$WORK/zone6" good 1
 rc=$?
-check "ipv6-only: exit 0" test $rc -eq 0
-check "ipv6-only: exactly one call" test "$(wc -l < "$WORK/calls.log")" -eq 1
-check "ipv6-only: only AAAA update" grep_q 'bardi.ch AAAA 2a01:8b81:4802:ff00:6e1f:f7ff:fe8d:9510' "$WORK/calls.log"
-check "ipv6-only: no IPv4 echo probe" not_grep_q 'icanhazip' "$WORK/calls.log"
-check "ipv6-only: no A-record update" not_grep_q 'bardi.ch A ' "$WORK/calls.log"
+check "both-families: exit 0" test $rc -eq 0
+check "both-families: exactly two calls" test "$(wc -l < "$WORK/calls.log")" -eq 2
+check "both-families: A update from egress probe" grep_q 'bardi.ch A 82.136.102.212' "$WORK/calls.log"
+check "both-families: AAAA update from vmbr0" grep_q 'bardi.ch AAAA 2a01:8b81:4802:ff00:6e1f:f7ff:fe8d:9510' "$WORK/calls.log"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
