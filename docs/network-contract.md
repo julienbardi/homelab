@@ -121,13 +121,14 @@ never removed from the config: every Unbound start restores them.
 `deploy-unbound` drift restart) transitions Unbound to full iterative
 recursion:
 
-1. If forwarding is already disabled (`unbound-control list_forwards`),
-   exit without changes.
-2. Disable forwarding (`forward_off`).
+1. If the root forward zone is already removed (`unbound-control
+   list_forwards`), exit without changes.
+2. Remove the root forward zone (`forward_remove .`).
 3. Verify local recursion: `cloudflare.com` must resolve with RRSIG and
    the AD flag, and `dnssec-failed.org` must return SERVFAIL.
-4. On any verification failure (or interruption), restore forwarding
-   (`forward_on`) and exit non-zero.
+4. On any verification failure (or interruption), restore the forward
+   zone from the config (`forward_add . <forward-addr>...`) and exit
+   non-zero.
 
 The transition never restarts Unbound and never disables forwarding
 without a verified recursive path. `homelab-dns-health.service` runs
