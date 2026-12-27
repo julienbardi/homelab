@@ -263,7 +263,12 @@ netbird-pve-enroll: | $(run_as_root)
 	@echo "⚠️ Requires interactive SSO login — complete it in your browser."
 	@echo "⚠️ If the server still refuses, delete the stale peer in the"
 	@echo "   dashboard first (Peers -> Delete), then re-run this target."
-	netbird up --management-url https://netbird.bardi.ch
+	@# ML-KEM strict: block traffic to a peer until the hybrid X25519 +
+	@# ML-KEM-1024 preshared key is established. Without these flags a
+	@# re-enroll silently drops post-quantum protection (status then
+	@# reports "Quantum resistance: false").
+	netbird up --management-url https://netbird.bardi.ch \
+		--enable-pq-mlkem --pq-mlkem-strict
 
 .PHONY: netbird-pve-exitnode
 
@@ -367,7 +372,9 @@ netbird-exitnode-enroll: netbird-exitnode-ct-verify | $(run_as_root)
 	@# pct exec runs as root but inherits SUDO_USER=julie from the host;
 	@# julie does not exist inside the CT and the CLI refuses to fall back
 	@# to root. Strip the SUDO_* vars and claim the profile for uid:0.
-	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND netbird up --management-url https://netbird.bardi.ch
+	@# ML-KEM strict, same as netbird-pve-enroll: a re-enroll without
+	@# these flags silently drops post-quantum protection.
+	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND netbird up -management-url https://netbird.bardi.ch --enable-pq-mlkem --pq-mlkem-strict
 	@printf '%s\n' \
 		"⚠️ MANUAL ACTION REQUIRED in the NetBird dashboard:" \
 		"   Peers -> netbird-exit -> Network Routes -> Set Up Exit Node." \
