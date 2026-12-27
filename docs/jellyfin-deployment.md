@@ -34,7 +34,8 @@ IPv4: 10.89.12.24/24
 Gateway: 10.89.12.1
 
 IPv6: fd89:7a3b:42c0::24/64
-Gateway: fd89:7a3b:42c0::1
+Gateway: RA (link-local) — no static gw6; the router's LAN GUA follows
+the ISP-delegated prefix
 ```
 
 ## Verify Network

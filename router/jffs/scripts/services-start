@@ -24,9 +24,15 @@ for i in 1 2 3 4 5; do
     sleep 1
 done
 
-# 5b) Ensure ULA IPv6 address on br0
+# 5b) Ensure ULA IPv6 address on br0 (identity only; default route is RA).
+# Fail loudly and verify — a silent `|| true` here masked a missing ULA.
 if ! ip -6 addr show dev br0 | grep -q "fd89:7a3b:42c0::1/64"; then
-    ip -6 addr add fd89:7a3b:42c0::1/64 dev br0 2>/dev/null || true
+    if ! ip -6 addr add fd89:7a3b:42c0::1/64 dev br0; then
+        logger -t services-start "ERROR: failed to add ULA fd89:7a3b:42c0::1/64 on br0"
+    fi
+    if ! ip -6 addr show dev br0 | grep -q "fd89:7a3b:42c0::1/64"; then
+        logger -t services-start "ERROR: ULA fd89:7a3b:42c0::1/64 not present on br0 after add"
+    fi
 fi
 
 # 5c) Ensure dnsmasq loads JFFS configs (critical invariant)
@@ -39,6 +45,10 @@ umask 022
 
 # 8) Ensure dns-enforcer cron job is installed
 cru a dns_enforcer "*/1 * * * * /jffs/scripts/dns-enforcer.sh"
+
+# 8b) Ensure ULA heal cron job is installed (re-adds router ULA if missing)
+cru d ula_heal
+cru a ula_heal "*/1 * * * * /jffs/scripts/ula-heal.sh"
 
 # 9) IPv6 watchdog requesting an IPv6 prefix if none is received
 cru d ipv6-watchdog

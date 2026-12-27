@@ -25,13 +25,11 @@ echo "🔧 Restoring SSH invariants"
 nvram set ssh_wan=0
 nvram set ssh_lan=1
 
-echo "🔧 Installing DHCPv6-PD hook"
-mkdir -p /jffs/scripts
-cat << 'EOF' > /jffs/scripts/dhcp6c-state
-#!/bin/sh
-service restart_dnsmasq
-EOF
-chmod 755 /jffs/scripts/dhcp6c-state
+# NOTE: do NOT write /jffs/scripts/dhcp6c-state here. The real hook
+# (repo-managed via router-install-scripts) flushes/re-adds br0 addresses
+# and reloads dnsmasq with SIGHUP only. Overwriting it with a
+# `service restart_dnsmasq` stub reintroduces the duplicate-dnsmasq race
+# documented in dhcp6c-state's header.
 
 echo "🔧 Committing NVRAM"
 nvram commit

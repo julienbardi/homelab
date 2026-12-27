@@ -19,9 +19,10 @@ pve-network-validate: router-provision-nvram
 	grep -qE "^[[:space:]]+gateway[[:space:]]+10\.89\.12\.1" "$$interfaces_file" || { echo "❌ $(NAS_LAN_IFACE) IPv4 gateway mismatch"; exit 1; }; \
 	grep -qE "^[[:space:]]+bridge-ports[[:space:]]+nic1" "$$interfaces_file" || { echo "❌ $(NAS_LAN_IFACE) bridge-ports mismatch"; exit 1; }; \
 	\
-	# --- IPv6 ULA Validation --- \
+	# --- IPv6 ULA Validation (identity address only; the default route \
+	# comes from RA via link-local, never from a static ULA gateway) --- \
 	grep -qE "^[[:space:]]*iface[[:space:]]+$(NAS_LAN_IFACE)[[:space:]]+inet6[[:space:]]+static" "$$interfaces_file" || { echo "❌ $(NAS_LAN_IFACE) missing inet6 static block"; exit 1; }; \
 	grep -qE "^[[:space:]]+address[[:space:]]+$(LAN6_NAS)/64" "$$interfaces_file" || { echo "❌ $(NAS_LAN_IFACE) IPv6 ULA address mismatch"; exit 1; }; \
-	grep -qE "^[[:space:]]+gateway[[:space:]]+$(LAN6_ROUTER)" "$$interfaces_file" || { echo "❌ $(NAS_LAN_IFACE) IPv6 ULA gateway mismatch"; exit 1; }; \
+	if grep -qE "^[[:space:]]+gateway[[:space:]]+$(LAN6_ROUTER)" "$$interfaces_file"; then echo "❌ $(NAS_LAN_IFACE) has a static ULA IPv6 gateway (must be RA-only)"; exit 1; fi; \
 	\
 	echo "🟢 Proxmox VE network configuration validated successfully (IPv4 and IPv6 ULA)"
