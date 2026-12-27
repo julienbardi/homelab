@@ -1,0 +1,13 @@
+[Unit]
+Description=Wait for ULA address then start ULA-bound Docker container
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/ct-docker-ula-guard.sh
+
+[Install]
+WantedBy=multi-user.target
