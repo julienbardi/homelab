@@ -5,6 +5,13 @@ SAMBA_CONF_SRC     := $(REPO_ROOT)/config/smb.conf
 SAMBA_CONF_DEST    := /etc/samba/smb.conf
 SAMBA_CONF_SHADOW  := $(STAMP_DIR_ROOT)/smb.conf.shadow
 
+# Filesystem side of the [share] contract (config/smb.conf): /tank/share is
+# group-writable via sambashare (julie + leona); subdirs (Backup, KopiaPVE,
+# ...) stay root-only. /home/leona must be writable by leona for [homes].
+SAMBA_SHARE_DIR    := /tank/share
+SAMBA_SHARE_GROUP  := sambashare
+SAMBA_SHARE_USERS  := julie leona
+
 # mDNS advertisement so the host shows its lowercase hostname in Windows'
 # Network sidebar (mDNS is case-preserving; the NetBIOS browse list is not —
 # see config/avahi/smb.service header). UDP 5353 stays LAN-only per
@@ -49,6 +56,34 @@ deploy-samba: $(SAMBA_CONF_SRC) ensure-state-dirs | $(run_as_root)
 	else \
 		echo "🟢 smb.conf already up-to-date"; \
 	fi
+
+# Converge the filesystem side of the [share] contract. Idempotent:
+# group membership, /tank/share 2770 root:sambashare, and /home/leona
+# ownership are only changed when they drift. Subdirs of /tank/share are
+# deliberately untouched (root-only: Kopia repo, jellyfin media).
+.PHONY: samba-permissions
+samba-permissions: | $(run_as_root)
+	@for u in $(SAMBA_SHARE_USERS); do \
+		if ! id -nG "$$u" 2>/dev/null | tr ' ' '\n' | grep -qx "$(SAMBA_SHARE_GROUP)"; then \
+			echo "➕ Adding $$u to $(SAMBA_SHARE_GROUP)"; \
+			$(run_as_root) usermod -aG "$(SAMBA_SHARE_GROUP)" "$$u"; \
+		fi; \
+	done
+	@if [ ! -d "$(SAMBA_SHARE_DIR)" ]; then \
+		echo "❌ $(SAMBA_SHARE_DIR) missing — refusing to create it"; \
+		exit 1; \
+	fi
+	@if [ "$$(stat -c '%U:%G %a' "$(SAMBA_SHARE_DIR)")" != "root:$(SAMBA_SHARE_GROUP) 2770" ]; then \
+		echo "🔄 Converging $(SAMBA_SHARE_DIR) to root:$(SAMBA_SHARE_GROUP) 2770"; \
+		$(run_as_root) chown root:$(SAMBA_SHARE_GROUP) "$(SAMBA_SHARE_DIR)"; \
+		$(run_as_root) chmod 2770 "$(SAMBA_SHARE_DIR)"; \
+	fi
+	@if [ "$$(stat -c '%U:%G %a' /home/leona)" != "leona:leona 755" ]; then \
+		echo "🔄 Converging /home/leona to leona:leona 755"; \
+		$(run_as_root) chown leona:leona /home/leona; \
+		$(run_as_root) chmod 755 /home/leona; \
+	fi
+	@echo "🟢 Samba permissions converged"
 
 # prereqs-ok guarantees avahi-daemon/avahi-utils are installed (PREREQS_PACKAGES);
 # deploy-mdns only converges config + service state. Files install via the
