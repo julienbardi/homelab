@@ -150,7 +150,19 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 	fi; \
 	\
 	# --- Verify live ULA on br0 (NVRAM staging alone is not proof) --- \
-	$(MAKE) --no-print-directory router-ula-verify
+	# Inlined (not $(MAKE) router-ula-verify): a nested make re-parses
+	# every makefile and floods the log with duplicate-recipe warnings.
+	# Keep in sync with the standalone router-ula-verify target below.
+	if ssh "$(SSH_HOST_ROUTER)" "ip -6 addr show dev br0 | grep -q '$(LAN6_ROUTER)/$(LAN6_LAN_PREFIX_LEN)'"; then \
+		echo "🟢 Router ULA present on br0: $(LAN6_ROUTER)/$(LAN6_LAN_PREFIX_LEN)"; \
+	else \
+		echo "🔧 Router ULA missing on br0 — running ula-heal.sh"; \
+		ssh "$(SSH_HOST_ROUTER)" "/jffs/scripts/ula-heal.sh" || { \
+			echo "❌ ula-heal.sh failed to restore the router ULA"; exit 1; }; \
+		ssh "$(SSH_HOST_ROUTER)" "ip -6 addr show dev br0 | grep -q '$(LAN6_ROUTER)/$(LAN6_LAN_PREFIX_LEN)'" \
+			&& echo "🟢 Router ULA restored on br0" \
+			|| { echo "❌ Router ULA still missing after ula-heal.sh"; exit 1; }; \
+	fi
 
 # Verify the router ULA identity address is actually present on br0.
 # NVRAM staging does not guarantee the address is installed (dhcp6c-state

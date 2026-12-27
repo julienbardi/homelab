@@ -400,8 +400,11 @@ jellyfin-gpu-host-verify: $(INSTALL_PATH)/jellyfin-gpu-host.sh | $(run_as_root)
 	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-host.sh verify
 
 # True QSV capability proof inside the container (vainfo via jellyfin-ffmpeg).
+# Depends on jellyfin-service-verify (which runs jellyfin-compose-up and
+# waits for the HTTP probe) so the docker exec below never races a
+# container restart under -j.
 .PHONY: jellyfin-gpu-qsv-verify
-jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-verify | $(run_as_root)
+jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-verify jellyfin-service-verify | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		for attempt in 1 2 3; do \
 			rc=0; \
