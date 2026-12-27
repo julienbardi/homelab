@@ -249,7 +249,7 @@ wg-network-phase: nft-apply-phase
 # (samba-common-bin). Both are part of PREREQS_PACKAGES (mk/prereqs-variables.mk),
 # so samba-converge waits for the prereqs-ok stamp before deploying.
 .PHONY: samba-converge
-samba-converge: prereqs-ok deploy-samba deploy-mdns samba-status
+samba-converge: prereqs-ok deploy-samba samba-permissions deploy-mdns samba-status
 	@echo "✅ Samba + mDNS advertisement converged"
 
 .PHONY: service-phase
