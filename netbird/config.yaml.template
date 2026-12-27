@@ -26,8 +26,11 @@ server:
       - "http://localhost:53000/"
 
   reverseProxy:
+    # Caddy reaches the server via the published 127.0.0.1:10080 port, so
+    # Docker DNAT presents the bridge gateway (172.30.0.1) as the source IP.
+    # Trust only that address so X-Forwarded-* from Caddy is honoured.
     trustedHTTPProxies:
-      - "172.30.0.10/32"
+      - "172.30.0.1/32"
 
   store:
     engine: "sqlite"
