@@ -257,8 +257,10 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 		if [ -d /jffs/scripts ]; then \
 			/jffs/scripts/run-as-root chown -R julie:root /jffs/scripts; \
 			\
-			# Hook scripts (executed by AsusWRT) -> 755 \
-			for f in services-start firewall-start wan-event dnsmasq-ready.sh wg-firewall.sh; do \
+			# Hook scripts (executed by AsusWRT / odhcp6c) -> 755 \
+			# dhcp6c-state is a hook, not a state file: it must stay \
+			# executable or router-dhcp6c-hook-converge fails. \
+			for f in services-start firewall-start wan-event dnsmasq-ready.sh wg-firewall.sh dhcp6c-state; do \
 				if [ -f /jffs/scripts/$$f ]; then \
 					/jffs/scripts/run-as-root chmod 755 /jffs/scripts/$$f; \
 				fi; \
@@ -272,7 +274,7 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 			done; \
 			\
 			# State files -> 600 \
-			for f in .ipv6_watchdog_state dhcp6c-state; do \
+			for f in .ipv6_watchdog_state; do \
 				if [ -f /jffs/scripts/$$f ]; then \
 					/jffs/scripts/run-as-root chmod 600 /jffs/scripts/$$f; \
 				fi; \
