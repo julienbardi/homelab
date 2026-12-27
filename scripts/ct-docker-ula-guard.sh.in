@@ -1,0 +1,84 @@
+#!/bin/sh
+# ct-docker-ula-guard.sh — boot-time guard for ULA-bound Docker containers.
+#
+# Containers in CTs 224 (jellyfin) and 226 (open-webui) publish ports on
+# their static ULA address (fd89:7a3b:42c0::24 / ::26). Docker's
+# restart=unless-stopped can start the container before the LXC network
+# script assigns that address, and the published ULA port bind then fails
+# with "cannot assign requested address" (exit 128), leaving the service
+# down until a manual docker start.
+#
+# This oneshot runs at boot, after docker.service: it waits for the ULA
+# address on eth0, then starts the container via compose if it is not
+# already running. Idempotent: a no-op when the container is up.
+#
+# Rendered from this template by mk/85_jellyfin.mk and
+# mk/85_open-webui.mk (@CT_*@ placeholders replaced with sed).
+set -eu
+
+ULA_ADDR="@CT_ULA_ADDR@"
+CONTAINER="@CT_CONTAINER@"
+COMPOSE_DIR="@CT_COMPOSE_DIR@"
+COMPOSE_CMD="@CT_COMPOSE_CMD@"
+
+WAIT_ATTEMPTS="${GUARD_WAIT_ATTEMPTS:-60}"
+WAIT_DELAY="${GUARD_WAIT_DELAY:-2}"
+RUNNING_ATTEMPTS="${GUARD_RUNNING_ATTEMPTS:-30}"
+RUNNING_DELAY="${GUARD_RUNNING_DELAY:-2}"
+
+log() { printf '%s\n' "ct-docker-ula-guard: $*"; }
+
+# 1. Wait for the Docker daemon.
+attempt=1
+while [ "$attempt" -le "$WAIT_ATTEMPTS" ]; do
+    if systemctl is-active --quiet docker; then
+        break
+    fi
+    if [ "$attempt" -eq "$WAIT_ATTEMPTS" ]; then
+        log "docker daemon not active after $WAIT_ATTEMPTS attempts; giving up"
+        exit 1
+    fi
+    sleep "$WAIT_DELAY"
+    attempt=$((attempt + 1))
+done
+
+# 2. Wait for the static ULA address on eth0.
+attempt=1
+while [ "$attempt" -le "$WAIT_ATTEMPTS" ]; do
+    if ip -6 addr show dev eth0 2>/dev/null | grep -qF "inet6 $ULA_ADDR/"; then
+        break
+    fi
+    if [ "$attempt" -eq "$WAIT_ATTEMPTS" ]; then
+        log "ULA $ULA_ADDR not present on eth0 after $WAIT_ATTEMPTS attempts; giving up"
+        exit 1
+    fi
+    sleep "$WAIT_DELAY"
+    attempt=$((attempt + 1))
+done
+
+# 3. Already running? Nothing to do.
+if docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -qx true; then
+    log "$CONTAINER already running"
+    exit 0
+fi
+
+# 4. (Re)start via compose.
+log "starting $CONTAINER via compose in $COMPOSE_DIR"
+cd "$COMPOSE_DIR"
+set -- $COMPOSE_CMD
+"$@" up -d
+
+# 5. Wait until the container reports running.
+attempt=1
+while [ "$attempt" -le "$RUNNING_ATTEMPTS" ]; do
+    if docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -qx true; then
+        log "$CONTAINER running"
+        exit 0
+    fi
+    if [ "$attempt" -eq "$RUNNING_ATTEMPTS" ]; then
+        log "$CONTAINER not running after $RUNNING_ATTEMPTS attempts"
+        exit 1
+    fi
+    sleep "$RUNNING_DELAY"
+    attempt=$((attempt + 1))
+done

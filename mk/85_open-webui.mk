@@ -51,6 +51,13 @@ export OPEN_WEBUI_ENV_SHADOW := $(STAMP_DIR_USER)/open_webui_env.shadow
 
 export OPEN_WEBUI_RESTART_STAMP := $(STAMP_DIR_USER)/open_webui_restart.stamp
 
+# Boot guard: docker restart=unless-stopped can start the container before
+# the ULA address is assigned, failing the published ULA port bind (exit
+# 128). The guard waits for the ULA on eth0, then starts via compose.
+export OPEN_WEBUI_GUARD_TEMPLATE := $(REPO_ROOT)/scripts/ct-docker-ula-guard.sh.in
+export OPEN_WEBUI_GUARD_UNIT := $(REPO_ROOT)/config/systemd/ct-docker-ula-guard.service
+export OPEN_WEBUI_GUARD_SHADOW := $(STAMP_DIR_USER)/open_webui_ula_guard.shadow
+
 .PHONY: open-webui-template-verify
 open-webui-template-verify:
 	@test -f "$(OPEN_WEBUI_TEMPLATE_DIR)/$(OPEN_WEBUI_TEMPLATE)" || { \
@@ -182,8 +189,38 @@ configure-open-webui-ct: | $(run_as_root)
 		$(run_as_root) pct set $(OPEN_WEBUI_CT) --onboot 1; \
 	fi
 
+# Install the ULA boot guard (script + oneshot unit) into the CT. The
+# rendered script is compared against a host-side shadow; the unit is
+# installed only when the rendered script changed, then enabled.
+.PHONY: open-webui-ula-guard-install
+open-webui-ula-guard-install: ensure-state-dirs | $(run_as_root)
+	@$(call require_file,$(OPEN_WEBUI_GUARD_TEMPLATE))
+	@$(call require_file,$(OPEN_WEBUI_GUARD_UNIT))
+	@tmp_guard="$$(mktemp)"; \
+	trap 'rm -f "$$tmp_guard"' EXIT; \
+	sed -e 's|@CT_ULA_ADDR@|$(OPEN_WEBUI_IPV6:%/64=%)|' \
+	    -e 's|@CT_CONTAINER@|$(OPEN_WEBUI_CONTAINER)|' \
+	    -e 's|@CT_COMPOSE_DIR@|$(OPEN_WEBUI_REMOTE_DIR)|' \
+	    -e 's|@CT_COMPOSE_CMD@|docker compose|' \
+	    "$(OPEN_WEBUI_GUARD_TEMPLATE)" > "$$tmp_guard"; \
+	if cmp -s "$$tmp_guard" "$(OPEN_WEBUI_GUARD_SHADOW)" 2>/dev/null; then \
+		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Open WebUI ULA guard already up-to-date"; \
+	else \
+		echo "🔄 Installing Open WebUI ULA guard into CT $(OPEN_WEBUI_CT)"; \
+		$(run_as_root) pct push $(OPEN_WEBUI_CT) "$$tmp_guard" /usr/local/bin/ct-docker-ula-guard.sh.new; \
+		$(run_as_root) pct push $(OPEN_WEBUI_CT) "$(OPEN_WEBUI_GUARD_UNIT)" /etc/systemd/system/ct-docker-ula-guard.service.new; \
+		$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
+			mv /usr/local/bin/ct-docker-ula-guard.sh.new /usr/local/bin/ct-docker-ula-guard.sh && \
+			chmod 0755 /usr/local/bin/ct-docker-ula-guard.sh && \
+			mv /etc/systemd/system/ct-docker-ula-guard.service.new /etc/systemd/system/ct-docker-ula-guard.service && \
+			systemctl daemon-reload && \
+			systemctl enable ct-docker-ula-guard.service'; \
+		cp "$$tmp_guard" "$(OPEN_WEBUI_GUARD_SHADOW).new"; \
+		mv "$(OPEN_WEBUI_GUARD_SHADOW).new" "$(OPEN_WEBUI_GUARD_SHADOW)"; \
+	fi
+
 .PHONY: open-webui-deploy
-open-webui-deploy: configure-open-webui-ct deploy-open-webui-config | $(run_as_root)
+open-webui-deploy: configure-open-webui-ct deploy-open-webui-config open-webui-ula-guard-install | $(run_as_root)
 	@if [ -f "$(OPEN_WEBUI_RESTART_STAMP)" ]; then \
 		echo "🚀 Applying Open WebUI stack..."; \
 		if $(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\

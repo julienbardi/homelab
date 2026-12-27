@@ -63,6 +63,13 @@ export JELLYFIN_COMPOSE_TEMPLATE := $(JELLYFIN_DIR)/docker-compose.yml.in
 
 export JELLYFIN_COMPOSE_SHADOW := $(STAMP_DIR_USER)/jellyfin_compose.shadow
 
+# Boot guard: docker restart=unless-stopped can start the container before
+# the ULA address is assigned, failing the published ULA port bind (exit
+# 128). The guard waits for the ULA on eth0, then starts via compose.
+export JELLYFIN_GUARD_TEMPLATE := $(REPO_ROOT)/scripts/ct-docker-ula-guard.sh.in
+export JELLYFIN_GUARD_UNIT := $(REPO_ROOT)/config/systemd/ct-docker-ula-guard.service
+export JELLYFIN_GUARD_SHADOW := $(STAMP_DIR_USER)/jellyfin_ula_guard.shadow
+
 export JELLYFIN_VIDEO_GID := 44
 export JELLYFIN_RENDER_GID := 993
 
@@ -328,8 +335,38 @@ jellyfin-compose-render: jellyfin-docker-install ensure-state-dirs
 	fi
 
 
+# Install the ULA boot guard (script + oneshot unit) into the CT. The
+# rendered script is compared against a host-side shadow; the unit is
+# installed only when the rendered script changed, then enabled.
+.PHONY: jellyfin-ula-guard-install
+jellyfin-ula-guard-install: ensure-state-dirs | $(run_as_root)
+	@$(call require_file,$(JELLYFIN_GUARD_TEMPLATE))
+	@$(call require_file,$(JELLYFIN_GUARD_UNIT))
+	@tmp_guard="$$(mktemp)"; \
+	trap 'rm -f "$$tmp_guard"' EXIT; \
+	sed -e 's|@CT_ULA_ADDR@|$(JELLYFIN_IPV6:%/64=%)|' \
+	    -e 's|@CT_CONTAINER@|$(JELLYFIN_CONTAINER)|' \
+	    -e 's|@CT_COMPOSE_DIR@|$(JELLYFIN_COMPOSE_DIR)|' \
+	    -e 's|@CT_COMPOSE_CMD@|docker-compose|' \
+	    "$(JELLYFIN_GUARD_TEMPLATE)" > "$$tmp_guard"; \
+	if cmp -s "$$tmp_guard" "$(JELLYFIN_GUARD_SHADOW)" 2>/dev/null; then \
+		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Jellyfin ULA guard already up-to-date"; \
+	else \
+		echo "🔄 Installing Jellyfin ULA guard into CT $(JELLYFIN_CT)"; \
+		$(run_as_root) pct push $(JELLYFIN_CT) "$$tmp_guard" /usr/local/bin/ct-docker-ula-guard.sh.new; \
+		$(run_as_root) pct push $(JELLYFIN_CT) "$(JELLYFIN_GUARD_UNIT)" /etc/systemd/system/ct-docker-ula-guard.service.new; \
+		$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+			mv /usr/local/bin/ct-docker-ula-guard.sh.new /usr/local/bin/ct-docker-ula-guard.sh && \
+			chmod 0755 /usr/local/bin/ct-docker-ula-guard.sh && \
+			mv /etc/systemd/system/ct-docker-ula-guard.service.new /etc/systemd/system/ct-docker-ula-guard.service && \
+			systemctl daemon-reload && \
+			systemctl enable ct-docker-ula-guard.service'; \
+		cp "$$tmp_guard" "$(JELLYFIN_GUARD_SHADOW).new"; \
+		mv "$(JELLYFIN_GUARD_SHADOW).new" "$(JELLYFIN_GUARD_SHADOW)"; \
+	fi
+
 .PHONY: jellyfin-compose-up
-jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge
+jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge jellyfin-ula-guard-install
 	@[ "$(VERBOSE)" -lt "1" ] || echo "🚀 Starting Jellyfin..."
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
 		cd "$(JELLYFIN_COMPOSE_DIR)" && \
