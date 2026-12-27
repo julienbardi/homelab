@@ -13,7 +13,8 @@ export OPEN_WEBUI_IPV4 := 10.89.12.26/24
 export OPEN_WEBUI_GATEWAY4 := 10.89.12.1
 
 export OPEN_WEBUI_IPV6 := fd89:7a3b:42c0::26/64
-export OPEN_WEBUI_GATEWAY6 := fd89:7a3b:42c0::1
+# No static gw6: the router's LAN GUA follows the ISP-delegated prefix
+# (dhcp6c-state sets ${ipv6_prefix}::1 on br0); use RA instead.
 
 export OPEN_WEBUI_CORES := 2
 export OPEN_WEBUI_MEMORY_MB := 4096
@@ -77,7 +78,7 @@ open-webui-ct-create: open-webui-template-verify | $(run_as_root)
 			--rootfs $(OPEN_WEBUI_STORAGE):$(OPEN_WEBUI_ROOTFS_GB) \
 			--onboot $(OPEN_WEBUI_ONBOOT) \
 			--tags $(OPEN_WEBUI_TAGS) \
-			--net0 name=eth0,bridge=vmbr0,ip=$(OPEN_WEBUI_IPV4),gw=$(OPEN_WEBUI_GATEWAY4),ip6=$(OPEN_WEBUI_IPV6),gw6=$(OPEN_WEBUI_GATEWAY6); \
+			--net0 name=eth0,bridge=vmbr0,ip=$(OPEN_WEBUI_IPV4),gw=$(OPEN_WEBUI_GATEWAY4),ip6=$(OPEN_WEBUI_IPV6); \
 		echo "✅ CT $(OPEN_WEBUI_CT) created"; \
 	fi
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(OPEN_WEBUI_CT) ready"
