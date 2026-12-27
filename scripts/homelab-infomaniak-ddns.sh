@@ -9,7 +9,14 @@
 #   does NOT participate in DDNS (its ddns-start was retired).
 # - AAAA records for ddns_topdomain and ddns_netbird_domain are
 #   published from the PVE host's own global IPv6 address on vmbr0
-#   (first inet6 2... scope global).
+#   (first inet6 2... scope global). They are updated via the
+#   Infomaniak REST API (PUT/POST /2/zones/<zone>/records) when
+#   infomaniak_api_token is present in ddns.conf: nic/update ignores
+#   myip6= from this host (no IPv6 egress; endpoint replies
+#   "nochg <IPv4>"), so the AAAA record never moved. The API path
+#   updates the first matching record and deletes any duplicates,
+#   so the zone converges to exactly one record per name. Without
+#   a token the legacy nic/update path is used as a fallback.
 # - A records for the same names are published from PVE's egress
 #   probe (icanhazip.com): all v4 egress traverses the router
 #   masquerade, so the probed address equals the WAN IP the router
@@ -25,8 +32,9 @@ set -eu
 
 DDNS_CONF="/run/homelab/ddns/ddns.conf"
 
-# Optional key: may be absent in confs rendered by older renderers.
+# Optional keys: may be absent in confs rendered by older renderers.
 DDNS_NETBIRD_DOMAIN=""
+INFOMANIAK_API_TOKEN=""
 
 STATE_DIR="/var/lib/homelab"
 STATE_FILE="${STATE_DIR}/ddns-ipv6.last"
@@ -51,7 +59,7 @@ fi
 
 while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
-        ddns_username=*|ddns_password=*|ddns_topdomain=*|ddns_netbird_domain=*)
+        ddns_username=*|ddns_password=*|ddns_topdomain=*|ddns_netbird_domain=*|infomaniak_api_token=*)
             key="${line%%=*}"
             value="${line#*=}"
             case "$value" in
@@ -66,6 +74,7 @@ while IFS= read -r line || [ -n "$line" ]; do
                 ddns_password)   DDNS_PASSWORD="$value" ;;
                 ddns_topdomain)  DDNS_TOPDOMAIN="$value" ;;
                 ddns_netbird_domain) DDNS_NETBIRD_DOMAIN="$value" ;;
+                infomaniak_api_token) INFOMANIAK_API_TOKEN="$value" ;;
             esac
             ;;
         '') ;;
@@ -121,6 +130,21 @@ if [ -z "$AUTH_NS" ]; then
     exit 1
 fi
 
+# dns_single <fqdn> <family> <ip>
+# Succeeds only if the authoritative server returns exactly one
+# answer for <fqdn> <family> and it equals <ip>. A duplicate or
+# stale record alongside the correct one is a failure, not success
+# (observed 2026-12-27: a duplicate AAAA made head -n1 verification
+# pass/fail depending on answer order).
+dns_single() {
+    case "$2" in
+        A)    answers="$(dig +short A "$1" @"$AUTH_NS")" ;;
+        AAAA) answers="$(dig +short AAAA "$1" @"$AUTH_NS")" ;;
+        *) return 1 ;;
+    esac
+    [ "$(printf '%s\n' "$answers" | grep -c .)" -eq 1 ] && [ "$3" = "$answers" ]
+}
+
 # update_record <fqdn> <family> <current_ip>
 update_record() {
     fqdn="$1"
@@ -134,17 +158,35 @@ update_record() {
         return 0
     fi
 
+    if dns_single "$fqdn" "$family" "$current_ip"; then
+        log "DNS already correct: $fqdn $family $current_ip"
+        return 0
+    fi
+
     case "$family" in
         A)    published="$(dig +short A "$fqdn" @"$AUTH_NS" | head -n1)" ;;
         AAAA) published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)" ;;
     esac
 
-    if [ "$current_ip" = "$published" ]; then
-        log "DNS already correct: $fqdn $family $current_ip"
-        return 0
-    fi
-
     log "DNS mismatch: $fqdn $family DNS=${published:-<none>} HOST=$current_ip"
+
+    # AAAA goes through the Infomaniak REST API when a token is
+    # available: nic/update ignores myip6= from this host (no IPv6
+    # egress; the endpoint replies "nochg <IPv4>"), so the AAAA record
+    # never moved. A records keep using nic/update, which works.
+    if [ "$family" = "AAAA" ] && [ -n "$INFOMANIAK_API_TOKEN" ]; then
+        update_record_api "$fqdn" "$family" "$current_ip" || return 1
+    else
+        update_record_nic "$fqdn" "$family" "$current_ip" || return 1
+    fi
+}
+
+# update_record_nic <fqdn> <family> <current_ip>
+# Legacy nic/update path (A records, and AAAA fallback without a token).
+update_record_nic() {
+    fqdn="$1"
+    family="$2"
+    current_ip="$3"
 
     param="myip6=$current_ip"
     [ "$family" = "A" ] && param="myip=$current_ip"
@@ -163,13 +205,13 @@ update_record() {
             # (observed 2026-12-26: AAAA stuck on a stale EUI-64 address
             # despite repeated "nochg" replies). Trust only the zone:
             # re-query the authoritative server and require agreement.
-            case "$family" in
-                A)    published="$(dig +short A "$fqdn" @"$AUTH_NS" | head -n1)" ;;
-                AAAA) published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)" ;;
-            esac
-            if [ "$current_ip" = "$published" ]; then
+            if dns_single "$fqdn" "$family" "$current_ip"; then
                 log "SUCCESS: $fqdn $family -> $current_ip ($status)"
             else
+                case "$family" in
+                    A)    published="$(dig +short A "$fqdn" @"$AUTH_NS" | head -n1)" ;;
+                    AAAA) published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)" ;;
+                esac
                 log "ERROR: DynDNS update reported $status but authoritative DNS still serves ${published:-<none>} for $fqdn $family (expected $current_ip)"
                 # Log the full reply (status + the address the server
                 # believes is current) — it contains no secrets and is
@@ -184,6 +226,104 @@ update_record() {
             return 1
             ;;
     esac
+}
+
+# update_record_api <fqdn> <family> <current_ip>
+# Infomaniak REST API path for AAAA records. The zone is the top
+# domain; records are identified by "source" ("." for the apex, the
+# relative label for subdomains) and written with "name" "" for the
+# apex. Updates the existing record by id, or creates it if absent.
+# Success is verified against the authoritative server, as with
+# nic/update — an HTTP 2xx alone is not trusted.
+update_record_api() {
+    fqdn="$1"
+    family="$2"
+    current_ip="$3"
+
+    # The API identifies records by "source": "." for the apex and
+    # the relative label for subdomains (verified against the live
+    # zone 2026-12-27). The write body uses the same convention:
+    # "" for the apex, the relative label for subdomains. ("@" and
+    # the FQDN are accepted by the API but stored nameless and never
+    # published — observed 2026-12-27.)
+    case "$fqdn" in
+        "$DDNS_TOPDOMAIN") rec_source="."; rec_name="" ;;
+        *."$DDNS_TOPDOMAIN") rec_source="${fqdn%."$DDNS_TOPDOMAIN"}"; rec_name="$rec_source" ;;
+        *)
+            log "ERROR: $fqdn is not under $DDNS_TOPDOMAIN; cannot use API path"
+            return 1
+            ;;
+    esac
+
+    api_base="https://api.infomaniak.com/2/zones/$DDNS_TOPDOMAIN/records"
+
+    # Find the existing record id (and its TTL, preserved on update).
+    # jq is a declared prerequisite (mk/config.mk). The response shape
+    # is not assumed: search recursively for any object carrying the
+    # matching type/source, so a wrapped or flat envelope both work.
+    # The listing carries no "name" field, so matching on it can
+    # never succeed; "source" is the authoritative key.
+    listing="$(
+        curl -fsS \
+            -H "Authorization: Bearer $INFOMANIAK_API_TOKEN" \
+            "$api_base?per_page=100"
+    )" || {
+        log "ERROR: Infomaniak API list failed for $fqdn $family"
+        return 1
+    }
+
+    match_filter='[.. | objects | select(.type == $t and (.source // "" | sub("\\.$"; "")) == ($s | sub("\\.$"; "")))]'
+    rec_ids="$(
+        printf '%s' "$listing" | jq -r --arg t "$family" --arg s "$rec_source" \
+            "$match_filter | .[].id // empty"
+    )"
+    rec_ttl="$(
+        printf '%s' "$listing" | jq -r --arg t "$family" --arg s "$rec_source" \
+            "$match_filter | first | .ttl // 60"
+    )"
+
+    body="$(printf '{"type":"%s","name":"%s","target":"%s","ttl":%s}' \
+        "$family" "$rec_name" "$current_ip" "$rec_ttl")"
+
+    if [ -n "$rec_ids" ]; then
+        # Update the first matching record; delete any duplicates so
+        # the zone converges to exactly one record for this name.
+        rec_id="$(printf '%s\n' "$rec_ids" | head -n1)"
+        curl -fsS -X PUT \
+            -H "Authorization: Bearer $INFOMANIAK_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$body" \
+            "$api_base/$rec_id" >/dev/null || {
+            log "ERROR: Infomaniak API update failed for $fqdn $family (id=$rec_id)"
+            return 1
+        }
+        printf '%s\n' "$rec_ids" | tail -n +2 | while IFS= read -r dup_id; do
+            [ -n "$dup_id" ] || continue
+            curl -fsS -X DELETE \
+                -H "Authorization: Bearer $INFOMANIAK_API_TOKEN" \
+                "$api_base/$dup_id" >/dev/null || {
+                log "ERROR: Infomaniak API delete of duplicate $fqdn $family record failed (id=$dup_id)"
+                exit 1
+            }
+        done || return 1
+    else
+        curl -fsS -X POST \
+            -H "Authorization: Bearer $INFOMANIAK_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$body" \
+            "$api_base" >/dev/null || {
+            log "ERROR: Infomaniak API create failed for $fqdn $family"
+            return 1
+        }
+    fi
+
+    if dns_single "$fqdn" "$family" "$current_ip"; then
+        log "SUCCESS: $fqdn $family -> $current_ip (api)"
+    else
+        published="$(dig +short AAAA "$fqdn" @"$AUTH_NS" | head -n1)"
+        log "ERROR: Infomaniak API update reported success but authoritative DNS still serves ${published:-<none>} for $fqdn $family (expected $current_ip)"
+        return 1
+    fi
 }
 
 overall=0
