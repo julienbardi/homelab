@@ -46,12 +46,13 @@ fi
 
 # Already rendered this boot (no rotation) -> nothing to do — but only if
 # the conf carries the full current key set. A conf produced by an older
-# renderer (e.g. without ddns_netbird_domain) must be re-rendered.
+# renderer (e.g. without ddns_netbird_domain or infomaniak_api_token)
+# must be re-rendered.
 if [ -s "$DDNS_CONF" ] && [ "${FORCE_RENDER:-0}" != "1" ]; then
-    if grep -q '^ddns_netbird_domain=' "$DDNS_CONF"; then
+    if grep -q '^ddns_netbird_domain=' "$DDNS_CONF" && grep -q '^infomaniak_api_token=' "$DDNS_CONF"; then
         exit 0
     fi
-    echo "INFO: $DDNS_CONF lacks ddns_netbird_domain; re-rendering" >&2
+    echo "INFO: $DDNS_CONF lacks a current key; re-rendering" >&2
 fi
 
 install -d -o root -g root -m 0700 "$(dirname "$DDNS_CONF")"
@@ -70,12 +71,13 @@ declare -A rendered_vals=()
     "ddns_username=" + .ddns_username,
     "ddns_password=" + .ddns_password,
     "ddns_topdomain=" + .ddns_topdomain,
-    "ddns_netbird_domain=" + (.ddns_netbird_domain // "")
+    "ddns_netbird_domain=" + (.ddns_netbird_domain // ""),
+    "infomaniak_api_token=" + (.infomaniak_api_token // "")
 ' | while IFS= read -r line; do
     key="${line%%=*}"
     value="${line#*=}"
     case "$key" in
-        ddns_username|ddns_password|ddns_topdomain|ddns_netbird_domain) ;;
+        ddns_username|ddns_password|ddns_topdomain|ddns_netbird_domain|infomaniak_api_token) ;;
         *) echo "ERROR: unexpected key from secrets file: $key" >&2; exit 1 ;;
     esac
     case "$value" in

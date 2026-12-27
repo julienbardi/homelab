@@ -15,6 +15,22 @@
 	# exists (the router DNATs at L4, preserving source IP), so any
 	# client-supplied X-Forwarded-For/Scheme from the wire is discarded
 	# instead of being forwarded to upstreams like Immich.
+	# NetBird gRPC streams (SignalExchange/Job) are long-lived and idle
+	# between messages. Caddy's server-wide read/write idle timeouts
+	# default to 1m (modules/caddyhttp/app.go) and kill such streams at
+	# exactly 60s with an upstream "i/o timeout" -> 502, even though no
+	# timeout is configured here. Disable the idle deadlines on :443
+	# only; hard read/write timeouts remain unset, as before.
+	# NOTE: server options are first-match-wins, so this scoped block
+	# must precede the unscoped one and repeat trusted_proxies.
+	servers :443 {
+		trusted_proxies static 127.0.0.1
+		timeouts {
+			read_body_idle -1s
+			write_idle -1s
+		}
+	}
+
 	servers {
 		trusted_proxies static 127.0.0.1
 	}
