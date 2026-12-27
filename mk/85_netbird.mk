@@ -37,7 +37,10 @@ export NETBIRD_EXIT_HOSTNAME := netbird-exit
 export NETBIRD_EXIT_IPV4 := $(LAN_NETBIRD_EXIT)/24
 export NETBIRD_EXIT_GATEWAY4 := 10.89.12.1
 export NETBIRD_EXIT_IPV6 := $(LAN6_NETBIRD_EXIT)/64
-export NETBIRD_EXIT_GATEWAY6 := fd89:7a3b:42c0::1
+# Router ULA fd89:7a3b:42c0::1 was decommissioned 2026-12-15; the router
+# owns only its GUA on br0. A gw6 pointing at the dead ULA leaves the CT
+# with a FAILED neighbour and no IPv6 egress (IPv4 unaffected).
+export NETBIRD_EXIT_GATEWAY6 := 2a01:8b81:4802:ff00::1
 export NETBIRD_EXIT_CORES := 2
 export NETBIRD_EXIT_MEMORY_MB := 4096
 export NETBIRD_EXIT_SWAP_MB := 4096
@@ -392,6 +395,22 @@ netbird-exitnode-setup: \
 netbird-exitnode-status: netbird-exitnode-ct-verify | $(run_as_root)
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird status || true
 	@echo "ℹ️ Exit-node advertisement is configured manually in the NetBird dashboard; see the enrollment hint."
+
+# Repair a live CT created before NETBIRD_EXIT_GATEWAY6 pointed at the
+# router GUA: pct create only sets gw6 at creation, so an existing CT
+# keeps the decommissioned ULA gateway (FAILED neighbour, no IPv6 egress).
+# Idempotent: no-op when the live net0 already carries the current gw6.
+.PHONY: netbird-exitnode-gw6-fix
+netbird-exitnode-gw6-fix: netbird-exitnode-ct-verify | $(run_as_root)
+	@echo "🔍 Checking CT $(NETBIRD_EXIT_CT) net0 gw6..."
+	@if $(run_as_root) pct config $(NETBIRD_EXIT_CT) | grep -qE "^net0:.*gw6=$(NETBIRD_EXIT_GATEWAY6)(,|$$)"; then \
+		echo "✅ CT $(NETBIRD_EXIT_CT) already uses gw6=$(NETBIRD_EXIT_GATEWAY6)"; \
+	else \
+		echo "🔧 Rewriting CT $(NETBIRD_EXIT_CT) net0 with gw6=$(NETBIRD_EXIT_GATEWAY6)..."; \
+		$(run_as_root) pct set $(NETBIRD_EXIT_CT) --net0 "name=eth0,bridge=vmbr0,ip=$(NETBIRD_EXIT_IPV4),gw=$(NETBIRD_EXIT_GATEWAY4),ip6=$(NETBIRD_EXIT_IPV6),gw6=$(NETBIRD_EXIT_GATEWAY6)"; \
+		$(run_as_root) pct reboot $(NETBIRD_EXIT_CT); \
+		echo "✅ CT $(NETBIRD_EXIT_CT) restarted with gw6=$(NETBIRD_EXIT_GATEWAY6)"; \
+	fi
 
 .PHONY: netbird-backup
 netbird-backup: install-all

@@ -13,7 +13,9 @@ export JELLYFIN_IPV4 := 10.89.12.24/24
 export JELLYFIN_GATEWAY4 := 10.89.12.1
 
 export JELLYFIN_IPV6 := fd89:7a3b:42c0::24/64
-export JELLYFIN_GATEWAY6 := fd89:7a3b:42c0::1
+# Router ULA fd89:7a3b:42c0::1 was decommissioned 2026-12-15; the router
+# owns only its GUA on br0.
+export JELLYFIN_GATEWAY6 := 2a01:8b81:4802:ff00::1
 
 export JELLYFIN_CORES := 4
 export JELLYFIN_MEMORY_MB := 8192

@@ -13,7 +13,9 @@ export OPEN_WEBUI_IPV4 := 10.89.12.26/24
 export OPEN_WEBUI_GATEWAY4 := 10.89.12.1
 
 export OPEN_WEBUI_IPV6 := fd89:7a3b:42c0::26/64
-export OPEN_WEBUI_GATEWAY6 := fd89:7a3b:42c0::1
+# Router ULA fd89:7a3b:42c0::1 was decommissioned 2026-12-15; the router
+# owns only its GUA on br0.
+export OPEN_WEBUI_GATEWAY6 := 2a01:8b81:4802:ff00::1
 
 export OPEN_WEBUI_CORES := 2
 export OPEN_WEBUI_MEMORY_MB := 4096
