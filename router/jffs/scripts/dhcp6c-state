@@ -67,12 +67,19 @@ logger -t ipv6-lan "Configuring $IF with ${LAN_ADDR}/${PLEN}"
 
 ip -6 addr add "${LAN_ADDR}/${PLEN}" dev "$IF"
 
-# Restore ULA
+# Restore ULA (identity address; never a gateway — default route is RA).
+# Fail loudly: a silent `|| true` here left br0 without the ULA for a day
+# (2026-12-26/27) while every check still passed. Verify after adding.
 ULA_ADDR="$(nvram get ipv6_lan_addr)"
 ULA_PLEN="$(nvram get ipv6_lan_prefix)"
 
 if [ -n "$ULA_ADDR" ] && [ -n "$ULA_PLEN" ]; then
-    ip -6 addr add "${ULA_ADDR}/${ULA_PLEN}" dev "$IF" 2>/dev/null || true
+    if ! ip -6 addr add "${ULA_ADDR}/${ULA_PLEN}" dev "$IF"; then
+        logger -t ipv6-lan "ERROR: failed to add ULA ${ULA_ADDR}/${ULA_PLEN} on $IF"
+    fi
+    if ! ip -6 addr show dev "$IF" | grep -q "${ULA_ADDR}/${ULA_PLEN}"; then
+        logger -t ipv6-lan "ERROR: ULA ${ULA_ADDR}/${ULA_PLEN} not present on $IF after add"
+    fi
 fi
 
 # Restart dnsmasq so RA/DHCPv6 see the new prefix

@@ -403,17 +403,28 @@ netbird-exitnode-status: netbird-exitnode-ct-verify | $(run_as_root)
 # (FAILED neighbour, no IPv6 egress). The router's LAN GUA follows the
 # ISP-delegated prefix, so no static gw6 is correct — the CT takes its
 # default route from RA. Idempotent: no-op when net0 has no gw6.
-.PHONY: netbird-exitnode-gw6-fix
-netbird-exitnode-gw6-fix: netbird-exitnode-ct-verify | $(run_as_root)
-	@echo "🔍 Checking CT $(NETBIRD_EXIT_CT) net0 for static gw6..."
-	@if $(run_as_root) pct config $(NETBIRD_EXIT_CT) | grep -qE '^net0:.*gw6='; then \
-		echo "🔧 Removing static gw6 from CT $(NETBIRD_EXIT_CT) net0 (RA default route)..."; \
-		$(run_as_root) pct set $(NETBIRD_EXIT_CT) --net0 "name=eth0,bridge=vmbr0,ip=$(NETBIRD_EXIT_IPV4),gw=$(NETBIRD_EXIT_GATEWAY4),ip6=$(NETBIRD_EXIT_IPV6)"; \
-		$(run_as_root) pct reboot $(NETBIRD_EXIT_CT); \
-		echo "✅ CT $(NETBIRD_EXIT_CT) restarted without static gw6"; \
-	else \
-		echo "✅ CT $(NETBIRD_EXIT_CT) already uses RA default route (no static gw6)"; \
-	fi
+# Preserves the live hwaddr and firewall flag: pct set without hwaddr
+# regenerates the MAC (observed on CT 227 in #198).
+# Usage: make ct-strip-gw6 CT=224 IPV4=10.89.12.24/24 IPV6=fd89:7a3b:42c0::24/64
+.PHONY: ct-strip-gw6
+ct-strip-gw6: | $(run_as_root)
+	@ct="$(CT)"; ipv4="$(IPV4)"; ipv6="$(IPV6)"; \
+	[ -n "$$ct" ] && [ -n "$$ipv4" ] && [ -n "$$ipv6" ] || { \
+		echo "❌ Usage: make ct-strip-gw6 CT=<id> IPV4=<addr/prefix> IPV6=<addr/prefix>"; exit 1; }; \
+	cfg="$$( $(run_as_root) pct config "$$ct" )" || { echo "❌ pct config $$ct failed"; exit 1; }; \
+	net0="$$(printf '%s\n' "$$cfg" | grep '^net0:' )" || { echo "❌ CT $$ct has no net0"; exit 1; }; \
+	if ! printf '%s\n' "$$net0" | grep -qE 'gw6='; then \
+		echo "✅ CT $$ct already uses RA default route (no static gw6)"; exit 0; \
+	fi; \
+	hwaddr="$$(printf '%s\n' "$$net0" | sed -n 's/.*hwaddr=\([^,]*\).*/\1/p')"; \
+	fw="$$(printf '%s\n' "$$net0" | sed -n 's/.*firewall=\([^,]*\).*/\1/p')"; \
+	new_net0="name=eth0,bridge=vmbr0,ip=$$ipv4,gw=10.89.12.1,ip6=$$ipv6"; \
+	[ -n "$$hwaddr" ] && new_net0="$$new_net0,hwaddr=$$hwaddr"; \
+	[ -n "$$fw" ] && new_net0="$$new_net0,firewall=$$fw"; \
+	echo "🔧 Removing static gw6 from CT $$ct net0 (RA default route)..."; \
+	$(run_as_root) pct set "$$ct" --net0 "$$new_net0"; \
+	$(run_as_root) pct reboot "$$ct"; \
+	echo "✅ CT $$ct restarted without static gw6"
 
 .PHONY: netbird-backup
 netbird-backup: install-all

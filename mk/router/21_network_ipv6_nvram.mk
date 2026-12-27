@@ -147,6 +147,26 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 		if [ "$(VERBOSE)" -ge 1 ]; then \
 			echo "🟢 ULA LAN prefix already converged (ipv6_lan_prefix=$(LAN6_LAN_PREFIX_LEN))"; \
 		fi; \
+	fi; \
+	\
+	# --- Verify live ULA on br0 (NVRAM staging alone is not proof) --- \
+	$(MAKE) --no-print-directory router-ula-verify
+
+# Verify the router ULA identity address is actually present on br0.
+# NVRAM staging does not guarantee the address is installed (dhcp6c-state
+# flushes br0 on prefix events; the re-add can fail silently). Re-adds it
+# via the router's own ula-heal.sh when missing, then re-checks.
+.PHONY: router-ula-verify
+router-ula-verify: router-ssh-check
+	@if ssh "$(SSH_HOST_ROUTER)" "ip -6 addr show dev br0 | grep -q '$(LAN6_ROUTER)/$(LAN6_LAN_PREFIX_LEN)'"; then \
+		echo "🟢 Router ULA present on br0: $(LAN6_ROUTER)/$(LAN6_LAN_PREFIX_LEN)"; \
+	else \
+		echo "🔧 Router ULA missing on br0 — running ula-heal.sh"; \
+		ssh "$(SSH_HOST_ROUTER)" "/jffs/scripts/ula-heal.sh" || { \
+			echo "❌ ula-heal.sh failed to restore the router ULA"; exit 1; }; \
+		ssh "$(SSH_HOST_ROUTER)" "ip -6 addr show dev br0 | grep -q '$(LAN6_ROUTER)/$(LAN6_LAN_PREFIX_LEN)'" \
+			&& echo "🟢 Router ULA restored on br0" \
+			|| { echo "❌ Router ULA still missing after ula-heal.sh"; exit 1; }; \
 	fi
 
 
