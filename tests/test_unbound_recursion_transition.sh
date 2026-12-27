@@ -8,6 +8,7 @@ PASS=0; FAIL=0
 
 setup() {
   TMP="$(mktemp -d)"
+  export TMP # fake dig reads $TMP/flaky-count at runtime
   CALLS="$TMP/calls.log"
   : > "$CALLS"
   # Fake unbound-control: state file holds "on" or "off".
@@ -49,7 +50,7 @@ echo "dig \$*" >> "$CALLS"
 case "\$*" in
   *cloudflare.com*)
     case "\$DIG_MODE" in
-      good) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 3\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
+      good|flaky) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 3\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
       no-rrsig) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 1\\ncloudflare.com. 300 IN A 104.21.0.1\\n' ;;
       no-ad) printf ';; flags: qr rd ra; QUERY: 1, ANSWER: 2\\ncloudflare.com. 300 IN A 104.21.0.1\\ncloudflare.com. 300 IN RRSIG A 8 3 300\\n' ;;
       no-a) printf ';; flags: qr rd ra ad; QUERY: 1, ANSWER: 0\\n;; ANSWER: 0\\n' ;;
@@ -59,6 +60,14 @@ case "\$*" in
     case "\$DIG_MODE" in
       good|no-rrsig|no-ad|no-a) printf ';; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 10241\\n;; flags: qr rd ra; QUERY: 1, ANSWER: 0\\n' ;;
       bad-not-servfail) printf ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 10242\\n;; flags: qr rd ra; QUERY: 1, ANSWER: 1\\n' ;;
+      flaky) # first attempt: transient NOERROR (cold cache), then SERVFAIL
+        n=\$(cat "\$TMP/flaky-count" 2>/dev/null || echo 0); n=\$((n + 1)); echo "\$n" > "\$TMP/flaky-count"
+        if [[ "\$n" -eq 1 ]]; then
+          printf ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 10242\\n;; flags: qr rd ra; QUERY: 1, ANSWER: 1\\n'
+        else
+          printf ';; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 10241\\n;; flags: qr rd ra; QUERY: 1, ANSWER: 0\\n'
+        fi
+        ;;
     esac
     ;;
 esac
@@ -73,6 +82,8 @@ run_transition() {
   DIG="$TMP/dig" \
   UNBOUND_PORT=15335 \
   LOCK_FILE="$TMP/lock" \
+  VERIFY_ATTEMPTS="${VERIFY_ATTEMPTS:-5}" \
+  VERIFY_DELAY="${VERIFY_DELAY:-0}" \
   DIG_MODE="${DIG_MODE:-good}" \
   bash "$SCRIPT" > "$TMP/out.log" 2>&1
   echo $?
@@ -131,6 +142,12 @@ check "second run does not re-remove" 1 "$(grep -c 'forward_remove' "$CALLS" || 
 # 8. Rollback restores all configured addresses via forward_add.
 setup; DIG_MODE=no-rrsig rc=$(run_transition)
 check "rollback forward_add carries all 8 addresses" 1 "$(grep -c 'forward_add \. 9.9.9.9 149.112.112.112 2620:fe::fe 2620:fe::9 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001' "$CALLS" || true)"
+
+# 9. Transient first-attempt failure (cold cache) recovers on retry.
+setup; DIG_MODE=flaky rc=$(run_transition)
+check "flaky exits 0 after retry" 0 "$rc"
+check "flaky leaves forwarding off" off "$(cat "$TMP/state")"
+check "flaky never calls forward_add" 0 "$(grep -c 'forward_add' "$CALLS" || true)"
 
 echo
 echo "passed: $PASS  failed: $FAIL"

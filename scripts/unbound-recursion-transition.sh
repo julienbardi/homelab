@@ -12,9 +12,13 @@ set -euo pipefail
 #   3. Verify local recursion: cloudflare.com must resolve with RRSIG
 #      and the AD flag, and dnssec-failed.org must return SERVFAIL
 #      (proves DNSSEC enforcement, not just "some resolver answered").
-#   4. On any verification failure, restore the forward zone from the
-#      config (forward_add) and exit non-zero. An EXIT trap restores
-#      it if the script is interrupted before verification passes.
+#      Verification is retried: the first recursive query after
+#      forward_remove can race root priming / a cold cache, so a
+#      single transient failure must not roll back a healthy resolver.
+#   4. On verification failure after all retries, restore the forward
+#      zone from the config (forward_add) and exit non-zero. An EXIT
+#      trap restores it if the script is interrupted before
+#      verification passes.
 #
 # Forwarding is never disabled without a verified recursive path, and
 # Unbound is never restarted by this script: the forward-zone stays in
@@ -28,12 +32,16 @@ set -euo pipefail
 #   DIG              default: dig
 #   UNBOUND_PORT     default: 15335
 #   LOCK_FILE        default: /run/unbound-recursion-transition.lock
+#   VERIFY_ATTEMPTS  default: 5 (verification retries before rollback)
+#   VERIFY_DELAY     default: 5 (seconds between verification attempts)
 
 UNBOUND_CONTROL="${UNBOUND_CONTROL:-unbound-control}"
 UNBOUND_CONF="${UNBOUND_CONF:-/etc/unbound/unbound.conf}"
 DIG="${DIG:-dig}"
 UNBOUND_PORT="${UNBOUND_PORT:-15335}"
 LOCK_FILE="${LOCK_FILE:-/run/unbound-recursion-transition.lock}"
+VERIFY_ATTEMPTS="${VERIFY_ATTEMPTS:-5}"
+VERIFY_DELAY="${VERIFY_DELAY:-5}"
 
 log() { echo "[unbound-recursion] $*"; }
 
@@ -99,12 +107,20 @@ verify_recursion() {
   return 0
 }
 
-if verify_recursion; then
-  committed=1
-  log "recursive resolution verified (A + RRSIG + AD, DNSSEC failure rejected); forwarding stays disabled"
-  exit 0
-fi
+attempt=1
+while [[ "$attempt" -le "$VERIFY_ATTEMPTS" ]]; do
+  if verify_recursion; then
+    committed=1
+    log "recursive resolution verified (A + RRSIG + AD, DNSSEC failure rejected); forwarding stays disabled"
+    exit 0
+  fi
+  if [[ "$attempt" -lt "$VERIFY_ATTEMPTS" ]]; then
+    log "verification attempt $attempt/$VERIFY_ATTEMPTS failed; retrying in ${VERIFY_DELAY}s"
+    sleep "$VERIFY_DELAY"
+  fi
+  attempt=$((attempt + 1))
+done
 
-log "verification failed; restoring forwarding"
+log "verification failed after $VERIFY_ATTEMPTS attempts; restoring forwarding"
 restore_forwarding
 exit 1
