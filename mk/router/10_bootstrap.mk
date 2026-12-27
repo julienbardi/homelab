@@ -204,8 +204,14 @@ router-install-%: | router-bootstrap-primitives
 
 
 .PHONY: router-install-scripts
+# The apply step (services-start/firewall-start on the router) is
+# inlined below, after the file push — not a prerequisite, which
+# would run before the push and apply stale scripts. It is what
+# installs the ula_heal cron; without it, a script deploy never
+# applied the cron until the next router reboot (observed
+# 2026-12-27: ULA missing for hours, no heal cron present).
 router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
-	| repo-preflight ensure-router-ula
+	| repo-preflight ensure-router-ula router-ssh-check
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Installing scripts on router"; fi; \
 	set -e; \
 	set --; \
@@ -229,11 +235,13 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 		echo "❌ Router scripts could not be installed (rc=$$rc)"; \
 		exit $$rc; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 All router scripts processed"; fi
-
-.PHONY: router-scripts-invariants
-router-scripts-invariants: router-install-scripts | router-ssh-check
-	@echo "🛡️ Enforcing /jffs/scripts invariants + WAN bootstrap if IPv4 route missing"; \
+	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 All router scripts processed"; fi; \
+	\
+	# --- Apply: enforce invariants and run the hooks on the router ---
+	# Inlined (not a prerequisite): must run after the push above, and
+	# a nested make would re-parse every makefile. Keep in sync with
+	# the standalone router-scripts-invariants target below.
+	echo "🛡️ Enforcing /jffs/scripts invariants + WAN bootstrap if IPv4 route missing"; \
 	$(SSH_ROUTER) '\
 		set -e; \
 		\
@@ -281,7 +289,12 @@ router-scripts-invariants: router-install-scripts | router-ssh-check
 			/jffs/scripts/services-start || true; \
 		fi; \
 	'; \
-	echo "🟢 /jffs/scripts invariants enforced and applied"; \
+	echo "🟢 /jffs/scripts invariants enforced and applied"
+
+.PHONY: router-scripts-invariants
+# Standalone entry point: pushes scripts, then applies them (the
+# apply step is inlined in router-install-scripts above).
+router-scripts-invariants: router-install-scripts
 
 # Ensure runtime directory exists
 $(RUNTIME_DIR)/homelab:

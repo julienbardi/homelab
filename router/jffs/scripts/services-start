@@ -46,9 +46,12 @@ umask 022
 # 8) Ensure dns-enforcer cron job is installed
 cru a dns_enforcer "*/1 * * * * /jffs/scripts/dns-enforcer.sh"
 
-# 8b) Ensure ULA heal cron job is installed (re-adds router ULA if missing)
-cru d ula_heal
-cru a ula_heal "*/1 * * * * /jffs/scripts/ula-heal.sh"
+# 8b) Ensure ULA heal cron job is installed (re-adds router ULA if missing).
+# Idempotent: only add when absent, so repeated services-start runs
+# (router-apply-scripts on every deploy) do not duplicate the entry.
+if ! cru l 2>/dev/null | grep -q 'ula-heal\.sh'; then
+    cru a ula_heal "*/1 * * * * /jffs/scripts/ula-heal.sh"
+fi
 
 # 9) IPv6 watchdog requesting an IPv6 prefix if none is received
 cru d ipv6-watchdog
