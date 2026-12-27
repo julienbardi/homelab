@@ -272,6 +272,7 @@ update_record_api() {
         return 1
     }
 
+    # shellcheck disable=SC2016 # $t/$s are jq --arg variables, not shell expansions
     match_filter='[.. | objects | select(.type == $t and (.source // "" | sub("\\.$"; "")) == ($s | sub("\\.$"; "")))]'
     rec_ids="$(
         printf '%s' "$listing" | jq -r --arg t "$family" --arg s "$rec_source" \
