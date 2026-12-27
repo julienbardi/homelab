@@ -13,9 +13,8 @@ export JELLYFIN_IPV4 := 10.89.12.24/24
 export JELLYFIN_GATEWAY4 := 10.89.12.1
 
 export JELLYFIN_IPV6 := fd89:7a3b:42c0::24/64
-# Router ULA fd89:7a3b:42c0::1 was decommissioned 2026-12-15; the router
-# owns only its GUA on br0.
-export JELLYFIN_GATEWAY6 := 2a01:8b81:4802:ff00::1
+# No static gw6: the router's LAN GUA follows the ISP-delegated prefix
+# (dhcp6c-state sets ${ipv6_prefix}::1 on br0); use RA instead.
 
 export JELLYFIN_CORES := 4
 export JELLYFIN_MEMORY_MB := 8192
@@ -91,7 +90,7 @@ jellyfin-ct-create: jellyfin-template-verify jellyfin-storage-create | $(run_as_
 			--rootfs $(JELLYFIN_STORAGE):$(JELLYFIN_ROOTFS_GB) \
 			--onboot $(JELLYFIN_ONBOOT) \
 			--tags $(JELLYFIN_TAGS) \
-			--net0 name=eth0,bridge=vmbr0,ip=$(JELLYFIN_IPV4),gw=$(JELLYFIN_GATEWAY4),ip6=$(JELLYFIN_IPV6),gw6=$(JELLYFIN_GATEWAY6); \
+			--net0 name=eth0,bridge=vmbr0,ip=$(JELLYFIN_IPV4),gw=$(JELLYFIN_GATEWAY4),ip6=$(JELLYFIN_IPV6); \
 		echo "✅ CT $(JELLYFIN_CT) created"; \
 	fi
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(JELLYFIN_CT) ready"
