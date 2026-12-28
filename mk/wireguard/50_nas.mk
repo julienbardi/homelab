@@ -4,7 +4,7 @@
 
 wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 		$(INSTALL_PATH)/wg-readiness-probe.sh \
-		| wg-generate
+		| wg-generate $(run_as_root)
 		@echo "📦 [nas   ] Installing WireGuard configurations..."; \
 		EXECUTE_DEPLOY=0; \
 		if [ -f "$(WG_NAS_DIRTY_STAMP)" ]; then EXECUTE_DEPLOY=1; fi; \
@@ -12,7 +12,7 @@ wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 				if ! [ -f "$(WG_OUTPUT_SERVER)/$$iface.conf" ]; then continue; fi; \
 				EXPECTED_GEN=$$(grep -E '^#[[:space:]]*WG_GENERATION:' "$(WG_OUTPUT_SERVER)/$$iface.conf" | awk '{print $$3}' 2>/dev/null || echo "0"); \
 				if [ -x "$(INSTALL_PATH)/wg-readiness-probe.sh" ]; then \
-						if ! "$(INSTALL_PATH)/wg-readiness-probe.sh" "$$iface" "$(WG_OUTPUT_SERVER)/$$iface.conf" "$$EXPECTED_GEN" "$(STAMP_DIR_ROOT)"; then \
+						if ! $(run_as_root) "$(INSTALL_PATH)/wg-readiness-probe.sh" "$$iface" "$(WG_OUTPUT_SERVER)/$$iface.conf" "$$EXPECTED_GEN" "$(STAMP_DIR_ROOT)"; then \
 								echo "⚠️  Kernel link drift verified on NAS interface $$iface"; \
 								EXECUTE_DEPLOY=1; \
 						fi; \
