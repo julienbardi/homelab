@@ -40,7 +40,7 @@ This is the *source of truth* for the entire homelab.
 | ------ | --------- |
 | `~/src/homelab/homelab.env` | Global operator configuration (env vars) |
 | `~/src/homelab/docs/` | Documentation, architecture, notes |
-| `~/src/homelab/security/` | Security metadata (e.g., compromised_keys.tsv) |
+| `~/src/homelab/security/` | Security metadata (revoked-pubkeys.txt — fingerprint-only revocation list for age and WireGuard keys) |
 | `~/src/homelab/secrets/` | Encrypted or WITH_SECRETS‑protected material |
 
 ### 1.2 WireGuard (authoritative control plane)

@@ -61,7 +61,8 @@ setup() {
   printf 'wireguard_psk_omen_julie: PSK-OLD-OMEN\nwireguard_psk_phone_julie: PSK-OLD-PHONE\n' > "$SECRETS_FILE"
   make_fake_wg
   make_fake_sops
-  export WG_ROOT SECRETS_FILE SOPS_BIN="$TMP/sops" SOPS_AGE_PUBKEY_EXPECTED="age1test" WG_BIN="$TMP/wg"
+  REVOKED_PUBKEYS="$TMP/revoked-pubkeys.txt"
+  export WG_ROOT REVOKED_PUBKEYS SECRETS_FILE SOPS_BIN="$TMP/sops" SOPS_AGE_PUBKEY_EXPECTED="age1test" WG_BIN="$TMP/wg"
 }
 
 run_rotate() { # run_rotate <name> [PUBKEY=...] [REASON=...]
@@ -76,8 +77,8 @@ fp_of() { printf '%s' "$1" | sha256sum | cut -c1-16; }
 setup
 run_rotate omen-julie REASON="compromised laptop"
 check "server-generated rotation exits 0" test "$RC" -eq 0
-check "old key fingerprint blocked" grep -qE "^$(fp_of 'T0xELU9NRU4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')([[:space:]]|$)" "$WG_ROOT/revoked-pubkeys.txt"
-check "rotation reason recorded" grep -q "omen-julie rotated — compromised laptop" "$WG_ROOT/revoked-pubkeys.txt"
+check "old key fingerprint blocked" grep -qE "^$(fp_of 'T0xELU9NRU4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')([[:space:]]|$)" "$REVOKED_PUBKEYS"
+check "rotation reason recorded" grep -q "omen-julie rotated — compromised laptop" "$REVOKED_PUBKEYS"
 check "new private key installed" test -s "$WG_ROOT/keys/clients/omen-julie.key"
 check "new pubkey differs from old" test "$(cat "$WG_ROOT/keys/clients/omen-julie.pub")" != "T0xELU9NRU4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 check "TSV row preserved" grep -q $'^omen-julie\twindows\twg7\tfull\t1\t1$' "$WG_ROOT/input/clients.tsv"
@@ -94,7 +95,7 @@ check "no duplicate PSK entry" test "$(grep -c '^wireguard_psk_omen_julie:' "$SE
 setup
 run_rotate phone-julie PUBKEY="TkVXLVBIT05FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 check "BYOK rotation exits 0" test "$RC" -eq 0
-check "BYOK old key blocked" grep -qE "^$(fp_of 'T0xELVBIT05FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')([[:space:]]|$)" "$WG_ROOT/revoked-pubkeys.txt"
+check "BYOK old key blocked" grep -qE "^$(fp_of 'T0xELVBIT05FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')([[:space:]]|$)" "$REVOKED_PUBKEYS"
 check "BYOK new pubkey installed" grep -q '^TkVXLVBIT05FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' "$WG_ROOT/keys/clients/phone-julie.pub"
 check "BYOK still has no private key" test ! -e "$WG_ROOT/keys/clients/phone-julie.pub.key"
 # shellcheck disable=SC2016 # $1 is expanded by the inner bash -c

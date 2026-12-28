@@ -59,7 +59,8 @@ wgs1	PUB-PHONE	PSK	(none)	10.101.0.9/32, fd89:7a3b:42c0:101::9/128	0	0	0	0
 wgs1	PUB-WIN	PSK	(none)	10.101.0.11/32, fd89:7a3b:42c0:101::11/128, 10.89.12.0/24, fd89:7a3b:42c0::/64	0	0	0	0
 EOF
   make_fake_wg
-  export WG_ROOT WG_DUMP_FILE WG_BIN="$TMP/wg" \
+  REVOKED_PUBKEYS="$TMP/revoked-pubkeys.txt"
+  export WG_ROOT REVOKED_PUBKEYS WG_DUMP_FILE WG_BIN="$TMP/wg" \
          LAN_NET="10.89.12.0/24" LAN6_NET="fd89:7a3b:42c0::/64"
   unset WG_DUMP_FAIL
 }
@@ -106,7 +107,7 @@ check "allowedips-mismatch finding printed" grep -q "allowedips-mismatch pubkey=
 
 # --- 6. Revoked key still live ----------------------------------------------
 setup
-printf '%s  2026-12-26T00:00:00Z  PUB-OMEN revoked\n' "$(printf '%s' 'PUB-OMEN' | sha256sum | cut -c1-16)" > "$WG_ROOT/revoked-pubkeys.txt"
+printf '%s  2026-12-26T00:00:00Z  PUB-OMEN revoked\n' "$(printf '%s' 'PUB-OMEN' | sha256sum | cut -c1-16)" > "$REVOKED_PUBKEYS"
 run_verify
 check "revoked live peer exits 1" test "$RC" -eq 1
 check "revoked-peer-live finding printed" grep -q "revoked-peer-live pubkey=PUB-OMEN" "$TMP/out.log"

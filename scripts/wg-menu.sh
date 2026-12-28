@@ -74,8 +74,8 @@ show_status() {
         printf '  %s(no peer-map generated yet — run option 8)%s\n' "$DIM" "$NC"
     fi
     printf '\n%sRevoked keys:%s\n' "$BOLD" "$NC"
-    if [[ -f wireguard/revoked-pubkeys.txt ]]; then
-        sed 's/^/  /' wireguard/revoked-pubkeys.txt
+    if [[ -f security/revoked-pubkeys.txt ]]; then
+        sed 's/^/  /' security/revoked-pubkeys.txt
     else
         printf '  %s(none)%s\n' "$DIM" "$NC"
     fi
@@ -188,9 +188,9 @@ act_rotate() {
 }
 
 act_revoke_list() {
-    if [[ -f wireguard/revoked-pubkeys.txt ]]; then
+    if [[ -f security/revoked-pubkeys.txt ]]; then
         printf '\n%sRevocation blocklist:%s\n' "$BOLD" "$NC"
-        sed 's/^/  /' wireguard/revoked-pubkeys.txt
+        sed 's/^/  /' security/revoked-pubkeys.txt
     else
         printf '%s(none)%s\n' "$DIM" "$NC"
     fi
@@ -243,7 +243,7 @@ act_help() {
   nests make):
     wg-add-peer         server-generated keypair + PSK in SOPS
     wg-add-peer-pubkey  BYOK: client-supplied public key + PSK in SOPS
-    wg-revoke-peer      fingerprint into revoked-pubkeys.txt, shred, de-enroll
+    wg-revoke-peer      fingerprint into security/revoked-pubkeys.txt, shred, de-enroll
     wg-rotate-peer      fresh keypair + PSK, old key blocked, TSV row kept
     wg-revoke-check     fail wg-generate if an active key is revoked
     wg-list-peers       roster from clients.tsv
