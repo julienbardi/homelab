@@ -112,6 +112,7 @@ check "allowedips-mismatch finding printed" grep -q "allowedips-mismatch pubkey=
 setup
 run_verify
 check "undeclared interface peers are ignored" test "$RC" -eq 0
+# shellcheck disable=SC2016
 check "no extra-peer finding for wt0" bash -c '! grep -q "extra-peer pubkey=PUB-NETBIRD" "$1"' _ "$TMP/out.log"
 
 # --- 6. Revoked key still live ----------------------------------------------

@@ -180,7 +180,7 @@ do_up() {
                 # (fd handling across sudo), and `|| true` previously hid
                 # failures entirely.
                 stripped="$(mktemp)"
-                if sudo wg-quick strip "$f" > "$stripped" 2>/dev/null \
+                if wg-quick strip "$f" > "$stripped" 2>/dev/null \
                         && sudo wg setconf "$iface" "$stripped"; then
                     log "🔄 Re-applied $iface from $f"
                 else

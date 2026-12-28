@@ -113,10 +113,12 @@ run_script "$REVOKE" NAME=omen-julie REASON="compromised laptop"
 check "revoke exits 0" test "$RC" -eq 0
 check "revoke blocks old key fingerprint" grep -qE "^$(fp_of 'T0xELU9NRU4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')([[:space:]]|$)" "$REVOKED_PUBKEYS"
 check "revoke records reason" grep -q "omen-julie — compromised laptop" "$REVOKED_PUBKEYS"
+# shellcheck disable=SC2016
 check "revoke removes TSV row" bash -c '! grep -q "^omen-julie" "$1"' _ "$WG_ROOT/input/clients.tsv"
 check "revoke shreds private key" test ! -e "$WG_ROOT/keys/clients/omen-julie.key"
 check "revoke shreds public key" test ! -e "$WG_ROOT/keys/clients/omen-julie.pub"
 check "revoke shreds client conf" test ! -e "$WG_ROOT/output/clients/omen-julie.conf"
+# shellcheck disable=SC2016
 check "revoke drops PSK from SOPS" bash -c '! grep -q "^wireguard_psk_omen_julie:" "$1"' _ "$SECRETS_FILE"
 check "revoke leaves other PSKs untouched" grep -q '^wireguard_psk_phone_julie: PSK-OLD-PHONE$' "$SECRETS_FILE"
 check "revoke leaves other peers untouched" grep -q $'^phone-julie\tandroid\twgs1\tsplit\t0\t1$' "$WG_ROOT/input/clients.tsv"
