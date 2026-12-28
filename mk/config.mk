@@ -168,12 +168,6 @@ export ACME_ISSUE_SCRIPT
 ACME_RENEW_SCRIPT := /usr/local/bin/acme-renew.sh
 export ACME_RENEW_SCRIPT
 
-# ------------------------------------------------------------
-# DDNS environment file (root-owned), used in mk/07_secrets.mk
-# ------------------------------------------------------------
-DDNS_ENV_FILE := /etc/homelab/ddns.env
-export DDNS_ENV_FILE
-
 # Canonical certificate store
 SSL_CANONICAL_DIR := /var/lib/ssl/canonical
 export SSL_CANONICAL_DIR

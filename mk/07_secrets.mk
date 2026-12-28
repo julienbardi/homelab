@@ -56,7 +56,6 @@ SECRETS_TARGETS := \
 	secrets-init \
 	check-age-key \
 	secrets-runtime-init \
-	ddns-env \
 	ddns-runtime \
 	test-infomaniak-token \
 	test-infomaniak-txt-dryrun \
@@ -294,8 +293,6 @@ secrets-init:
 	fi; \
 	echo "⚙️ Creating empty secrets structure"; \
 	printf "%s\n" \
-		"infomaniak_api_key: \"\"" \
-		"infomaniak_api_secret: \"\"" \
 		"infomaniak_api_token: \"\"" \
 		"ddns_username: \"\"" \
 		"ddns_password: \"\"" \
@@ -377,45 +374,6 @@ secrets-runtime-init:
 	@mkdir -p \
 		"$(HOMELAB_RUNTIME_USER)/secrets" \
 		"$(SECRETS_TMP_DIR)"
-
-DDNS_ENV_FILE := /etc/homelab/ddns.env
-
-.PHONY: ddns-env-dir
-ddns-env-dir: | $(run_as_root)
-	@$(run_as_root) install -d -m 0755 -o $(ROOT_UID) -g $(ROOT_GID) /etc/homelab
-
-.PHONY: ddns-env
-ddns-env: ddns-env-dir secrets-runtime-init $(YQ_STAMP) | $(run_as_root)
-	@{ \
-		export SOPS_BIN="$(SOPS_BIN)"; \
-		export SECRETS_FILE="$(SECRETS_FILE)"; \
-		export YQ="$(YQ)"; \
-		\
-		$(run_as_root) bash -euo pipefail -c ' \
-			SOPS_BIN="$${SOPS_BIN:-/usr/local/bin/sops}"; \
-			SECRETS_FILE="$${SECRETS_FILE:-/tank/julie/src/homelab/secrets.enc.yaml}"; \
-			YQ="$${YQ:-/usr/local/bin/yq}"; \
-			tmp="$$(mktemp)"; \
-			trap "rm -f \"$$tmp\"" EXIT; \
-			umask 077; \
-			\
-			eval "$$( \
-				"$$SOPS_BIN" -d "$$SECRETS_FILE" \
-				| "$$YQ" -r '\'' \
-					"INFOMANIAK_API_KEY=" + .infomaniak_api_key, \
-					"INFOMANIAK_API_SECRET=" + .infomaniak_api_secret \
-				'\'' \
-			)"; \
-			\
-			printf "%s\n" \
-				"INFOMANIAK_API_KEY=$$INFOMANIAK_API_KEY" \
-				"INFOMANIAK_API_SECRET=$$INFOMANIAK_API_SECRET" \
-				> "$$tmp"; \
-			\
-			install -m 600 -o $(ROOT_UID) -g $(ROOT_GID) "$$tmp" "$(DDNS_ENV_FILE)"; \
-		'; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔐 Updated $(DDNS_ENV_FILE)"; fi; \
-	}
 
 DDNS_RUNTIME_FILE := /run/homelab/ddns/ddns.conf
 # Contract: root-owned, RAM-only, consumed by DDNS updater.
