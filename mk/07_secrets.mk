@@ -434,13 +434,13 @@ ddns-runtime: \
 
 .PHONY: test-infomaniak-token
 test-infomaniak-token: $(STAMP_SOPS)
-	@$(call WITH_SECRETS, printf "INFOMANIAK_API_TOKEN=%s\n" "$$INFOMANIAK_API_TOKEN")
+	@$(call WITH_SECRETS, if [ -n "$${infomaniak_api_token:-}" ]; then echo "🟢 infomaniak_api_token present (length $${#infomaniak_api_token})"; else echo "❌ infomaniak_api_token missing"; exit 1; fi)
 
 .PHONY: test-infomaniak-dns-api
 test-infomaniak-dns-api: $(STAMP_SOPS)
 	@$(call WITH_SECRETS, \
 		curl -s -o /dev/null -w "HTTP=%{http_code}\n" \
-			-H "Authorization: Bearer $$INFOMANIAK_API_TOKEN" \
+			-H "Authorization: Bearer $$infomaniak_api_token" \
 			https://api.infomaniak.com/2/domains/domains \
 	)
 
@@ -456,7 +456,7 @@ test-infomaniak-txt-dryrun: $(STAMP_SOPS)
 		value="homelab-dryrun-$$RANDOM"; \
 		echo "🟦 Creating TXT on zone $$domain: $$name ➡️ $$value"; \
 		resp=$$(curl -s -X POST \
-			-H "Authorization: Bearer $$INFOMANIAK_API_TOKEN" \
+			-H "Authorization: Bearer $$infomaniak_api_token" \
 			-H "Content-Type: application/json" \
 			-d "{\"type\":\"TXT\",\"name\":\"$$name\",\"target\":\"$$value\",\"ttl\":60}" \
 			"https://api.infomaniak.com/2/zones/$$domain/records"); \
@@ -465,7 +465,7 @@ test-infomaniak-txt-dryrun: $(STAMP_SOPS)
 		echo "🟢 Created TXT record id=$$rec_id"; \
 		echo "🟦 Deleting TXT id=$$rec_id"; \
 		curl -s -X DELETE \
-			-H "Authorization: Bearer $$INFOMANIAK_API_TOKEN" \
+			-H "Authorization: Bearer $$infomaniak_api_token" \
 			"https://api.infomaniak.com/2/zones/$$domain/records/$$rec_id" >/dev/null; \
 		echo "🟢 Deleted TXT record"; \
 	)
