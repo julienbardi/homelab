@@ -13,7 +13,7 @@ authentik-config-check: secrets-ready
 		$(COMPOSE_AUTHENTIK) config --quiet; \
 	)
 
-.PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs authentik-code-server authentik-open-webui
+.PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs authentik-code-server authentik-open-webui authentik-rotate-db-password
 
 authentik-deploy: secrets-ready
 	@$(call verbose_echo,🚀 Deploying Authentik...)
@@ -22,6 +22,34 @@ authentik-deploy: secrets-ready
 		export AUTHENTIK_POSTGRES_PASSWORD="$$AUTHENTIK_POSTGRES_PASSWORD"; \
 		$(COMPOSE_AUTHENTIK) up -d; \
 	)
+
+# Rotate the Authentik Postgres password:
+# 1. Renders the NEW password from SOPS (authoritative source)
+# 2. Reads the CURRENT password from the running authentik-postgresql
+#    container environment (pre-rotation)
+# 3. Verifies current cred still connects, then ALTER USER to the new one
+# 4. Convergence is NOT triggered here (recursive make is forbidden):
+#    run `make authentik-rotate-db-password authentik-deploy` so the rotate
+#    recipe finishes before authentik-deploy re-renders the stack from SOPS.
+# Old password stops working at step 3 commit; rollback = ALTER back.
+authentik-rotate-db-password: secrets-ready
+	@echo "🔄 Rotating Authentik DB password from SOPS…"
+	@CURRENT=$$(docker exec authentik-postgresql printenv POSTGRES_PASSWORD); \
+	[ -n "$$CURRENT" ] || { echo "❌ No current POSTGRES_PASSWORD in authentik-postgresql"; exit 1; }; \
+	PGPASSWORD="$$CURRENT" docker exec -e PGPASSWORD="$$CURRENT" \
+		authentik-postgresql psql -U authentik -d authentik -c "SELECT 1" >/dev/null || \
+	{ echo "❌ Current password no longer connects — aborting rotation"; exit 1; }; \
+	echo "🔓 Verified current credential connects"
+	@NEW_PW=$$($(call SECRET,AUTHENTIK_POSTGRES_PASSWORD)); \
+	[ -n "$$NEW_PW" ] || { echo "❌ AUTHENTIK_POSTGRES_PASSWORD missing in SOPS"; exit 1; }; \
+	case "$$NEW_PW" in *\'*) echo "❌ Password must not contain single quotes"; exit 1;; esac; \
+	docker exec -e PGPASSWORD="$$NEW_PW" authentik-postgresql \
+		psql -U authentik -d authentik -c "ALTER USER authentik WITH PASSWORD '$$NEW_PW';" \
+		&& echo "✅ New credential applied and DB password rotated" || { \
+		echo "❌ ALTER USER failed — DB unchanged"; exit 1; }
+	@echo "🔑 DB password rotated"
+	@echo "➡️ Converge next: make authentik-rotate-db-password authentik-deploy"
+	@echo "✅ Authentik DB password rotation complete"
 
 authentik-up: authentik-deploy
 
