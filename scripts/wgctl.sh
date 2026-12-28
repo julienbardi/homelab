@@ -168,11 +168,29 @@ do_up() {
     else
         for f in "${NAS_WG_CONF}"/*.conf; do
             [[ -e "$f" ]] || continue
-            if ip link show "$(basename "$f" .conf)" >/dev/null 2>&1; then
-                # Already up — re-sync with possibly updated config (new peers etc.)
-                sudo bash -c "wg syncconf '$(basename "$f" .conf)' <(wg-quick strip '$f')" || true
+            iface="$(basename "$f" .conf)"
+            if ip link show "$iface" >/dev/null 2>&1; then
+                # Already up — apply the full generated config. wg syncconf
+                # only adds/removes peers and updates PSKs/endpoints; it
+                # never changes AllowedIPs of existing peers, so LAN-route
+                # changes would silently not take effect. wg setconf
+                # replaces the peer set wholesale (config is generated and
+                # validated by wg-generate). Strip to a temp file first:
+                # process substitution inside `sudo bash -c` is fragile
+                # (fd handling across sudo), and `|| true` previously hid
+                # failures entirely.
+                stripped="$(mktemp)"
+                if sudo wg-quick strip "$f" > "$stripped" 2>/dev/null \
+                        && sudo wg setconf "$iface" "$stripped"; then
+                    log "🔄 Re-applied $iface from $f"
+                else
+                    log "❌ Failed to re-apply $iface from $f"
+                    rm -f "$stripped"
+                    exit 1
+                fi
+                rm -f "$stripped"
             else
-                sudo wg-quick up "$f" 2>/dev/null || true
+                sudo wg-quick up "$f" || { log "❌ Failed to bring up $iface"; exit 1; }
             fi
         done
     fi

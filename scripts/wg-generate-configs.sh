@@ -229,6 +229,18 @@ EOF
     #
     # --- CLIENT GENERATION ---
     #
+    # LAN routes (LAN_NET/LAN6_NET) may be claimed by only ONE peer per
+    # interface: the kernel cryptokey routing table rejects duplicate
+    # prefixes, and wg setconf silently keeps the last claim. Assign
+    # them to the last Windows full-tunnel peer per interface so the
+    # generated config is deterministic and matches runtime.
+    declare -A LAN_OWNER
+    while IFS=$'\t' read -r _name _os _iface _mode _lan _enabled _rest; do
+        _name="$(echo "$_name" | xargs)"; _iface="$(echo "$_iface" | xargs)"
+        [[ -z "$_name" || "${_name,,}" == "name" || "${_iface,,}" == "iface" || "$_name" == "#"* ]] && continue
+        [[ "$_os" == "windows" && "$_mode" == "full" ]] && LAN_OWNER["$_iface"]="$_name"
+    done < <(grep -vE '^\s*(#|name|$)' "$CLIENTS_TSV")
+
 # shellcheck disable=SC2034
     while IFS=$'\t' read -r name os iface mode lan enabled rest; do
         # Trim whitespace
@@ -370,11 +382,12 @@ EOF
     # -------------------------------
     # Compute router AllowedIPs safely
     # -------------------------------
-    if [[ "$os" == "windows" && "$acc" == "full" ]]; then
-        # Full tunnel Windows client
+    if [[ "$os" == "windows" && "$acc" == "full" && "${LAN_OWNER[$iface]:-}" == "$name" ]]; then
+        # Full tunnel Windows client designated LAN owner for this interface
         ROUTER_ALLOWEDIPS="${ipv4}/32, ${ipv6}/128, 10.89.12.0/24, fd89:7a3b:42c0::/64"
     else
-        # Default restricted client
+        # Default restricted client (incl. non-owner full-tunnel peers:
+        # duplicate LAN prefixes are rejected by the kernel)
         ROUTER_ALLOWEDIPS="${ipv4}/32, ${ipv6}/128"
     fi
 

@@ -151,10 +151,10 @@ wg-revoke-peer:
 # --------------------------------------------------------------------
 
 .PHONY: wg-rotate-peer
-wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh
+wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh | $(run_as_root)
 	@set -euo pipefail; \
 	[ -n "$(NAME)" ] || { echo "usage: make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]"; exit 1; }; \
-	$(call WITH_SECRETS, env NAME="$(NAME)" PUBKEY="$(PUBKEY)" REASON="$(REASON)" WG_ROOT="$(WG_ROOT)" REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" SECRETS_FILE="$(SECRETS_FILE)" SOPS_BIN="$(SOPS_BIN)" SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" $(INSTALL_PATH)/wg-rotate-peer.sh)
+	$(call WITH_SECRETS, $(run_as_root) env NAME="$(NAME)" PUBKEY="$(PUBKEY)" REASON="$(REASON)" WG_ROOT="$(WG_ROOT)" REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" SECRETS_FILE="$(SECRETS_FILE)" SOPS_BIN="$(SOPS_BIN)" SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" $(INSTALL_PATH)/wg-rotate-peer.sh)
 
 # --------------------------------------------------------------------
 # Read-only drift verification: live `wg show all dump` vs compiled
@@ -166,8 +166,8 @@ wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh
 # --------------------------------------------------------------------
 
 .PHONY: wg-drift-verify
-wg-drift-verify: $(INSTALL_PATH)/wg-drift-verify.sh
-	@env WG_ROOT="$(WG_ROOT)" REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" LAN_NET="$(LAN_NET)" LAN6_NET="$(LAN6_NET)" $(INSTALL_PATH)/wg-drift-verify.sh
+wg-drift-verify: $(INSTALL_PATH)/wg-drift-verify.sh | $(run_as_root)
+	@$(run_as_root) env WG_ROOT="$(WG_ROOT)" REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" LAN_NET="$(LAN_NET)" LAN6_NET="$(LAN6_NET)" $(INSTALL_PATH)/wg-drift-verify.sh
 
 # --------------------------------------------------------------------
 # Read-only file metadata drift verification (owner/group/mode/content)
@@ -289,7 +289,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		$(WG_INTERFACE_LIST_STAMP) \
 		wg-subnets router-bootstrap-wg-keys \
 		$(INSTALL_PATH)/wg-generate-configs.sh | $(run_as_root)
-	@ROUTER_OLD_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_OLD_HASH=""; \
+	ROUTER_OLD_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf $(WG_OUTPUT_SERVER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_OLD_HASH=""; \
 	$(run_as_root) env \
 		RUNTIME_DIR="$(RUNTIME_DIR)" \
 		DNS_TOPDOMAIN_NAME="$$( $(call WITH_SECRETS, sh -c 'echo "$$ddns_topdomain"') )" \
@@ -313,7 +313,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		ROOT_UID=$(ROOT_UID) \
 		REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" \
 		$(INSTALL_PATH)/wg-generate-configs.sh; \
-	ROUTER_NEW_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_NEW_HASH=""; \
+	ROUTER_NEW_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf $(WG_OUTPUT_SERVER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_NEW_HASH=""; \
 	if [ "$$ROUTER_OLD_HASH" != "$$ROUTER_NEW_HASH" ]; then \
 		echo "🔄 WireGuard configuration mutation caught — marking runtime topologies dirty"; \
 		$(run_as_root) touch "$(WG_ROUTER_DIRTY_STAMP)" "$(WG_NAS_DIRTY_STAMP)"; \

@@ -49,11 +49,9 @@ $(WG_INTERFACE_LIST_STAMP): $(WG_ROOT)/input/wg-interfaces.tsv ensure-state-dirs
 		| awk '{print "WG_INTERFACES_NAS := " $$0}' \
 		| $(run_as_root) tee "$(WG_INTERFACE_LIST_STAMP)" >/dev/null
 
-# Include NAS interface list if present
-ifeq ($(wildcard $(WG_INTERFACES_MK)),)
-# file missing → do nothing
-else
-include $(WG_INTERFACES_MK)
-endif
+# Compute NAS interface list inline at parse time. Do NOT include
+# $(WG_INTERFACE_LIST_STAMP): its prerequisites are .PHONY, so including
+# it makes make remake it, re-read, and remake it forever.
+WG_INTERFACES_NAS := $(shell awk -F'\t' '$$2=="nas" && $$1!~/^#/ {print $$1}' $(WG_ROOT)/input/wg-interfaces.tsv | tr '\n' ' ' | sed 's/ *$$//')
 
 endif

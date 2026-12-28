@@ -47,16 +47,19 @@ setup() {
     printf 'PUB-PHONE\tphone-julie\twgs1\t10.101.0.9\tfd89:7a3b:42c0:101::9\tsplit\t0\n'
     printf 'PUB-WIN\twin-router\twgs1\t10.101.0.11\tfd89:7a3b:42c0:101::11\tfull\t1\n'
   } > "$WG_ROOT/output/peer-map.tsv"
-  # Canned runtime dump: interface headers (5 fields, "(none)") + peers.
-  # win-router is Windows full-tunnel on router-hosted wgs1, so its
-  # expected AllowedIPs include LAN_NET/LAN6_NET (generator rule).
+  # Canned runtime dump: interface headers (5 fields, fwmark) + peers.
+  # omen-julie (last Windows full peer on wg7) and win-router (only
+  # Windows full peer on wgs1) own LAN_NET/LAN6_NET (generator rule:
+  # one owner per interface). Kernel renders IPv6 unpadded and without
+  # spaces after commas; the verifier must normalize before comparing.
   WG_DUMP_FILE="$TMP/dump.txt"
   cat > "$WG_DUMP_FILE" <<'EOF'
 wg7	PUB-SERVER-WG7	(none)	(none)	(none)
-wg7	PUB-OMEN	PSK	(none)	10.7.0.5/32, fd89:7a3b:42c0:7::5/128	0	0	0	0
+wg7	PUB-OMEN	PSK	(none)	10.7.0.5/32,fd89:7a3b:42c0:7::5/128,10.89.12.0/24,fd89:7a3b:42c0::/64	0	0	0	0
 wgs1	PUB-SERVER-WGS1	(none)	(none)	(none)
 wgs1	PUB-PHONE	PSK	(none)	10.101.0.9/32, fd89:7a3b:42c0:101::9/128	0	0	0	0
 wgs1	PUB-WIN	PSK	(none)	10.101.0.11/32, fd89:7a3b:42c0:101::11/128, 10.89.12.0/24, fd89:7a3b:42c0::/64	0	0	0	0
+wt0	PUB-NETBIRD	PSK	(none)	10.89.12.0/24	0	0	0	0
 EOF
   make_fake_wg
   REVOKED_PUBKEYS="$TMP/revoked-pubkeys.txt"
@@ -98,12 +101,18 @@ run_verify
 check "wrong interface exits 1" test "$RC" -eq 1
 check "wrong-interface finding printed" grep -q "wrong-interface pubkey=PUB-OMEN expected=wg7 actual=wgs1" "$TMP/out.log"
 
-# --- 5. AllowedIPs mismatch (Windows router full-tunnel LAN suffix) ----------
+# --- 5. AllowedIPs mismatch (Windows full-tunnel LAN suffix) -----------------
 setup
-sed -i 's|, 10.89.12.0/24, fd89:7a3b:42c0::/64||' "$WG_DUMP_FILE"
+sed -i '/^wgs1\tPUB-WIN/s|, 10.89.12.0/24, fd89:7a3b:42c0::/64||' "$WG_DUMP_FILE"
 run_verify
 check "AllowedIPs mismatch exits 1" test "$RC" -eq 1
 check "allowedips-mismatch finding printed" grep -q "allowedips-mismatch pubkey=PUB-WIN" "$TMP/out.log"
+
+# --- 5b. Undeclared interface (e.g. NetBird wt0) is out of scope --------------
+setup
+run_verify
+check "undeclared interface peers are ignored" test "$RC" -eq 0
+check "no extra-peer finding for wt0" bash -c '! grep -q "extra-peer pubkey=PUB-NETBIRD" "$1"' _ "$TMP/out.log"
 
 # --- 6. Revoked key still live ----------------------------------------------
 setup

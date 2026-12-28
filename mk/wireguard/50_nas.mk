@@ -9,10 +9,10 @@ wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 		EXECUTE_DEPLOY=0; \
 		if [ -f "$(WG_NAS_DIRTY_STAMP)" ]; then EXECUTE_DEPLOY=1; fi; \
 		for iface in $(WG_INTERFACES_NAS); do \
-				if ! [ -f "$(WG_OUTPUT_ROUTER)/$$iface.conf" ]; then continue; fi; \
-				EXPECTED_GEN=$$(grep -E '^#[[:space:]]*WG_GENERATION:' "$(WG_OUTPUT_ROUTER)/$$iface.conf" | awk '{print $$3}' 2>/dev/null || echo "0"); \
+				if ! [ -f "$(WG_OUTPUT_SERVER)/$$iface.conf" ]; then continue; fi; \
+				EXPECTED_GEN=$$(grep -E '^#[[:space:]]*WG_GENERATION:' "$(WG_OUTPUT_SERVER)/$$iface.conf" | awk '{print $$3}' 2>/dev/null || echo "0"); \
 				if [ -x "$(INSTALL_PATH)/wg-readiness-probe.sh" ]; then \
-						if ! "$(INSTALL_PATH)/wg-readiness-probe.sh" "$$iface" "$(WG_OUTPUT_ROUTER)/$$iface.conf" "$$EXPECTED_GEN" "$(STAMP_DIR_ROOT)"; then \
+						if ! "$(INSTALL_PATH)/wg-readiness-probe.sh" "$$iface" "$(WG_OUTPUT_SERVER)/$$iface.conf" "$$EXPECTED_GEN" "$(STAMP_DIR_ROOT)"; then \
 								echo "⚠️  Kernel link drift verified on NAS interface $$iface"; \
 								EXECUTE_DEPLOY=1; \
 						fi; \

@@ -12,9 +12,10 @@
 #
 # Expected server-side peer AllowedIPs mirror wg-generate-configs.sh
 # (ROUTER_ALLOWEDIPS): "<ipv4>/32, <ipv6>/128", plus LAN_NET/LAN6_NET
-# only for Windows full-tunnel peers on router-hosted interfaces.
-# peer-map.tsv alone cannot express that (no os/host columns), so the
-# join with clients.tsv + wg-interfaces.tsv is required.
+# for the last Windows full-tunnel peer per interface (the kernel
+# cryptokey routing table allows only one owner per prefix).
+# peer-map.tsv alone cannot express that (no os column), so the
+# join with clients.tsv is required.
 #
 # Required env: WG_ROOT, LAN_NET, LAN6_NET
 # Optional env: WG_BIN (default: wg)
@@ -53,11 +54,12 @@ while IFS=$'\t' read -r iface host _port _mtu _v4 _v6 _enabled _rest; do
 done < "$IFACES_TSV"
 
 # --- Load client intent: os per peer name (mode comes from peer-map.tsv) -----
-declare -A CLIENT_OS
-while IFS=$'\t' read -r name os _iface _mode _lan _enabled _rest; do
+declare -A CLIENT_OS LAN_OWNER
+while IFS=$'\t' read -r name os iface mode _lan _enabled _rest; do
     name="$(printf '%s' "${name:-}" | xargs)"
     [[ -z "$name" || "${name,,}" == "name" || "$name" == \#* ]] && continue
     CLIENT_OS["$name"]="${os:-}"
+    [[ "$os" == "windows" && "$mode" == "full" ]] && LAN_OWNER["$iface"]="$name"
 done < "$CLIENTS_TSV"
 
 # --- Expected runtime state from peer-map.tsv -------------------------------
@@ -69,7 +71,7 @@ while IFS=$'\t' read -r pub name iface ipv4 ipv6 access _lan _rest; do
     EXP_IFACE["$pub"]="$iface"
     allowed="$ipv4/32, $ipv6/128"
     if [[ "${CLIENT_OS[$name]:-}" == "windows" && "${access:-}" == "full" \
-          && "${IF_HOST[$iface]:-}" == "router" ]]; then
+          && "${LAN_OWNER[$iface]:-}" == "$name" ]]; then
         allowed="$allowed, $LAN_NET, $LAN6_NET"
     fi
     EXP_ALLOWEDIPS["$pub"]="$allowed"
@@ -86,21 +88,33 @@ declare -A RUN_IFACE RUN_ALLOWEDIPS
 # tab IFS is required to keep it in one field.
 while IFS=$'\t' read -r iface pub _psk _endpoint allowed _rest; do
     [[ -z "${iface:-}" || -z "${pub:-}" ]] && continue
-    # Interface header lines have exactly 5 fields and "(none)" as the
-    # last field; peer lines carry handshake/counter columns (NF >= 6).
-    [[ "${allowed:-}" == "(none)" ]] && continue
+    # Interface header lines have exactly 5 fields (last is fwmark, e.g.
+    # "off"); peer lines carry handshake/counter columns (NF >= 6).
+    # Field-count check is required: the 5th header field is not "(none)".
+    [[ -n "${_rest:-}" ]] || continue
+    # Only interfaces declared in wg-interfaces.tsv are in scope; other
+    # kernel interfaces (e.g. NetBird's wt0) are not WireGuard intent.
+    [[ -n "${IF_HOST[$iface]:-}" ]] || continue
     RUN_IFACE["$pub"]="$iface"
     RUN_ALLOWEDIPS["$pub"]="$allowed"
 done <<< "$DUMP"
 
 # --- Compare -----------------------------------------------------------------
+# Normalize AllowedIPs before comparing: the kernel renders IPv6 without
+# zero-padding and without spaces after commas, while intent uses the
+# padded, spaced form. Compare sets of canonical CIDRs instead of strings.
+norm_allowedips() {
+    printf '%s' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' \
+        | awk -F/ 'function hexval(s,   v,i,c) { v=0; for (i=1;i<=length(s);i++) { c=index("0123456789abcdef", substr(tolower(s),i,1)); if (c==0) return -1; v=v*16+c-1 } return v } { if ($1 ~ ":") { n=split($1, h, ":"); out=""; for (i=1;i<=n;i++) { if (h[i]=="") out=out ":"; else out=out sprintf("%04x", hexval(h[i])) ":" } sub(/:$/, "", out); print out "/" $2 } else print $0 }' \
+        | sort | tr '\n' ' ' | sed 's/ *$//'
+}
 FINDINGS=()
 for pub in "${!EXP_IFACE[@]}"; do
     if [[ -z "${RUN_IFACE[$pub]:-}" ]]; then
         FINDINGS+=("missing-peer pubkey=$pub iface=${EXP_IFACE[$pub]}")
     elif [[ "${RUN_IFACE[$pub]}" != "${EXP_IFACE[$pub]}" ]]; then
         FINDINGS+=("wrong-interface pubkey=$pub expected=${EXP_IFACE[$pub]} actual=${RUN_IFACE[$pub]}")
-    elif [[ "${RUN_ALLOWEDIPS[$pub]:-}" != "${EXP_ALLOWEDIPS[$pub]}" ]]; then
+    elif [[ "$(norm_allowedips "${RUN_ALLOWEDIPS[$pub]:-}")" != "$(norm_allowedips "${EXP_ALLOWEDIPS[$pub]}")" ]]; then
         FINDINGS+=("allowedips-mismatch pubkey=$pub expected='${EXP_ALLOWEDIPS[$pub]}' actual='${RUN_ALLOWEDIPS[$pub]:-}'")
     fi
 done
