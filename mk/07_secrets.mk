@@ -314,9 +314,12 @@ fix-age-key-perms: | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 		key="$(SOPS_AGE_KEY_FILE)"; \
 		[ -f "$$key" ] || { echo "❌ AGE key missing at $$key"; exit 1; }; \
+		key_dir="$$(dirname "$$key")"; \
+		install -d -m 0750 -o root -g admins "$$(dirname "$$key_dir")" "$$key_dir"; \
 		chown root:admins "$$key"; \
 		chmod 640 "$$key"; \
 		echo "🛠️ AGE key permissions set to $$(stat -c "%a %U %G" "$$key")"; \
+		echo "🛠️ AGE key directories set to $$(stat -c "%a %U %G" "$$key_dir")"; \
 	'
 
 .PHONY: check-age-key
@@ -336,6 +339,14 @@ check-age-key: | $(run_as_root)
 			echo "   Fix with: sudo make fix-age-key-perms"; \
 			exit 1; \
 		fi; \
+		for d in "$$(dirname "$$key")" "$$(dirname "$$(dirname "$$key")")"; do \
+			dinfo="$$(stat -c "%a %U %G" "$$d")"; \
+			if [ "$$dinfo" != "750 root admins" ]; then \
+				echo "❌ AGE key directory permissions drifted ($$d: $$dinfo ➡️ expected 750 root admins)"; \
+				echo "   Fix with: sudo make fix-age-key-perms"; \
+				exit 1; \
+			fi; \
+		done; \
 	'
 
 	@if ! sudo -E -u "$(USER)" sops -d "$(SECRETS_FILE)" >/dev/null 2>&1; then \
