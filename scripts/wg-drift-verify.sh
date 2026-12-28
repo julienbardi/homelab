@@ -29,13 +29,14 @@ set -euo pipefail
 WG_BIN="${WG_BIN:-wg}"
 
 : "${WG_ROOT:?WG_ROOT is required}"
+: "${REVOKED_PUBKEYS:?REVOKED_PUBKEYS is required}"
 : "${LAN_NET:?LAN_NET is required}"
 : "${LAN6_NET:?LAN6_NET is required}"
 
 PEER_MAP="$WG_ROOT/output/peer-map.tsv"
 CLIENTS_TSV="$WG_ROOT/input/clients.tsv"
 IFACES_TSV="$WG_ROOT/input/wg-interfaces.tsv"
-REVOCATION_LIST="$WG_ROOT/revoked-pubkeys.txt"
+REVOCATION_LIST="$REVOKED_PUBKEYS"
 
 for f in "$PEER_MAP" "$CLIENTS_TSV" "$IFACES_TSV"; do
     [[ -f "$f" ]] || { echo "❌ Cannot verify: intent artifact missing: $f" >&2; exit 2; }

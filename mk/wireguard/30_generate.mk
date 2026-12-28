@@ -79,7 +79,7 @@ wg-add-peer-pubkey: secrets-ready
 	KPUB="$$(printf '%s' '$(PUBKEY)' | tr -d ' \n\r')"; \
 	echo "$$KPUB" | grep -qE '^[A-Za-z0-9+/]{43}=$$' || { echo "❌ PUBKEY is not a valid WireGuard public key (expected 44-char base64 ending '=')"; exit 1; }; \
 	FP="$$(printf '%s' "$$KPUB" | sha256sum | cut -c1-16)"; \
-	if [ -f "$(WG_ROOT)/revoked-pubkeys.txt" ] && grep -qE "^$${FP}([[:space:]]|$$)" "$(WG_ROOT)/revoked-pubkeys.txt"; then \
+	if [ -f "$(REVOKED_PUBKEYS)" ] && grep -qE "^$${FP}([[:space:]]|$$)" "$(REVOKED_PUBKEYS)"; then \
 	    echo "❌ REFUSED: this public key fingerprint ($$FP) is on the revocation list (compromised key)"; exit 1; fi; \
 	if grep -qE "^$$KPUB$$(printf '\t')" "$(WG_ROOT)/output/peer-map.tsv" 2>/dev/null; then \
 	    echo "❌ REFUSED: this public key is already active on a peer (duplicate key)"; exit 1; fi; \
@@ -120,7 +120,7 @@ wg-revoke-peer:
 	    KPUB="$$(wg pubkey < "$(WG_ROOT)/keys/clients/$(NAME).key")"; \
 	else echo "❌ No key material for $(NAME) under $(WG_ROOT)/keys/clients — cannot fingerprint"; exit 1; fi; \
 	FP="$$(printf '%s' "$$KPUB" | sha256sum | cut -c1-16)"; \
-	printf '%s  %s  %s\n' "$$FP" "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(NAME)$(if $(REASON), — $(REASON))" >> "$(WG_ROOT)/revoked-pubkeys.txt"; \
+	printf '%s  %s  %s\n' "$$FP" "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(NAME)$(if $(REASON), — $(REASON))" >> "$(REVOKED_PUBKEYS)"; \
 	sed -i '\|^$(NAME)$$(printf "\t")|d' "$(WG_ROOT)/input/clients.tsv"; \
 	shred -u "$(WG_ROOT)/keys/clients/$(NAME).key" 2>/dev/null || rm -f "$(WG_ROOT)/keys/clients/$(NAME).key"; \
 	shred -u "$(WG_ROOT)/keys/clients/$(NAME).pub" 2>/dev/null || rm -f "$(WG_ROOT)/keys/clients/$(NAME).pub"; \
@@ -136,15 +136,15 @@ wg-revoke-peer:
 	chmod --reference="$(SECRETS_FILE)" "$$ENC" 2>/dev/null || chmod 600 "$$ENC"; \
 	mv -f "$$ENC" "$(SECRETS_FILE)"; \
 	unset KPUB; \
-	echo "✅ Peer $(NAME) REVOKED: fingerprint $$FP added to revoked-pubkeys.txt"; \
+	echo "✅ Peer $(NAME) REVOKED: fingerprint $$FP added to $(REVOKED_PUBKEYS)"; \
 	echo "   clients.tsv row removed, key material shredded, PSK dropped from SOPS"; \
 	echo "➡️ Next: make wg-generate && deploy — the peer disappears from peer-map/server configs"
 
 # --------------------------------------------------------------------
 # Rotate a peer's keypair + PSK in place: the clients.tsv row (iface,
 # mode, lan) is preserved, so the hash-derived tunnel IP is unchanged.
-# The OLD public key is fingerprinted into revoked-pubkeys.txt (same
-# blocklist as wg-revoke-peer), so the old key can never be re-enrolled
+# The OLD public key is fingerprinted into security/revoked-pubkeys.txt
+# (same blocklist as wg-revoke-peer), so the old key can never be re-enrolled
 # or re-activated. Server-generated peers get a fresh local keypair;
 # BYOK peers rotate by supplying the client's new PUBKEY.
 # Usage: make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]
@@ -154,7 +154,7 @@ wg-revoke-peer:
 wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh
 	@set -euo pipefail; \
 	[ -n "$(NAME)" ] || { echo "usage: make wg-rotate-peer NAME=<peer> [PUBKEY=<base64 pub>] [REASON=<text>]"; exit 1; }; \
-	$(call WITH_SECRETS, env NAME="$(NAME)" PUBKEY="$(PUBKEY)" REASON="$(REASON)" WG_ROOT="$(WG_ROOT)" SECRETS_FILE="$(SECRETS_FILE)" SOPS_BIN="$(SOPS_BIN)" SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" $(INSTALL_PATH)/wg-rotate-peer.sh)
+	$(call WITH_SECRETS, env NAME="$(NAME)" PUBKEY="$(PUBKEY)" REASON="$(REASON)" WG_ROOT="$(WG_ROOT)" REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" SECRETS_FILE="$(SECRETS_FILE)" SOPS_BIN="$(SOPS_BIN)" SOPS_AGE_PUBKEY_EXPECTED="$(SOPS_AGE_PUBKEY_EXPECTED)" $(INSTALL_PATH)/wg-rotate-peer.sh)
 
 # --------------------------------------------------------------------
 # Read-only drift verification: live `wg show all dump` vs compiled
@@ -167,7 +167,7 @@ wg-rotate-peer: secrets-ready $(INSTALL_PATH)/wg-rotate-peer.sh
 
 .PHONY: wg-drift-verify
 wg-drift-verify: $(INSTALL_PATH)/wg-drift-verify.sh
-	@env WG_ROOT="$(WG_ROOT)" LAN_NET="$(LAN_NET)" LAN6_NET="$(LAN6_NET)" $(INSTALL_PATH)/wg-drift-verify.sh
+	@env WG_ROOT="$(WG_ROOT)" REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" LAN_NET="$(LAN_NET)" LAN6_NET="$(LAN6_NET)" $(INSTALL_PATH)/wg-drift-verify.sh
 
 # --------------------------------------------------------------------
 # Read-only file metadata drift verification (owner/group/mode/content)
@@ -208,7 +208,7 @@ file-drift-verify: $(INSTALL_PATH)/file-drift-verify.sh
 
 .PHONY: wg-revoke-list
 wg-revoke-list:
-	@if [ ! -f "$(WG_ROOT)/revoked-pubkeys.txt" ]; then echo "(no revoked keys)"; else cat "$(WG_ROOT)/revoked-pubkeys.txt"; fi
+	@if [ ! -f "$(REVOKED_PUBKEYS)" ]; then echo "(no revoked keys)"; else cat "$(REVOKED_PUBKEYS)"; fi
 
 # --------------------------------------------------------------------
 # Defense-in-depth: fail if any ACTIVE peer's public key is revoked
@@ -217,7 +217,7 @@ wg-revoke-list:
 .PHONY: wg-revoke-check
 wg-revoke-check:
 	@set -euo pipefail; \
-	[ -f "$(WG_ROOT)/revoked-pubkeys.txt" ] || exit 0; \
+	[ -f "$(REVOKED_PUBKEYS)" ] || exit 0; \
 	BAD=0; \
 	while IFS='\t' read -r name os iface mode lan enabled; do \
 	    case "$$name" in ''|\#) continue;; esac; \
@@ -225,7 +225,7 @@ wg-revoke-check:
 	    if [ -f "$(WG_ROOT)/keys/clients/$$name.pub" ]; then \
 	        KPUB="$$(cat "$(WG_ROOT)/keys/clients/$$name.pub")"; \
 	        FP="$$(printf '%s' "$$KPUB" | sha256sum | cut -c1-16)"; \
-	        if grep -qE "^$${FP}([[:space:]]|$$)" "$(WG_ROOT)/revoked-pubkeys.txt"; then \
+	        if grep -qE "^$${FP}([[:space:]]|$$)" "$(REVOKED_PUBKEYS)"; then \
 	            echo "❌ Active peer $$name uses a REVOKED key ($$FP)"; BAD=1; \
 	        fi; \
 	    fi; \
@@ -311,6 +311,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		LAN6_NET=$(LAN6_NET) \
 		ROUTER_IDENTITY=$(ROUTER_IDENTITY) \
 		ROOT_UID=$(ROOT_UID) \
+		REVOKED_PUBKEYS="$(REVOKED_PUBKEYS)" \
 		$(INSTALL_PATH)/wg-generate-configs.sh; \
 	ROUTER_NEW_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_NEW_HASH=""; \
 	if [ "$$ROUTER_OLD_HASH" != "$$ROUTER_NEW_HASH" ]; then \

@@ -1,0 +1,13 @@
+# security/revoked-pubkeys.txt
+# -----------------------------
+# Revoked public keys, as sha256 fingerprints (first 16 hex chars of
+# sha256sum of the public key string). Single version-controlled
+# security metadata file for every key domain: SOPS age identities
+# (enforced by sops-init and check-age-key) and WireGuard client
+# public keys (enforced by wg-add-peer-pubkey, wg-revoke-peer,
+# wg-rotate-peer, wg-generate, wg-revoke-check and wg-drift-verify).
+# Key domains are disjoint (age keys are bech32, WireGuard keys are
+# 44-char base64), so one list is safe: a fingerprint match is an
+# equality check only. Never store the full public key here.
+# Format: <fingerprint>  <ISO8601 UTC>  <note>
+5bdd200c36e0f6c6  2026-12-27T00:00:00Z  SOPS age identity declared compromised by owner; legacy X25519 key replaced by post-quantum key

@@ -448,7 +448,7 @@ GEN_CLIENT_WRAPPER := $(ROUTER_SCRIPTS)/gen-client-cert-wrapper.sh
 # encrypted with this identity. If you rotate the Age key, you MUST update
 # this value and re-encrypt all SOPS-managed secrets stored in KeePass.
 # ----------------------------------------------------------------------------
-SOPS_AGE_PUBKEY_EXPECTED := age1rzyyxnn2ejkchp4jewdpw92av689wdtj2kgrv3ys4p3chn862vjqc3fs5n
+SOPS_AGE_PUBKEY_EXPECTED := age1pq1x6pqmw0tv20rj59w0xx3sutzqkdctdvj83t6w7vg0v48mx2ysu65cfluha65efa8uewqyq6f54j9ds4pr8w0z64x9dudv394wc7y0r0snlsr50st7txsgupgx9d9zfq23660z4vhdzqq8xed064jkxwvpfrgpnncmgy2zpcqlp26sljfyn4v3flan96kzefuyswfzglxjcrrwtmcg43wxgszmfwf48ykj0ysgunmvtxgj24hps3ndlxy35gsytxlvwp802kt3rq5a7lqzfpgv0prqmr8g35j78d69jesqkgvs2w4cz3caxsvg0uuve4c4l2qy9840dc6a39mzlntcp642kgqgewpazd45wvnrtnpyqng3psk4skmga0gzk9cm0rx4099hgtjrydeg9j88ku7pyvtg9nnsxyk4tg67prafee3u9z6wq220shf5u0czxp4vp3w6d39s2hxfj4qx0u5c3w5nlqp2q5xql0c0rq88ye5399df5prc74237pc99rjq3g22pamf636qar5wvmmvluexahhw63x35n5nft8dx5rfymc4p0z0ssvn5rx0d69l6zhnr70cnxta99cqgn48zssf752xs80tf3rpxdylgyqms6zvuunrs5lzyxfhgxn46nt6skx7utknsc8zudppg42rgscpz3uyqyjf3qjxm7uwhxjvvue8cmveudzf2qvey9nzs30lvkdmpe4054z5puunjv6npppry50f22q3efq3s5cklwtzxel3y2qnck98x058fz7n28n262pz9mxjnqulngchprc9x36kk2mad9zv34rmeythe9qetzwgcmk34c7ktjz9ur90jlp0rasxggh7ac8g3fk3ug8tsyh5mffzjgd0av059q4xv5ywftsqv8cx4ptvfgwm7rudj03597q5qkl654rcqk2eeq3axvz8j3fpph2jplt2qdc46ahwh5k97ctktda66zpaxw8gc4hajme55w2jnnf6vt792me5ysh242hx26a03prjumdzjnynuwz823jc4rw9342hz00xcjq6l5mdnvqd0wxxytag6tatdp4n93f2yz4tpymqrcq8xk2u3cpha78u9yk2rnzydppk9k65wek7jzqrk03zey4x6akq6mwcpnkajqv7c0rwwfufqmk0yw49fuzs96rq7m82u73sk6plr888q9lx0uv6tjcn05cwm9srxnx5zkx3sexv88cwnuqvrx54tq0y338jrt4l7snn7c6sk42n3p7qpphuy9n4l8hdzefyqujhyawa8rm56ukhwwfsjfgkgzgl38xmeahjx5fva6hnye8f3v60sxfca9hksntdu8zd5d9yhx70v3fswa3elg2lxmenwrtp3rvqj7quavrc7upkzpxjcwsdqd5g585r3dwavpufvakgapverv3vv9j4734rntxgeg8qnfh56aqww2v0pgsrl78mfk9xexg2ay2tq2g9zd0vjzgktmxhttgvnwc8vv9kkecjxsul3qgdqrydpqqkrpug6raskt9lm6n9ygm20v6fgc435gymh5xsk5mkj70x3mwh3gyrfn3umjk8lpfpxsk0jm4qrx2sfsux8skhnueyt63xl0svjxjdqm2kn4kkwfx87twgh6mg57r2sjwavrg64zz39pr50qh5dpzx44l4yd3k7w6v4juw4qw43mar7fq4me2tfm8jqmts5n6gm8q2wvfffnc88wzvq798gevk55597rg5yygdhdg9m39wsag5sxxmfmstt36auef8s9c48yecz6yps30dze4w8kv5uctfjprfyzmyvr3kfkyrakyg0025j5yckl6frmjmuglxtzpk6usr8zxfs4fzpjm6xvngjy685eqg0s0lafg8nh84nht83gcy953gtv82z5pc8qae0kf7820vz943u2hd9evs7r29vm60ll6
 
 # ----------------------------------------------------------------------------
 # 10. Canonical SSH policy
@@ -534,6 +534,15 @@ SECRETS_FILE := $(REPO_ROOT)/secrets.enc.yaml
 export SECRETS_FILE
 
 SOPS_AGE_KEY_DIR := $(dir $(SOPS_AGE_KEY_FILE))
+
+# Revoked public keys (sha256 fingerprints, first 16 hex chars) — single
+# version-controlled security metadata file for every key domain: SOPS age
+# identities (enforced by sops-init and check-age-key) and WireGuard client
+# public keys (enforced by wg-add-peer-pubkey, wg-revoke-peer, wg-rotate-peer,
+# wg-generate, wg-revoke-check and wg-drift-verify). NOT a runtime artifact
+# under wireguard/. Key domains are disjoint (age keys are bech32, WireGuard
+# keys are 44-char base64), so one list is safe.
+REVOKED_PUBKEYS := $(REPO_ROOT)/security/revoked-pubkeys.txt
 
 SOPS_BIN := $(INSTALL_PATH)/sops
 export SOPS_BIN

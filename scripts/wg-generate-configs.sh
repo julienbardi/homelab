@@ -7,6 +7,7 @@ mkdir -p "$TMPDIR"
 
 # --- 1. Environment Requirements ---
 : "${WG_ROOT:?WG_ROOT must be exported by the Makefile}"
+: "${REVOKED_PUBKEYS:?REVOKED_PUBKEYS must be exported by the Makefile}"
 : "${WG_PSK_DIR:?WG_PSK_DIR must be exported by the Makefile}"
 : "${INSTALL_FILE_IF_CHANGED:?INSTALL_FILE_IF_CHANGED must be exported by the Makefile}"
 : "${LAN_NAS:?LAN_NAS must be exported by the Makefile}"
@@ -410,7 +411,7 @@ AllowedIPs = ${ROUTER_ALLOWEDIPS}"
 # with optional trailing comment). Managed by wg-revoke-peer. Enforced in
 # generate_configs(): a revoked BYOK pubkey can never be reused or re-enrolled.
 
-REVOCATION_LIST="${WG_ROOT}/revoked-pubkeys.txt"
+REVOCATION_LIST="${REVOKED_PUBKEYS}"
 
 wg_revoke_fingerprint() {
     printf '%s' "$1" | sha256sum | cut -c1-16
