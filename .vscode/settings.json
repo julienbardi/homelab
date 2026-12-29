@@ -278,6 +278,7 @@
         "ostype",
         "otarget",
         "ovmf",
+        "pandoc",
         "paravirtualized",
         "pasteable",
         "pathlib",
