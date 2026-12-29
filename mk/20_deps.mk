@@ -105,9 +105,9 @@ endef
 # $(call install_binary_package,LABEL,VERSION,STAMP_PATH,BIN_PATH,INSTALL_CMD)
 define install_binary_package
 	@set -euo pipefail; \
-	$(VLOG) "📦 $(1" $(2)); \
+	$(VLOG) "📦 $(1) $(2)"; \
 	if $(call fastpath_binary_with_stamp,$(3),$(4),$(1)); then \
-		$(VLOG) "⏩ $(1" $(2) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ $(1) $(2) unchanged (hash+stamp OK)"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "🚀 installing $(1) $(2)"; \
@@ -180,7 +180,7 @@ define remove_binary_with_stamp
 	if [ -n "$(4)" ]; then \
 		$(call remove_file_or_link_if_exists,$(4),$(3) symlink); \
 	fi; \
-	$(VLOG) "🗑️ Removed $(3")
+	$(VLOG) "🗑️ Removed $(3)"
 endef
 
 # Removes a directory tree safely, restricted strictly to known homelab paths.
@@ -294,7 +294,7 @@ tailscale-repo: ensure-host-default-route ensure-state-dirs | $(run_as_root)
 		_S_SHA="$$(grep '^sha256=' "$$STAMP_PATH" 2>/dev/null | cut -d= -f2- || echo "")"; \
 		_CUR_SHA="$$(sha256sum "$$KEY_PATH" 2>/dev/null | awk '{print $$1}' || echo "")"; \
 		if [ "$$_S_SHA" = "$$_CUR_SHA" ] && [ -n "$$_CUR_SHA" ] && grep -Fxq "$$EXPECTED_LIST" "$$LIST_PATH"; then \
-			$(VLOG) "⏩ tailscale apt repository (Debian $(DEBIAN_CODENAME") unchanged (fast-path OK)); \
+			$(VLOG) "⏩ tailscale apt repository (Debian $(DEBIAN_CODENAME) unchanged (fast-path OK)"; \
 			exit 0; \
 		fi; \
 	fi; \
@@ -312,7 +312,7 @@ tailscale-repo: ensure-host-default-route ensure-state-dirs | $(run_as_root)
 		echo "type=probe"; \
 	} | $(run_as_root) tee "$$STAMP_PATH" >/dev/null; \
 	$(call apt_update_if_needed) || true; \
-	$(VLOG) "✅ Tailscale apt repository (Debian $(DEBIAN_CODENAME") configured)
+	$(VLOG) "✅ Tailscale apt repository (Debian $(DEBIAN_CODENAME) configured)"
 
 .PHONY: install-pkg-tailscale upgrade-pkg-tailscale remove-pkg-tailscale
 install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dirs | $(run_as_root)
@@ -395,13 +395,13 @@ $(STAMP_GO): install-pkg-go
 .PHONY: install-pkg-go
 install-pkg-go: | ensure-state-dirs $(run_as_root)
 	@set -euo pipefail; \
-	$(VLOG) "📦 go $(GO_MODERN_VERSION"); \
+	$(VLOG) "📦 go $(GO_MODERN_VERSION)"; \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_GO),$(GO_MODERN_BIN),$(GO_MODERN_VERSION)); then \
 		GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
 		echo "✅ /usr/local/bin/go → $$GO_VER (cached)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing go $(GO_MODERN_VERSION"); \
+	$(VLOG) "🚀 installing go $(GO_MODERN_VERSION)"; \
 	RC=0; \
 	$(run_as_root) "$(INSTALL_URL_FILE_IF_CHANGED)" \
 		"$(GO_DIST_URL)" \
@@ -471,7 +471,7 @@ install-pkg-vnstat: prereqs-ok ensure-host-default-route | $(run_as_root)
 remove-pkg-vnstat:
 	@set -euo pipefail; \
 	if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		$(VLOG) "ℹ️ remove-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED"; skipping); \
+		$(VLOG) "ℹ️ remove-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED)"; skipping); \
 		exit 0; \
 	fi; \
 	$(call apt_remove,vnstat)
@@ -519,12 +519,12 @@ remove-pkg-caddy:
 .PHONY: install-pkg-age
 install-pkg-age: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
-	$(VLOG) "📦 age $(AGE_VERSION"); \
+	$(VLOG) "📦 age $(AGE_VERSION)"; \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_AGE),$(AGE_BIN),$(AGE_VERSION)); then \
-		$(VLOG) "⏩ age $(AGE_VERSION" unchanged (version+hash+stamp OK)); \
+		$(VLOG) "⏩ age $(AGE_VERSION) unchanged (version+hash+stamp OK)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing age $(AGE_VERSION"); \
+	$(VLOG) "🚀 installing age $(AGE_VERSION)"; \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install filippo.io/age/cmd/age@$(AGE_VERSION); \
@@ -545,12 +545,12 @@ $(STAMP_SOPS): install-pkg-sops
 .PHONY: install-pkg-sops
 install-pkg-sops: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
-	$(VLOG) "📦 sops $(SOPS_VERSION"); \
+	$(VLOG) "📦 sops $(SOPS_VERSION)"; \
 	if [ -f "$(STAMP_SOPS)" ] && grep -q "version=$(SOPS_VERSION)" "$(STAMP_SOPS)" 2>/dev/null && [ -f "$(SOPS_BIN)" ]; then \
-		$(VLOG) "⏩ sops $(SOPS_VERSION" unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ sops $(SOPS_VERSION) unchanged (hash+stamp OK)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing sops $(SOPS_VERSION"); \
+	$(VLOG) "🚀 installing sops $(SOPS_VERSION)"; \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install -trimpath github.com/getsops/sops/v3/cmd/sops@$(SOPS_VERSION); \
@@ -601,12 +601,12 @@ remove-pkg-rclone:
 .PHONY: install-pkg-kopia remove-pkg-kopia
 install-pkg-kopia: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
 	@set -euo pipefail; \
-	$(VLOG) "📦 kopia $(KOPIA_VERSION"); \
+	$(VLOG) "📦 kopia $(KOPIA_VERSION)"; \
 	if [ -f "$(KOPIA_STAMP)" ] && grep -q "version=$(KOPIA_VERSION)" "$(KOPIA_STAMP)" 2>/dev/null && [ -f "$(INSTALL_PATH)/kopia" ]; then \
-		$(VLOG) "⏩ kopia $(KOPIA_VERSION" unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ kopia $(KOPIA_VERSION) unchanged (hash+stamp OK)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing kopia $(KOPIA_VERSION"); \
+	$(VLOG) "🚀 installing kopia $(KOPIA_VERSION)"; \
 	$(call install_github_asset,$(KOPIA_URL),$(INSTALL_PATH)/kopia,$(KOPIA_SHA256),$(KOPIA_STAMP)); \
 	$(call write_stamp,$(KOPIA_STAMP),$(KOPIA_VERSION),$(INSTALL_PATH)/kopia); \
 	$(VLOG) "✅ kopia ready"
@@ -631,12 +631,12 @@ STAMP_CHECKMAKE := $(call STAMP_PATH_FROM_KEY,checkmake)
 .PHONY: install-pkg-checkmake
 install-pkg-checkmake: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
-	$(VLOG) "📦 checkmake $(CHECKMAKE_VERSION"); \
+	$(VLOG) "📦 checkmake $(CHECKMAKE_VERSION)"; \
 	if [ -f "$(STAMP_CHECKMAKE)" ] && grep -q "version=$(CHECKMAKE_VERSION)" "$(STAMP_CHECKMAKE)" 2>/dev/null && [ -f "$(CHECKMAKE_BIN)" ]; then \
-		$(VLOG) "⏩ checkmake $(CHECKMAKE_VERSION" unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ checkmake $(CHECKMAKE_VERSION) unchanged (hash+stamp OK)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing checkmake $(CHECKMAKE_VERSION"); \
+	$(VLOG) "🚀 installing checkmake $(CHECKMAKE_VERSION)"; \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install -trimpath github.com/checkmake/checkmake/cmd/checkmake@v$(CHECKMAKE_VERSION); \
@@ -667,18 +667,18 @@ remove-pkg-strace:
 .PHONY: headscale-build remove-pkg-headscale
 headscale-build: $(STAMP_GO) ensure-host-default-route ensure-state-dirs
 	@set -euo pipefail; \
-	$(VLOG) "📦 headscale $(HEADSCALE_VERSION"); \
+	$(VLOG) "📦 headscale $(HEADSCALE_VERSION)"; \
 	if [ -f "$(STAMP_HEADSCALE)" ] && grep -q "version=$(HEADSCALE_VERSION)" "$(STAMP_HEADSCALE)" 2>/dev/null && [ -f "$(INSTALL_PATH)/headscale" ]; then \
-		$(VLOG) "⏩ headscale $(HEADSCALE_VERSION" unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ headscale $(HEADSCALE_VERSION) unchanged (hash+stamp OK)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing headscale $(HEADSCALE_VERSION"); \
+	$(VLOG) "🚀 installing headscale $(HEADSCALE_VERSION)"; \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install -trimpath github.com/juanfont/headscale/cmd/headscale@$(HEADSCALE_VERSION); \
 	$(call ifc_install_dir,$$TMP_BIN,$(INSTALL_PATH)); \
 	$(call write_stamp,$(STAMP_HEADSCALE),$(HEADSCALE_VERSION),$(INSTALL_PATH)/headscale); \
-	$(VLOG) "✅ headscale $(HEADSCALE_VERSION" installed)
+	$(VLOG) "✅ headscale $(HEADSCALE_VERSION) installed"
 
 remove-pkg-headscale:
 	@$(call remove_binary_with_stamp,$(INSTALL_PATH)/headscale,$(STAMP_HEADSCALE),headscale)
@@ -692,15 +692,15 @@ STAMP_PANDOC := $(call STAMP_PATH_FROM_KEY,pandoc)
 .PHONY: install-pkg-pandoc upgrade-pkg-pandoc remove-pkg-pandoc
 install-pkg-pandoc: ensure-state-dirs
 	@set -euo pipefail; \
-	$(VLOG) "📦 pandoc $(PANDOC_VERSION"); \
+	$(VLOG) "📦 pandoc $(PANDOC_VERSION)"; \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_PANDOC),$(INSTALL_PATH)/pandoc,$(PANDOC_VERSION)); then \
-		$(VLOG) "⏩ pandoc $(PANDOC_VERSION" unchanged (version+hash+stamp OK)); \
+		$(VLOG) "⏩ pandoc $(PANDOC_VERSION) unchanged (version+hash+stamp OK)"; \
 		exit 0; \
 	fi; \
-	$(VLOG) "🚀 installing pandoc $(PANDOC_VERSION"); \
+	$(VLOG) "🚀 installing pandoc $(PANDOC_VERSION)"; \
 	$(call install_github_asset,$(PANDOC_DEB_URL),$(INSTALL_PATH)/pandoc,$(PANDOC_SHA256),$(STAMP_PANDOC)) || { echo "❌ pandoc installation failed"; exit 1; }; \
 	$(call write_stamp,$(STAMP_PANDOC),$(PANDOC_VERSION),$(INSTALL_PATH)/pandoc); \
-	$(VLOG) "✅ pandoc $(PANDOC_VERSION" installed)
+	$(VLOG) "✅ pandoc $(PANDOC_VERSION) installed"
 
 remove-pkg-pandoc:
 	@$(call remove_binary_with_stamp,$(INSTALL_PATH)/pandoc,$(STAMP_PANDOC),pandoc)
@@ -747,12 +747,12 @@ $(STAMP_GITLEAKS): install-pkg-gitleaks
 .PHONY: install-pkg-gitleaks remove-pkg-gitleaks
 
 install-pkg-gitleaks: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
-	@$(VLOG) "📦 gitleaks $(GITLEAKS_VERSION")
+	@$(VLOG) "📦 gitleaks $(GITLEAKS_VERSION)"
 	@if [ -f "$(STAMP_GITLEAKS)" ] && \
 	     grep -q "version=$(GITLEAKS_VERSION)" "$(STAMP_GITLEAKS)" 2>/dev/null; then \
-		$(VLOG) "⏩ gitleaks $(GITLEAKS_VERSION" unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ gitleaks $(GITLEAKS_VERSION) unchanged (hash+stamp OK)"; \
 	else \
-		$(VLOG) "🚀 installing gitleaks $(GITLEAKS_VERSION"); \
+		$(VLOG) "🚀 installing gitleaks $(GITLEAKS_VERSION)"; \
 		RC=0; \
 		$(call install_github_asset,$(GITLEAKS_URL),$(GITLEAKS_BIN),$(GITLEAKS_SHA256),$(STAMP_GITLEAKS)) \
 		|| RC=$$?; \
