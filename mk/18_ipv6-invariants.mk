@@ -48,10 +48,10 @@ verify-ipv6-invariants-local:
 		exit 1; \
 	fi; \
 	\
-	# dhcp6c-state flushes and re-adds the LAN prefix, so a GUA can
-	# vanish transiently. Re-check GUA presence inside the wait loop:
-	# if it disappears, treat it as the no-delegation case rather
-	# than failing on a stale first sample.
+	# dhcp6c-state flushes and re-adds the LAN prefix, so a GUA can \
+	# vanish transiently. Re-check GUA presence inside the wait loop: \
+	# if it disappears, treat it as the no-delegation case rather \
+	# than failing on a stale first sample. \
 	ROUTE_OK=no; GUA_GONE=no; \
 	for _ in $$(seq 1 $(IPV6_CONVERGENCE_TIMEOUT)); do \
 		if ! ip -6 addr show dev "$(HOST_IPV6_IFACE)" 2>/dev/null | grep -Eq 'inet6 2[0-9a-f]'; then \

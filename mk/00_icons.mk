@@ -43,7 +43,7 @@ check-icons:
 .PHONY: fix-icons
 fix-icons:
 	@echo "✨ Normalizing icons to canonical contract..."
-	find scripts mk Makefile -type f \
+	@find scripts mk Makefile -type f \
 		! -name "00_icons.mk" \
 		\( -name "*.sh" -o -name "*.mk" -o -name "Makefile" \) \
 		-print0 | \

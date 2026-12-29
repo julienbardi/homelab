@@ -244,7 +244,7 @@ netbird-upgrade: netbird-backup
 
 .PHONY: netbird-pve-install
 netbird-pve-install: | $(run_as_root)
-	curl -fsSL https://pkgs.netbird.io/install.sh | $(run_as_root) bash
+	@curl -fsSL https://pkgs.netbird.io/install.sh | $(run_as_root) bash
 
 .PHONY: netbird-pve-enroll
 # Re-enroll the PVE client from scratch. A stale /etc/netbird/config.json
@@ -272,7 +272,7 @@ netbird-pve-enroll: | $(run_as_root)
 	@# ML-KEM-1024 preshared key is established. Without these flags a
 	@# re-enroll silently drops post-quantum protection (status then
 	@# reports "Quantum resistance: false").
-	netbird up --management-url https://netbird.bardi.ch \
+	@netbird up --management-url https://netbird.bardi.ch \
 		--enable-pq-mlkem --pq-mlkem-strict
 
 .PHONY: netbird-pve-exitnode

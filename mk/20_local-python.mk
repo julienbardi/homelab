@@ -27,7 +27,7 @@ PYTHON_VENV_STAMP := $(PYTHON_VENV)/.venv_created
 # ------------------------------------------------------------
 
 $(PYTHON_VENV_STAMP): | prereqs-python-venv
-	$(PYTHON) -m venv $(PYTHON_VENV)
+	@$(PYTHON) -m venv $(PYTHON_VENV)
 	@touch "$@"
 	@echo "🐍 Python venv created at $(PYTHON_VENV)"
 
@@ -41,7 +41,7 @@ python-venv: $(PYTHON_VENV_STAMP)
 
 .PHONY: python-pip-upgrade
 python-pip-upgrade: $(PYTHON_VENV_STAMP)
-	$(PIP_BIN) install --upgrade pip
+	@$(PIP_BIN) install --upgrade pip
 
 # ------------------------------------------------------------
 # Dependencies (latest compatible versions)

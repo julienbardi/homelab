@@ -54,13 +54,13 @@ authentik-rotate-db-password: secrets-ready
 authentik-up: authentik-deploy
 
 authentik-down:
-	$(COMPOSE_AUTHENTIK) down
+	@$(COMPOSE_AUTHENTIK) down
 
 authentik-restart:
-	$(COMPOSE_AUTHENTIK) restart
+	@$(COMPOSE_AUTHENTIK) restart
 
 authentik-logs:
-	$(COMPOSE_AUTHENTIK) logs -f
+	@$(COMPOSE_AUTHENTIK) logs -f
 
 # Provision authentik proxy provider + embedded outpost gating
 # https://code.bardi.ch (Caddy forward_auth -> 127.0.0.1:19000).

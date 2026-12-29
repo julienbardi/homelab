@@ -334,7 +334,7 @@ endef
 .PHONY: router-nat-dump
 router-nat-dump: | router-ssh-check
 	@$(VLOG) "📊 Querying active homelab firewall configurations on router..."
-	$(file >$(TMP_ROUTER_NAT).dump,$(ROUTER_NAT_DUMP_SCRIPT))
+	@$(file >$(TMP_ROUTER_NAT).dump,$(ROUTER_NAT_DUMP_SCRIPT))
 	@$(call WITH_SECRETS, sh -c '\
 		ssh "$(SSH_HOST_ROUTER)" "cat > /tmp/nat-dump.sh" < "$(TMP_ROUTER_NAT).dump"; \
 		ssh "$(SSH_HOST_ROUTER)" "sh /tmp/nat-dump.sh && rm -f /tmp/nat-dump.sh"; \
