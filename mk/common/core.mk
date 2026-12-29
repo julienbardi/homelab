@@ -50,13 +50,13 @@ ensure-state-dirs: | $(run_as_root)
 
 # 1. Privilege Boundary
 $(run_as_root): $(RUN_ROOT_SRC)
-	@echo "🚀 Bootstrapping $(run_as_root) ..."
+	@$(VLOG) "🚀 Bootstrapping $(run_as_root) ..."
 	@sudo mkdir -p $(INSTALL_SBIN_PATH)
 	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 # 2. IFC v3 (single-file engine)
 $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
-	@echo "🚀 Bootstrapping $(INSTALL_FILE_IF_CHANGED) ..."
+	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILE_IF_CHANGED) ..."
 	@sudo mkdir -p $(INSTALL_PATH)
 	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
@@ -65,7 +65,7 @@ $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
 # elsewhere in the build and the single-file engine (#2 above) carries
 # no ordering benefit here.
 $(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC)
-	@echo "🚀 Bootstrapping $(INSTALL_FILES_IF_CHANGED) ..."
+	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILES_IF_CHANGED) ..."
 	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 
@@ -98,7 +98,7 @@ define install_file
 	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
 	;; \
 	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-	[ "$(VERBOSE)" -lt 1 ] || echo "📝 Updated: $(2)"; \
+	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "📝 Updated: $(2)"; \
 	;; \
 	''|*[!0-9]*) \
 	;; \

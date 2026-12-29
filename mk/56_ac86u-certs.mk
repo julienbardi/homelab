@@ -85,7 +85,7 @@ ac86u-certs-deploy-script: $(STAMP_SOPS) $(INSTALL_FILE_IF_CHANGED) $(INSTALL_PA
 .PHONY: ac86u-certs-prepare
 
 ac86u-certs-prepare: install-all ac86u-certs-deploy-script $(STAMP_SOPS)
-	@echo "📦 Preparing AC86U certificate deployment"
+	@$(VLOG) "📦 Preparing AC86U certificate deployment"
 
 # ------------------------------------------------------------
 # Deploy
@@ -97,7 +97,7 @@ ac86u-certs-deploy: \
 	ac86u-certs-prereqs-ssh \
 	ac86u-certs-prepare \
 	$(STAMP_CERTS_CANONICAL)
-	@echo "🔐 Deploying ECC TLS to AC86U"; \
+	@$(VLOG) "🔐 Deploying ECC TLS to AC86U"; \
 	$(call WITH_SECRETS, \
 		$(run_as_root) env \
 			SSL_KEY_ECC="$(SSL_KEY_ECC)" \
@@ -148,7 +148,7 @@ ac86u-certs-status:
 .PHONY: deploy-ac86u
 
 deploy-ac86u: ac86u-certs-deploy
-	@echo "🔄 AC86U certificate deploy completed"
+	@$(VLOG) "🔄 AC86U certificate deploy completed"
 
 .PHONY: validate-ac86u
 

@@ -9,20 +9,20 @@ prereqs-root-ssh-key:
 	if sudo test -f $$key; then :; else \
 		host=$$(hostname -s); \
 		comment="$$host-root-$$(date +%F)"; \
-		echo "🔐 Generating root SSH key"; \
+		$(VLOG) "🔐 Generating root SSH key"; \
 		sudo mkdir -p -m 700 /root/.ssh; \
 		sudo ssh-keygen -t ed25519 -f $$key -N "" -C "$$comment"; \
 	fi
 
 .PHONY: prereqs-operator-ssh-key
 prereqs-operator-ssh-key:
-		@user_home="$$(getent passwd $$(id -un) | cut -d: -f6)"; \
+	@	@user_home="$$(getent passwd $$(id -un) | cut -d: -f6)"; \
 		key="$$user_home/.ssh/id_ed25519"; \
 		if [ -f "$$key" ]; then :; else \
 				host=$$(hostname -s); \
 				user=$$(id -un); \
 				comment="$$host-operator-$$user-$$(date +%F)"; \
-				echo "🔐 Generating operator SSH key"; \
+				$(VLOG) "🔐 Generating operator SSH key"; \
 				mkdir -p -m 700 "$$user_home/.ssh"; \
 				ssh-keygen -t ed25519 -f "$$key" -N "" -C "$$comment"; \
 		fi

@@ -16,30 +16,30 @@ COMPOSE_LIBRESPEED := docker compose -p librespeed -f $(LIBRESPEED_COMPOSE_FILE)
 	librespeed-status
 
 librespeed-deploy:
-	$(call require_file,$(LIBRESPEED_COMPOSE_FILE))
+	@$(call require_file,$(LIBRESPEED_COMPOSE_FILE))
 	$(COMPOSE_LIBRESPEED) up -d
 
 librespeed-up: librespeed-deploy
 
 librespeed-down:
-	$(call librespeed_require_compose)
+	@$(call librespeed_require_compose)
 	$(COMPOSE_LIBRESPEED) down
 
 librespeed-restart:
-	$(call librespeed_require_compose)
+	@$(call librespeed_require_compose)
 	$(COMPOSE_LIBRESPEED) restart
 
 librespeed-logs:
-	$(call librespeed_require_compose)
+	@$(call librespeed_require_compose)
 	$(COMPOSE_LIBRESPEED) logs -f
 
 librespeed-upgrade:
-	$(call librespeed_require_compose)
-	@echo "⬇️ Pulling LibreSpeed image..."
+	@$(call librespeed_require_compose)
+	@$(VLOG) "⬇️ Pulling LibreSpeed image..."
 	$(COMPOSE_LIBRESPEED) pull
-	@echo "🚀 Recreating LibreSpeed..."
+	@$(VLOG) "🚀 Recreating LibreSpeed..."
 	$(COMPOSE_LIBRESPEED) up -d --force-recreate
 
 librespeed-status:
-	$(call librespeed_require_compose)
+	@$(call librespeed_require_compose)
 	$(COMPOSE_LIBRESPEED) ps

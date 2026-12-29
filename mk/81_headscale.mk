@@ -96,11 +96,11 @@ headscale: \
 	headscale-verify
 	@$(run_as_root) systemctl is-active --quiet headscale \
 		&& echo "✅  Headscale running"
-	@echo "ℹ️  For detailed Headscale status:"
+	@$(VLOG) "ℹ️  For detailed Headscale status:"
 	@echo "      sudo systemctl status headscale"
 	@echo "      sudo journalctl -u headscale -n 200"
-	@echo "📊 Metrics available at: $(HEADSCALE_METRICS_URL)"
-	@echo "🚀 Headscale control plane ready"
+	@$(VLOG) "📊 Metrics available at: $(HEADSCALE_METRICS_URL)"
+	@$(VLOG) "🚀 Headscale control plane ready"
 
 # --------------------------------------------------------------------
 # Headscale binary (via centralized GitHub installer)
@@ -112,7 +112,7 @@ headscale-bin: \
 	$(INSTALL_PATH)/install_github_asset.sh \
 	| $(HEADSCALE_STAMP)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "📦 Ensuring Headscale binary"; \
+		$(VLOG) "📦 Ensuring Headscale binary"; \
 	fi
 	@$(run_as_root) $(INSTALL_PATH)/install_github_asset.sh \
 			$(HEADSCALE_URL) \
@@ -128,7 +128,7 @@ $(HEADSCALE_UNIT_SHADOW): config/systemd/headscale.service | headscale-bin
 	NEW_HASH=$$(sha256sum "config/systemd/headscale.service" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "⚙️ Syncing Headscale systemd unit"; \
+			$(VLOG) "⚙️ Syncing Headscale systemd unit"; \
 		fi; \
 		$(run_as_root) sh -c '\
 			install -m 0644 config/systemd/headscale.service /etc/systemd/system/headscale.service && \
@@ -143,7 +143,7 @@ $(HEADSCALE_OVERRIDE_SHADOW): config/systemd/headscale.service.d/override.conf |
 	NEW_HASH=$$(sha256sum "config/systemd/headscale.service.d/override.conf" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "⚙️ Syncing Headscale systemd drop-in override"; \
+			$(VLOG) "⚙️ Syncing Headscale systemd drop-in override"; \
 		fi; \
 		$(run_as_root) sh -c '\
 			install -d -m 0755 /etc/systemd/system/headscale.service.d && \
@@ -159,7 +159,7 @@ $(HEADSCALE_CONFIG_SHADOW): $(HEADSCALE_CONFIG_SRC) | headscale-bin
 	NEW_HASH=$$(sha256sum "$(HEADSCALE_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🔧 Syncing Headscale system configuration"; \
+			$(VLOG) "🔧 Syncing Headscale system configuration"; \
 		fi; \
 		$(call install_file,$(HEADSCALE_CONFIG_SRC),$(HEADSCALE_CONFIG_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
@@ -171,7 +171,7 @@ $(HEADSCALE_DERP_SHADOW): $(HEADSCALE_DERP_CONFIG_SRC) | headscale-bin
 	NEW_HASH=$$(sha256sum "$(HEADSCALE_DERP_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🔧 Syncing Headscale DERP configuration"; \
+			$(VLOG) "🔧 Syncing Headscale DERP configuration"; \
 		fi; \
 		$(call install_file,$(HEADSCALE_DERP_CONFIG_SRC),$(HEADSCALE_DERP_CONFIG_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
@@ -188,12 +188,12 @@ headscale-restart: headscale-user headscale-dirs
 	fi; \
 	if ! $(run_as_root) systemctl is-active --quiet headscale 2>/dev/null; then NEED_RESTART=1; fi; \
 	if [ "$$NEED_RESTART" -eq 1 ]; then \
-		echo "🔄 Invariant modification verified — restarting Headscale control plane"; \
+		$(VLOG) "🔄 Invariant modification verified — restarting Headscale control plane"; \
 		$(run_as_root) systemctl restart headscale; \
 		rm -f "$(HEADSCALE_CHANGED_STAMP)"; \
 	else \
 		[ "$(VERBOSE)" -lt 1 ] || \
-			echo "⏩ Headscale already converged"; \
+			$(VLOG) "⏩ Headscale already converged"; \
 	fi
 
 # --------------------------------------------------------------------
@@ -224,7 +224,7 @@ headscale-verify: headscale-user headscale-dirs
 headscale-verify-run: headscale-user headscale-dirs headscale-wait-ready test-headscale-core test-headscale-unit test-headscale-override
 
 headscale-wait-ready: headscale-user headscale-dirs
-	@echo "ℹ️ Waiting for Headscale API"
+	@$(VLOG) "ℹ️ Waiting for Headscale API"
 	@$(run_as_root) sh -c '\
 		i=1; \
 		while [ $$i -le 10 ]; do \
@@ -291,7 +291,7 @@ headscale-logs: | $(run_as_root)
 	@$(run_as_root) journalctl -u headscale -f -n 100
 
 headscale-metrics:
-	@echo "📊 Headscale metrics:"
+	@$(VLOG) "📊 Headscale metrics:"
 	@curl -fsS $(HEADSCALE_METRICS_URL) | sed -n '1,40p'
 
 rotate-noise-key-dangerous: rotate-noise-key
@@ -305,8 +305,8 @@ rotate-noise-key: headscale-user headscale-dirs headscale-bin
 	@$(run_as_root) bash -c "umask 077; $(HEADSCALE_BIN) generate private-key > /etc/headscale/noise_private.key && chown headscale:headscale /etc/headscale/noise_private.key && chmod 600 /etc/headscale/noise_private.key"
 	@touch "$(HEADSCALE_CHANGED_STAMP)"
 	@$(run_as_root) systemctl start headscale
-	@echo "🔄 Noise private key rotated and Headscale restarted"
-	@echo "🔍 Validating Headscale service"
+	@$(VLOG) "🔄 Noise private key rotated and Headscale restarted"
+	@$(VLOG) "🔍 Validating Headscale service"
 	@$(run_as_root) bash -c "systemctl is-active --quiet headscale && echo '✅ Headscale service is running' || (echo '✘ Headscale service not active'; exit 1)"
 	@$(run_as_root) bash -c "$(HEADSCALE_BIN) version >/dev/null && echo '✅ Headscale CLI responsive' || (echo '✘ Headscale CLI failed to connect'; exit 1)"
 
@@ -315,7 +315,7 @@ headscale-bootstrap: headscale-bin
 
 headscale-user:
 	@if ! id -u $(HEADSCALE_USER) >/dev/null 2>&1; then \
-		echo "🔧 Creating headscale user/group"; \
+		$(VLOG) "🔧 Creating headscale user/group"; \
 		groupadd --system $(HEADSCALE_GROUP) || true; \
 		useradd --system --no-create-home \
 			--shell /usr/sbin/nologin \

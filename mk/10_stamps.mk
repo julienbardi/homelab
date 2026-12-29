@@ -67,7 +67,7 @@ stamps-doctor:
 			fail=1; \
 		fi; \
 	done < <(find "$(STAMP_DIR_ROOT)" -type f -name '*.stamp' | sort); \
-	echo "🔍 stamps-doctor: validated $$n stamp file(s)"; \
+	$(VLOG) "🔍 stamps-doctor: validated $$n stamp file(s)"; \
 	exit "$$fail"
 
 # ------------------------------------------------------------
@@ -105,10 +105,10 @@ define STAMPED_PROBE
 $(strip $(1)): $(5) | ensure-state-dirs
 	@STAMP_PATH="$(call STAMP_PATH_FROM_FILE,$(3))"; \
 	if $(call STAMP_FASTPATH,$(call STAMP_PATH_FROM_FILE,$(3)),$(strip $(4)),$(strip $(3))); then \
-		echo "⏩ $(strip $(1)) unchanged (fast-path OK)"; \
+		$(VLOG) "⏩ $(strip $(1)) unchanged (fast-path OK)"; \
 		exit 0; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Running probe $(strip $(1))..."; fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Running probe $(strip $(1))..."; fi; \
 	$(2) || { echo "❌ $(strip $(1)) failed"; exit 1; }; \
 	$(call STAMP_WRITE,$(call STAMP_PATH_FROM_FILE,$(3)),$(strip $(4)),$(strip $(3))); \
 	echo "✅ $(strip $(1)) complete"
@@ -171,7 +171,7 @@ stamps-migrate: ensure-state-dirs | $(run_as_root)
 			$(call STAMP_WRITE,$(STAMP_DIR_ROOT)/$${h:0:2}/$${h:2:3}/$$h.stamp,migrate,$$key); \
 			$(run_as_root) rm -f "$$oldp"; \
 			if [ "$$old_missing" -eq 1 ]; then \
-				echo "➡️ migrated $$old -> $$newp"; \
+				$(VLOG) "➡️ migrated $$old -> $$newp"; \
 			else \
 				echo "♻️ rewrote legacy-content stamp at $$newp"; \
 			fi; \

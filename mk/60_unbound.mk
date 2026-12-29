@@ -35,7 +35,7 @@ deploy-unbound-sysctl: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		*) exit "$$rc" ;; \
 	esac; \
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 sysctl config updated — reloading"; \
+		$(VLOG) "🔄 sysctl config updated — reloading"; \
 		$(run_as_root) $(SYSCTL_BIN) --system >/dev/null; \
 		$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 	fi
@@ -57,7 +57,7 @@ fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
 	|| rc=$$?; \
 	case "$$rc" in \
 	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
-		[ "$(VERBOSE)" -lt 1 ] || echo "ℹ️ root.hints is already up to date in repository source"; \
+		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "ℹ️ root.hints is already up to date in repository source"; \
 		;; \
 	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
 		echo "✅ root.hints successfully verified and updated in repository source"; \
@@ -67,14 +67,14 @@ fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
 	esac
 
 update-root-hints: fetch-root-hints | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🌐 Installing static root hints"; fi; \
+	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🌐 Installing static root hints"; fi; \
 	$(run_as_root) install -d -m 0750 -o root -g unbound /var/lib/unbound; \
 	rc=0; \
 	$(call install_file,$(REPO_ROOT)/config/unbound/root.hints,/var/lib/unbound/root.hints,root,unbound,0664) || rc=$$?; \
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-			echo "🔄 root.hints updated — scheduling restart. ➡️ Run 'make deploy-unbound' to apply changes"; \
+			$(VLOG) "🔄 root.hints updated — scheduling restart. ➡️ Run 'make deploy-unbound' to apply changes"; \
 			$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 			;; \
 		*) exit "$$rc" ;; \
@@ -87,7 +87,7 @@ ensure-dnssec-trust-anchor: $(STAMP_UNBOUND_ANCHOR)
 	@echo "✅ root key present"
 
 $(STAMP_UNBOUND_ANCHOR):
-	@echo "🔑 Ensuring DNSSEC trust anchor -> /var/lib/unbound/root.key"
+	@$(VLOG) "🔑 Ensuring DNSSEC trust anchor -> /var/lib/unbound/root.key"
 	@$(run_as_root) sh -c '\
 		set -euo pipefail; \
 		install -d -m 0750 -o root -g unbound /var/lib/unbound; \
@@ -95,7 +95,7 @@ $(STAMP_UNBOUND_ANCHOR):
 		chown unbound:unbound /var/lib/unbound/root.key; \
 		chmod 0644 /var/lib/unbound/root.key; \
 		sha256sum /var/lib/unbound/root.key | awk "{print \$$1}" > "$(STAMP_UNBOUND_ANCHOR)"; \
-		echo "🔐 DNSSEC trust anchor updated"; \
+		$(VLOG) "🔐 DNSSEC trust anchor updated"; \
 	'
 
 # ------------------------------------------------------------
@@ -111,7 +111,7 @@ deploy-unbound-config: update-root-hints deploy-unbound-local-internal | $(run_a
 		*) exit "$$rc" ;; \
 	esac; \
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 unbound.conf updated — scheduling restart"; \
+		$(VLOG) "🔄 unbound.conf updated — scheduling restart"; \
 		$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 	fi
 
@@ -124,7 +124,7 @@ deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		*) exit "$$rc" ;; \
 	esac; \
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 local-internal.conf updated — scheduling restart"; \
+		$(VLOG) "🔄 local-internal.conf updated — scheduling restart"; \
 		$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 	fi
 
@@ -132,7 +132,7 @@ deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # Unbound health (read-only, no lifecycle control)
 # ------------------------------------------------------------
 unbound-health: | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🔍 Unbound health check"; fi; \
+	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🔍 Unbound health check"; fi; \
 	\
 	# 1. Process check \
 	if pgrep -x unbound >/dev/null 2>&1; then \
@@ -170,7 +170,7 @@ unbound-health: | $(run_as_root)
 
 .PHONY: enable-homelab-unbound
 enable-homelab-unbound: deploy-homelab-unbound-service
-	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🚀 Enabling homelab-unbound.service"; fi; \
+	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🚀 Enabling homelab-unbound.service"; fi; \
 	message=""; \
 	if ! systemctl is-enabled --quiet homelab-unbound.service 2>/dev/null; then \
 		$(run_as_root) systemctl enable homelab-unbound.service; \
@@ -185,7 +185,7 @@ enable-homelab-unbound: deploy-homelab-unbound-service
 	else \
 		message="$$message and already active"; \
 	fi; \
-	if [ "$$message" != "already enabled and already active" -o "$(VERBOSE)" -ge "1" ]; then echo "🟢 homelab-unbound $$message"; fi \
+	if [ "$$message" != "already enabled and already active" -o "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🟢 homelab-unbound $$message"; fi \
 
 deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@rc=0; \
@@ -193,7 +193,7 @@ deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-			echo "🔄 homelab-unbound.service unit updated — reloading systemd context"; \
+			$(VLOG) "🔄 homelab-unbound.service unit updated — reloading systemd context"; \
 			$(run_as_root) systemctl daemon-reload; \
 			$(call STAMP_WRITE,$(UNBOUND_RESTART_STAMP),drift,unbound-restart); \
 			;; \
@@ -216,26 +216,26 @@ deploy-unbound-recursion: $(INSTALL_PATH)/unbound-recursion-transition.sh | $(ru
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-			echo "🔄 homelab-unbound-recursion.service unit updated — reloading systemd context"; \
+			$(VLOG) "🔄 homelab-unbound-recursion.service unit updated — reloading systemd context"; \
 			$(run_as_root) systemctl daemon-reload; \
 			;; \
 		*) exit "$$rc" ;; \
 	esac; \
 	if ! systemctl is-enabled --quiet homelab-unbound-recursion.service 2>/dev/null; then \
 		$(run_as_root) systemctl enable homelab-unbound-recursion.service; \
-		echo "🟢 homelab-unbound-recursion.service enabled"; \
+		$(VLOG) "🟢 homelab-unbound-recursion.service enabled"; \
 	fi; \
 	$(run_as_root) systemctl start homelab-unbound-recursion.service || echo "⚠️ recursion transition failed; boot forwarders restored"
 
 deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service deploy-unbound-recursion
 	@if [ -f "$(UNBOUND_RESTART_STAMP)" ]; then \
-		echo "🔄 Executing deferred restart for homelab-unbound.service due to configuration drift"; \
+		$(VLOG) "🔄 Executing deferred restart for homelab-unbound.service due to configuration drift"; \
 		$(run_as_root) sh -c '[ -f /etc/unbound/unbound_server.pem ] || unbound-control-setup -d /etc/unbound'; \
 		$(run_as_root) sh -c 'systemctl restart homelab-unbound.service && rm -f "$(UNBOUND_RESTART_STAMP)"'; \
-		echo "🔄 Re-running boot-to-recursion transition after restart"; \
+		$(VLOG) "🔄 Re-running boot-to-recursion transition after restart"; \
 		$(run_as_root) /usr/local/bin/unbound-recursion-transition.sh || echo "⚠️ recursion transition failed; boot forwarders restored"; \
 	else \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "🟢 Unbound configuration layout holds no drift"; fi;\
+		if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🟢 Unbound configuration layout holds no drift"; fi;\
 	fi
 
 .PHONY: enable-unbound
@@ -245,7 +245,7 @@ enable-unbound: enable-homelab-unbound
 # Read-only: no enable-unbound prerequisite. service-phase enables
 # unbound before invoking this target; standalone runs only query it.
 verify-internal-dns:
-	@if [ "$(VERBOSE)" -ge "1" ]; then echo "🔍 Verifying internal DNS"; fi; \
+	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🔍 Verifying internal DNS"; fi; \
 	if [ "$$(dig +short @127.0.0.1 -p $(UNBOUND_PORT) $(DOMAIN) CNAME)" = "" ]; then \
 		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ internal DNS OK"; fi; \
 	else \

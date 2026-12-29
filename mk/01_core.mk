@@ -20,7 +20,7 @@ ifc-maintenance: install-all ensure-ifc-root ifc-gc
 # IFC status tool
 .PHONY: ifc-status
 ifc-status: install-all ensure-ifc-root
-	@echo "📊 IFC status for $(IFC_ROOT)"
+	@$(VLOG) "📊 IFC status for $(IFC_ROOT)"
 	@$(run_as_root) "$(IFC_STATUS_SCRIPT)" "$(IFC_ROOT)"
 
 # Ensure IFC_ROOT exists with correct ownership and permissions

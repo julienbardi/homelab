@@ -160,7 +160,7 @@ bootstrap: \
 
 .PHONY: test
 test: logs | $(run_as_root)
-	@echo "🔧 Running run_as_root harness"
+	@$(VLOG) "🔧 Running run_as_root harness"
 	@$(run_as_root) bash $(INSTALL_PATH)/test_run_as_root.sh
 
 .PHONY: headscale-stack
@@ -168,7 +168,7 @@ headscale-stack: \
 	headscale \
 	headscale-users \
 	headscale-acls
-	@echo "🔧 Headscale control plane ready"
+	@$(VLOG) "🔧 Headscale control plane ready"
 
 .PHONY: tailscaled
 tailscaled: \
@@ -178,7 +178,7 @@ tailscaled: \
 	start-tailscaled \
 	tailscaled-status
 	@COMMIT_HASH=$$(git -C $(REPO_ROOT) rev-parse --short HEAD); \
-		echo "🔧 Completed tailscaled orchestration at commit $$COMMIT_HASH"
+		$(VLOG) "🔧 Completed tailscaled orchestration at commit $$COMMIT_HASH"
 
 
 .PHONY: housekeeping

@@ -26,7 +26,7 @@ RCLONE_BIN     := /usr/local/bin/rclone
 .PHONY: kopia-install
 kopia-install: | $(run_as_root)
 	@if ! command -v kopia >/dev/null 2>&1; then \
-		echo "📦 Installing Kopia apt repository + package..."; \
+		$(VLOG) "📦 Installing Kopia apt repository + package..."; \
 		$(run_as_root) install -d -m 0755 /etc/apt/keyrings; \
 		curl -fsSL https://packages.kopia.io/key.gpg \
 			| $(run_as_root) tee /etc/apt/keyrings/kopia.gpg >/dev/null; \
@@ -35,16 +35,16 @@ kopia-install: | $(run_as_root)
 		$(run_as_root) apt-get update -qq; \
 		$(run_as_root) apt-get install -y -qq kopia; \
 	else \
-		echo "🟢 kopia already installed: $$(kopia --version 2>/dev/null | head -1)"; \
+		$(VLOG) "🟢 kopia already installed: $$(kopia --version 2>/dev/null | head -1)"; \
 	fi
 	@if ! [ -x "$(RCLONE_BIN)" ] || ! "$(RCLONE_BIN)" version 2>/dev/null | grep -q "$(RCLONE_VERSION)"; then \
-		echo "📦 Installing rclone $(RCLONE_VERSION) to $(RCLONE_BIN)..."; \
+		$(VLOG) "📦 Installing rclone $(RCLONE_VERSION) to $(RCLONE_BIN)..."; \
 		curl -fsSL "https://downloads.rclone.org/$(RCLONE_VERSION)/rclone-$(RCLONE_VERSION)-linux-amd64.zip" -o /tmp/rclone.zip; \
 		$(run_as_root) unzip -o -q /tmp/rclone.zip -d /tmp/rclone-unzip; \
 		$(run_as_root) install -m 0755 "/tmp/rclone-unzip/rclone-$(RCLONE_VERSION)-linux-amd64/rclone" "$(RCLONE_BIN)"; \
 		rm -rf /tmp/rclone.zip /tmp/rclone-unzip; \
 	else \
-		echo "🟢 rclone already installed: $$($(RCLONE_BIN) version 2>/dev/null | head -1 | awk '{print $$2}')"; \
+		$(VLOG) "🟢 rclone already installed: $$($(RCLONE_BIN) version 2>/dev/null | head -1 | awk '{print $$2}')"; \
 	fi
 	@echo "✅ kopia ($$(kopia --version 2>/dev/null | awk '{print $$2}' | head -1)) + rclone ($$($(RCLONE_BIN) version 2>/dev/null | head -1 | awk '{print $$2}')) ready"
 
@@ -72,7 +72,7 @@ kopia-secret-check:
 kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 	@$(call WITH_SECRETS, \
 		if $(run_as_root) kopia repository status >/dev/null 2>&1; then \
-			echo "🟢 Kopia repository already connected"; \
+			$(VLOG) "🟢 Kopia repository already connected"; \
 			exit 0; \
 		fi; \
 		echo "🔗 Connecting Kopia repository at jottacloud:KOPIA01..."; \
@@ -85,7 +85,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 		pwfile=$$(mktemp); \
 		printf '%s' "$$kopia_repo_password" > "$$pwfile"; \
 		chmod 0600 "$$pwfile"; \
-		echo "🔑 Using root's rclone config (rclone config / validate with: rclone lsd jottacloud:KOPIA01)..."; \
+		$(VLOG) "🔑 Using root's rclone config (rclone config / validate with: rclone lsd jottacloud:KOPIA01)..."; \
 		rconf=$$(mktemp); \
 		if [ ! -f /root/.config/rclone/rclone.conf ]; then \
 			echo "❌ /root/.config/rclone/rclone.conf not found."; \
@@ -103,7 +103,7 @@ kopia-repo-init: kopia-install kopia-secret-check | $(run_as_root)
 			--override-username pve \
 			--config-file /root/.config/kopia/repository.config; \
 		rm -f "$$pwfile"; \
-		echo "🔧 Setting default policy..."; \
+		$(VLOG) "🔧 Setting default policy..."; \
 		$(run_as_root) env KOPIA_PASSWORD="$$kopia_repo_password" \
 			"$$KOPIA_BIN" --config-file /root/.config/kopia/repository.config \
 			policy set $(KOPIA_SNAPSHOT_DIR) \
@@ -138,7 +138,7 @@ kopia-snapshot: netbird-backup $(INSTALL_PATH)/kopia-snapshot.sh
 .PHONY: kopia-snapshot-bg
 kopia-snapshot-bg: kopia-install-units | $(run_as_root)
 	@$(run_as_root) systemctl start --no-block homelab-kopia-snapshot.service
-	@echo "🚀 Snapshot dispatched in background — follow with:"
+	@$(VLOG) "🚀 Snapshot dispatched in background — follow with:"
 	@echo "   journalctl -u homelab-kopia-snapshot.service -f"
 
 ###############################################################################
@@ -161,7 +161,7 @@ kopia-status: | $(run_as_root)
 			repository status >/dev/null 2>&1 \
 		&& echo "✅ Repository connected" \
 		|| echo "⚠️ Repository config exists but status check failed — run: sudo make kopia-repo-init"; \
-		echo "ℹ️ For snapshot list: sudo kopia --config-file /root/.config/kopia/repository.config snapshot list (provide password when prompted)"; \
+		$(VLOG) "ℹ️ For snapshot list: sudo kopia --config-file /root/.config/kopia/repository.config snapshot list (provide password when prompted)"; \
 	else \
-		echo "ℹ️ Repository not connected yet — run: make kopia-repo-init"; \
+		$(VLOG) "ℹ️ Repository not connected yet — run: make kopia-repo-init"; \
 	fi

@@ -65,11 +65,11 @@ tailscaled-check-deps:
 tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ tailscaled-lan: USE_TAILSCALED=$(USE_TAILSCALED); skipping LAN enrollment"; \
+			$(VLOG) "ℹ️ tailscaled-lan: USE_TAILSCALED=$(USE_TAILSCALED); skipping LAN enrollment"; \
 		fi; \
 		exit 0; \
 	fi; \
-	echo "🔑 Enrolling LAN client (bardi-lan / lan)"; \
+	$(VLOG) "🔑 Enrolling LAN client (bardi-lan / lan)"; \
 	AUTH_KEY=$$($(run_as_root) $(HS_BIN) preauthkeys create \
 		--user $(HS_USER_LAN) \
 		--output json | jq -r '.key'); \
@@ -82,7 +82,7 @@ tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas
 		--accept-dns=false \
 		--accept-routes=true \
 		--exit-node=false; \
-	echo "📊 LAN exit-node + subnet route advertised"; \
+	$(VLOG) "📊 LAN exit-node + subnet route advertised"; \
 	$(run_as_root) $(TS_BIN) status --json | jq '.Self.CapMap'; \
 	echo "✅ LAN client configured"
 
@@ -99,11 +99,11 @@ tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas
 tailscaled-wan: tailscaled-check-deps | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ tailscaled-wan: USE_TAILSCALED=$(USE_TAILSCALED); skipping WAN enrollment"; \
+			$(VLOG) "ℹ️ tailscaled-wan: USE_TAILSCALED=$(USE_TAILSCALED); skipping WAN enrollment"; \
 		fi; \
 		exit 0; \
 	fi; \
-	echo "🔑 Enrolling WAN client (bardi-wan / wan)"; \
+	$(VLOG) "🔑 Enrolling WAN client (bardi-wan / wan)"; \
 	AUTH_KEY=$$($(run_as_root) $(HS_BIN) preauthkeys create \
 		--user $(HS_USER_WAN) \
 		--ephemeral=true \
@@ -123,7 +123,7 @@ tailscaled-wan: tailscaled-check-deps | $(run_as_root)
 enable-tailscaled: $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ enable-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
+			$(VLOG) "ℹ️ enable-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
@@ -141,7 +141,7 @@ enable-tailscaled: $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	*) echo "❌ IFC: Fatal error (exit $$rc) installing tailscaled-lan.service" >&2; exit "$$rc" ;; \
 	esac; \
 	$(run_as_root) systemctl enable tailscaled tailscaled-lan.service
-	@echo "🚀 Enabled at boot: tailscaled + role service"
+	@$(VLOG) "🚀 Enabled at boot: tailscaled + role service"
 
 # --------------------------------------------------------------------
 # Runtime control
@@ -152,22 +152,22 @@ enable-tailscaled: $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 start-tailscaled: enable-tailscaled | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ start-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
+			$(VLOG) "ℹ️ start-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
 	$(run_as_root) systemctl start tailscaled tailscaled-lan.service; \
-	echo "🚀 Started: tailscaled + role service"
+	$(VLOG) "🚀 Started: tailscaled + role service"
 
 stop-tailscaled: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ stop-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
+			$(VLOG) "ℹ️ stop-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
 	$(run_as_root) systemctl stop tailscaled tailscaled-lan.service; \
-	echo "⚙️ Stopped: tailscaled + role service"
+	$(VLOG) "⚙️ Stopped: tailscaled + role service"
 
 # --------------------------------------------------------------------
 # Status and logs
@@ -175,26 +175,26 @@ stop-tailscaled: | $(run_as_root)
 tailscaled-status: install-pkg-vnstat | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ tailscaled-status: USE_TAILSCALED=$(USE_TAILSCALED); skipping status check"; \
+			$(VLOG) "ℹ️ tailscaled-status: USE_TAILSCALED=$(USE_TAILSCALED); skipping status check"; \
 		fi; \
 		exit 0; \
 	fi; \
-	echo "🔍 tailscaled health + stats"; \
-	echo "📦 daemon:"; $(run_as_root) systemctl is-active tailscaled || echo "❌ inactive"; \
-	echo "🔧 role unit:"; $(run_as_root) systemctl is-enabled tailscaled-lan.service || echo "❌ not enabled"; \
-	echo "📊 connected nodes:"; $(run_as_root) $(TS_BIN) status | awk '{print $$1, $$2, $$3}'; \
-	echo "📊 monthly traffic:"; vnstat -i tailscale0 -m || true; \
-	echo "⚙️ connection events (1h):"; \
+	$(VLOG) "🔍 tailscaled health + stats"; \
+	$(VLOG) "📦 daemon:"; $(run_as_root) systemctl is-active tailscaled || echo "❌ inactive"; \
+	$(VLOG) "🔧 role unit:"; $(run_as_root) systemctl is-enabled tailscaled-lan.service || echo "❌ not enabled"; \
+	$(VLOG) "📊 connected nodes:"; $(run_as_root) $(TS_BIN) status | awk '{print $$1, $$2, $$3}'; \
+	$(VLOG) "📊 monthly traffic:"; vnstat -i tailscale0 -m || true; \
+	$(VLOG) "⚙️ connection events (1h):"; \
 		$(run_as_root) journalctl -u tailscaled --since "1 hour ago" \
 		| grep -i connection | wc -l | xargs echo "events"; \
-	echo "📋 versions:"; \
+	$(VLOG) "📋 versions:"; \
 	echo "    CLI:"; $(TS_BIN) version || true; \
 	echo "    Daemon:"; $(run_as_root) tailscaled --version || true
 
 tailscaled-logs: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ tailscaled-logs: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
+			$(VLOG) "ℹ️ tailscaled-logs: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
@@ -205,11 +205,11 @@ tailscaled-logs: | $(run_as_root)
 tailscale-check: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ tailscale-check: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
+			$(VLOG) "ℹ️ tailscale-check: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
-	echo "🔍 Checking Tailscale versions"; \
+	$(VLOG) "🔍 Checking Tailscale versions"; \
 	echo "CLI:"; $(TS_BIN) version || true; \
 	echo "Daemon:"; $(run_as_root) tailscaled --version || true
 
@@ -234,7 +234,7 @@ USE_TAILSCALED ?= 1
 net-tunnel-preflight: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ net-tunnel-preflight: tailscaled disabled (USE_TAILSCALED=$(USE_TAILSCALED)); skipping tailscaled checks"; \
+			$(VLOG) "ℹ️ net-tunnel-preflight: tailscaled disabled (USE_TAILSCALED=$(USE_TAILSCALED)); skipping tailscaled checks"; \
 		fi; \
 		exit 0; \
 	fi; \
@@ -244,7 +244,7 @@ net-tunnel-preflight: | $(run_as_root)
 		exit 1; \
 	fi; \
 	if ! systemctl is-active --quiet tailscaled; then \
-		echo "ℹ️ Starting tailscaled service"; \
+		$(VLOG) "ℹ️ Starting tailscaled service"; \
 		$(run_as_root) systemctl start tailscaled || true; \
 	fi; \
 	timeout=30; \

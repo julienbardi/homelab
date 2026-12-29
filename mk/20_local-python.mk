@@ -70,7 +70,7 @@ python-deps: | python-venv
 		fi; \
 	fi; \
 	if [ "$$refresh" -eq 0 ]; then \
-		[ "$(VERBOSE)" -lt 1 ] || echo "⏩ Python dependencies cached"; \
+		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "⏩ Python dependencies cached"; \
 		exit 0; \
 	fi; \
 	"$(PYTHON_BIN)" -m pip install --upgrade '$(PYTHON_DEPS)'; \

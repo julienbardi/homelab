@@ -15,11 +15,11 @@ install-kdig: ensure-state-dirs | $(run_as_root)
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' knot-dnsutils 2>/dev/null || echo "")"; \
 		_S_VER="$$(grep '^version=' "$(STAMP_KDIG)" 2>/dev/null | cut -d= -f2- || echo "")"; \
 		if [ -n "$$_INST_VER" ] && [ "$$_S_VER" = "$$_INST_VER" ]; then \
-			echo "⏩ kdig unchanged (fast-path OK)"; \
+			$(VLOG) "⏩ kdig unchanged (fast-path OK)"; \
 			exit 0; \
 		fi; \
 	fi; \
-	echo "📦 Installing kdig (knot-dnsutils)..."; \
+	$(VLOG) "📦 Installing kdig (knot-dnsutils)..."; \
 	$(run_as_root) env DEBIAN_FRONTEND=noninteractive \
 		apt-get -o Dpkg::Options::="--force-confdef" \
 		        -o Dpkg::Options::="--force-confold" \
@@ -34,7 +34,7 @@ install-kdig: ensure-state-dirs | $(run_as_root)
 		echo "perm=0755"; \
 		echo "type=package"; \
 	} | $(run_as_root) tee "$(STAMP_KDIG)" >/dev/null; \
-	echo "🗑️ kdig installed"
+	$(VLOG) "🗑️ kdig installed"
 
 remove-kdig:
 	@set -euo pipefail; \

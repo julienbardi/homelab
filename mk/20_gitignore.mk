@@ -29,7 +29,7 @@ lint-gitignore: $(GITIGNORE_CHECK_SCRIPT)
 # ------------------------------------------------------------
 .PHONY: repo-preflight
 repo-preflight: $(RUNTIME_SCRIPTS) mcp-preflight
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🚨 Running repo-preflight..."; fi; \
+	@$(VLOG) "🚨 Running repo-preflight..."; \
 	rc_secrets=0; rc_git=0; rc_lan=0; \
 	\
 	( REPO_ROOT="$(REPO_ROOT)" VERBOSE="$(VERBOSE)" bash $(SECRETS_STAMP_SCRIPT) --check || REPO_ROOT="$(REPO_ROOT)" VERBOSE="$(VERBOSE)" bash $(SECRETS_CHECK_SCRIPT) ) & p1=$$!; \
@@ -53,6 +53,6 @@ gitcheck:
 	echo "📜 homelab repo at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
 
 update: gitcheck
-	@echo "⬆️ Updating homelab repo"; \
+	@$(VLOG) "⬆️ Updating homelab repo"; \
 	git -C $(REPO_ROOT) pull --rebase || true; \
-	echo "🔧 Repo now at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
+	$(VLOG) "🔧 Repo now at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"

@@ -33,5 +33,5 @@ install-router-prefix-watchdog: ensure-state-dirs | $(run_as_root)
 		fi; \
 	fi; \
 	\
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 router-prefix-watchdog active" || true; fi
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 router-prefix-watchdog active" || true; fi
 

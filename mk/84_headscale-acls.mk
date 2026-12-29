@@ -22,12 +22,12 @@ headscale-acls: $(HEADSCALE_ACL_SHADOW)
 
 $(HEADSCALE_ACL_SHADOW): headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🛡️ Ensuring Headscale daemon is running and socket is ready..."; \
+		$(VLOG) "🛡️ Ensuring Headscale daemon is running and socket is ready..."; \
 	fi; \
 	$(run_as_root) systemctl start headscale || true; \
 	\
 	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🛡️ Validating Headscale ACL policy..."; \
+		$(VLOG) "🛡️ Validating Headscale ACL policy..."; \
 		$(run_as_root) $(HEADSCALE_BIN) policy check --file "$(ACL_SRC)"; \
 	else \
 		$(run_as_root) $(HEADSCALE_BIN) policy check --file "$(ACL_SRC)" >/dev/null; \
@@ -46,7 +46,7 @@ $(HEADSCALE_ACL_SHADOW): headscale-user headscale-dirs $(ACL_SRC) $(run_as_root)
 	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
 		;; \
 	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-		echo "🔄 ACL policy changed — flagging restart"; \
+		$(VLOG) "🔄 ACL policy changed — flagging restart"; \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 		;; \
 	*) \

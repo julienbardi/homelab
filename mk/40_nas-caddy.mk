@@ -25,7 +25,7 @@ NAS_SYSTEMD_DOH_SIMPLE      := /etc/systemd/system/doh-simple-shim.service
 caddy-build-local: | $(XCADDY)
 	@set -euo pipefail; \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_CADDY_BUILD),$(CADDY_CUSTOM_BIN),$(CADDY_VERSION)); then \
-		echo "⏩ caddy $(CADDY_VERSION) unchanged (version+hash+stamp OK)"; \
+		$(VLOG) "⏩ caddy $(CADDY_VERSION) unchanged (version+hash+stamp OK)"; \
 		exit 0; \
 	fi; \
 	mkdir -p "$(CADDY_BUILD_DIR)"; \
@@ -55,7 +55,7 @@ nas-caddy-dirs: | $(run_as_root) $(ENSURE_DIRS)
 .PHONY: deploy-nas-caddyfile
 deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@if [ "$(VERBOSE)" -ge "1" ]; then \
-		echo "📋 Checking deployed Caddyfile drift..."; \
+		$(VLOG) "📋 Checking deployed Caddyfile drift..."; \
 	fi; \
 	changed=0; \
 	rc=0; \
@@ -70,7 +70,7 @@ deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	esac; \
 	\
 	if [ "$$changed" -eq 1 ]; then \
-		echo "🔍 Validating Caddyfile"; \
+		$(VLOG) "🔍 Validating Caddyfile"; \
 		$(run_as_root) "$(NAS_CADDY_BIN)" validate --config "$(NAS_CADDYFILE)"; \
 		\
 		if $(run_as_root) systemctl is-active --quiet caddy; then \
@@ -81,7 +81,7 @@ deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 				echo "✅ Reloaded Caddy successfully"; \
 			fi; \
 		else \
-			echo "ℹ️ Caddy not running; skipping reload"; \
+			$(VLOG) "ℹ️ Caddy not running; skipping reload"; \
 		fi; \
 	fi
 
@@ -90,12 +90,12 @@ deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # (or restarts, if either file changed) the service. Idempotent:
 # no-op when both files are already converged.
 deploy-doh-simple-shim: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	# The shim posts RFC 8484 queries over HTTP/2 (dnsdist requires it,
+	@# The shim posts RFC 8484 queries over HTTP/2 (dnsdist requires it,
 	# RFC 8484 §5.2); python3-h2 provides the client library. Idempotent:
 	# apt_install_group only installs missing packages.
 	$(call apt_install_group,python3-h2)
 	@if [ "$(VERBOSE)" -ge "1" ]; then \
-		echo "📋 Checking DoH simple shim drift..."; \
+		$(VLOG) "📋 Checking DoH simple shim drift..."; \
 	fi; \
 	changed=0; \
 	rc=0; \
@@ -125,7 +125,7 @@ deploy-doh-simple-shim: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		echo "✅ Deployed and restarted doh-simple-shim"; \
 	else \
 		if $(run_as_root) systemctl is-active --quiet doh-simple-shim; then \
-			echo "⏩ doh-simple-shim already converged"; \
+			$(VLOG) "⏩ doh-simple-shim already converged"; \
 		else \
 			$(run_as_root) systemctl start doh-simple-shim; \
 			echo "✅ Started doh-simple-shim"; \
@@ -146,7 +146,7 @@ nas-caddy: \
 	  $(INSTALL_FILE_IF_CHANGED) \
 	  $(ENSURE_DIRS)
 	@set -euo pipefail; \
-	echo "🔐 Ensuring Caddy system users/groups"; \
+	$(VLOG) "🔐 Ensuring Caddy system users/groups"; \
 	$(run_as_root) bash -c 'set -euo pipefail; \
 	if ! getent group caddy >/dev/null 2>&1; then \
 		groupadd --system caddy; \
@@ -156,7 +156,7 @@ nas-caddy: \
 	fi; \
 	'; \
 	\
-	echo "📋⬇️ Installing SSL Certificates"; \
+	$(VLOG) "📋⬇️ Installing SSL Certificates"; \
 	$(call install_file,$(ACME_LINEAGE_ECC)/fullchain.cer,/etc/ssl/caddy/bardi.ch.cer,root,caddy,0640); \
 	$(call install_file,$(ACME_LINEAGE_ECC)/bardi.ch.key,/etc/ssl/caddy/bardi.ch.key,root,caddy,0640); \
 	\
@@ -185,7 +185,7 @@ nas-caddy: \
 		exit $$IFC_STATUS; \
 	fi; \
 	\
-	echo "📋⬇️ Installing Caddy systemd service"; \
+	$(VLOG) "📋⬇️ Installing Caddy systemd service"; \
 	IFC_STATUS=0; \
 	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
 	"" "" "$(SRC_NAS_SERVICE)" \
@@ -200,7 +200,7 @@ nas-caddy: \
 		exit $$IFC_STATUS; \
 	fi; \
 	\
-	echo "🔍 Verifying installed Caddy and applying service"; \
+	$(VLOG) "🔍 Verifying installed Caddy and applying service"; \
 	\
 	$(run_as_root) "$(NAS_CADDY_BIN)" version >/dev/null 2>&1 || { \
 		echo "❌ Installed Caddy not executable"; \
@@ -226,27 +226,27 @@ nas-caddy: \
 	rm -f "$$tmp_stamp"; \
 	\
 	if [ "$$SERVICE_CHANGED" -eq 1 ]; then \
-		echo "🔄 Reloading systemd units"; \
+		$(VLOG) "🔄 Reloading systemd units"; \
 		$(run_as_root) sh -c 'systemctl daemon-reload; systemctl enable caddy >/dev/null 2>&1 || true'; \
 	fi; \
 	\
 	if [ "$$CHANGED" -eq 1 ]; then \
-		echo "🔄 Restarting Caddy"; \
+		$(VLOG) "🔄 Restarting Caddy"; \
 		$(run_as_root) systemctl restart caddy; \
 		echo "✅ Restarted successfully"; \
 	else \
 		[ "$(VERBOSE)" -lt 1 ] || \
-			echo "⏩ Caddy already converged"; \
+			$(VLOG) "⏩ Caddy already converged"; \
 	fi
 
 .PHONY: nas-caddy-validate nas-caddy-fmt
 nas-caddy-validate:
 	@if ! sudo [ -f /etc/ssl/caddy/bardi.ch.cer ]; then \
 	  echo "⚠️ Certs missing (/etc/ssl/caddy/bardi.ch.cer); skipping full validation"; \
-	  echo "➡️ Run 'make deploy-caddy' or 'make nas-caddy' once to install certs."; \
+	  $(VLOG) "➡️ Run 'make deploy-caddy' or 'make nas-caddy' once to install certs."; \
 	  exit 0; \
 	fi
-	@echo "🔍 Validating Caddyfile"
+	@$(VLOG) "🔍 Validating Caddyfile"
 	@sudo "$(NAS_CADDY_BIN)" validate --config "$(SRC_NAS_CADDYFILE)"
 
 nas-caddy-fmt:
@@ -260,9 +260,9 @@ free-web-ports:
 	if [ -n "$$container_id" ]; then \
 		docker stop $$container_id; \
 		docker rm $$container_id; \
-		echo "🟢 Conflicting proxy container removed successfully."; \
+		$(VLOG) "🟢 Conflicting proxy container removed successfully."; \
 	else \
-		echo "ℹ️ No netbird-traefik container found running."; \
+		$(VLOG) "ℹ️ No netbird-traefik container found running."; \
 	fi
 
 .PHONY: nas-assert-caddy-ports-free
@@ -272,7 +272,7 @@ nas-assert-caddy-ports-free: | $(run_as_root)
 		echo "❌ ERROR: Port 80 or 443 is already in use:"; \
 		echo "$$conflict"; \
 		echo ""; \
-		echo "➡️ To automatically free ports 80/443 by stopping the conflicting container, run:"; \
+		$(VLOG) "➡️ To automatically free ports 80/443 by stopping the conflicting container, run:"; \
 		echo "   make free-web-ports nas-caddy"; \
 		echo ""; \
 		exit 1; \

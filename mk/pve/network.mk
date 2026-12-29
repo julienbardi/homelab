@@ -5,7 +5,7 @@
 
 .PHONY: pve-network-validate
 pve-network-validate: router-provision-nvram
-	@echo "🔍 Validating Proxmox VE network configuration comprehensively..."
+	@$(VLOG) "🔍 Validating Proxmox VE network configuration comprehensively..."
 	@set -e; \
 	interfaces_file="/etc/network/interfaces"; \
 	if [ ! -f "$$interfaces_file" ]; then \
@@ -25,4 +25,4 @@ pve-network-validate: router-provision-nvram
 	grep -qE "^[[:space:]]+address[[:space:]]+$(LAN6_NAS)/64" "$$interfaces_file" || { echo "❌ $(NAS_LAN_IFACE) IPv6 ULA address mismatch"; exit 1; }; \
 	if grep -qE "^[[:space:]]+gateway[[:space:]]+$(LAN6_ROUTER)" "$$interfaces_file"; then echo "❌ $(NAS_LAN_IFACE) has a static ULA IPv6 gateway (must be RA-only)"; exit 1; fi; \
 	\
-	echo "🟢 Proxmox VE network configuration validated successfully (IPv4 and IPv6 ULA)"
+	$(VLOG) "🟢 Proxmox VE network configuration validated successfully (IPv4 and IPv6 ULA)"

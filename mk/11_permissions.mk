@@ -7,7 +7,7 @@
 # --------------------------------------------------------------------
 .PHONY: enforce-homelab-perms
 enforce-homelab-perms: enforce-groups | $(run_as_root)
-	@$(call verbose_echo,🔐 Enforcing homelab directory permissions); \
+	@$(VLOG) "🔐 Enforcing homelab directory permissions"; \
 	$(run_as_root) sh -c '\
 		install -d -m 770 -o root -g admins /var/lib/homelab && \
 		chown -R root:admins /var/lib/homelab && \
@@ -16,7 +16,7 @@ enforce-homelab-perms: enforce-groups | $(run_as_root)
 
 .PHONY: enforce-wireguard-input
 enforce-wireguard-input: enforce-groups | $(run_as_root)
-	@$(call verbose_echo,🔐 Enforcing WireGuard input directory + file permissions); \
+	@$(VLOG) "🔐 Enforcing WireGuard input directory + file permissions"; \
 	$(run_as_root) sh -c '\
 		install -d -m 770 -o root -g admins "$(WG_INPUT_DIR)" && \
 		chown -R root:admins "$(WG_INPUT_DIR)" && \

@@ -10,8 +10,8 @@
 # Used by explicit execution and source-aware stamp generation.
 # Each recipe line retains its own shell to preserve exit semantics.
 define PREREQS_RUN_RECIPE
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Running prereqs checks"; fi
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📦 Installing prerequisite tools"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Running prereqs checks"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "📦 Installing prerequisite tools"; fi
 	@$(call apt_install_group,$(PREREQS_PACKAGES))
 	@sh -c '\
 	NFT_BIN=""; \
@@ -47,7 +47,7 @@ $(STAMP_PREREQS_OK): $(PREREQS_SOURCES) | ensure-state-dirs
 
 reset-prereqs: | $(run_as_root)
 	@$(run_as_root) rm -f "$(STAMP_PREREQS_OK)"
-	@echo "🗑️ prereqs-ok reset"
+	@$(VLOG) "🗑️ prereqs-ok reset"
 
 prereqs-network-deps: ensure-host-default-route ensure-bootstrap-dns prereqs-tailscale-repo-verify prereqs-dns-warm
 prereqs-system-deps: prereqs-helper-scripts install-ssh-config

@@ -80,10 +80,10 @@ jellyfin-bootstrap: jellyfin-verify
 
 .PHONY: jellyfin-ct-create
 jellyfin-ct-create: jellyfin-template-verify jellyfin-storage-create | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating Jellyfin CT $(JELLYFIN_CT)..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "📦 Creating Jellyfin CT $(JELLYFIN_CT)..."
 	@if $(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "ℹ️ CT $(JELLYFIN_CT) already exists"; \
+			$(VLOG) "ℹ️ CT $(JELLYFIN_CT) already exists"; \
 	else \
 		$(run_as_root) pct create $(JELLYFIN_CT) \
 			$(JELLYFIN_TEMPLATE_DIR)/$(JELLYFIN_TEMPLATE) \
@@ -120,10 +120,10 @@ jellyfin-storage-create: | $(run_as_root)
 
 .PHONY: jellyfin-ct-configure
 jellyfin-ct-configure: jellyfin-mounts-configure
-	@[ "$(VERBOSE)" -lt "1" ] || echo "⚙️ Configuring Jellyfin CT..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "⚙️ Configuring Jellyfin CT..."
 	@$(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1 || { \
 	echo "❌ CT $(JELLYFIN_CT) does not exist"; \
-	echo "💡 Fix: make jellyfin-ct-create"; \
+	$(VLOG) "💡 Fix: make jellyfin-ct-create"; \
 	exit 1; \
 	}
 	@$(run_as_root) pct start $(JELLYFIN_CT) >/dev/null 2>&1 || true
@@ -134,7 +134,7 @@ jellyfin-ct-configure: jellyfin-mounts-configure
 	@admins_members="$$(getent group $(JELLYFIN_ADMIN_GROUP) | cut -d: -f4 | tr ',' ' ')"; \
 	test -n "$$admins_members" || { \
 	echo "❌ Group $(JELLYFIN_ADMIN_GROUP) has no members"; \
-	echo "💡 Fix: add at least one operator to $(JELLYFIN_ADMIN_GROUP)"; \
+	$(VLOG) "💡 Fix: add at least one operator to $(JELLYFIN_ADMIN_GROUP)"; \
 	exit 1; \
 	}; \
 	$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
@@ -166,7 +166,7 @@ jellyfin-ct-configure: jellyfin-mounts-configure
 		echo "✅ SSH key installed for $$user"; \
 	else \
 		[ "$(VERBOSE)" -lt "1" ] || \
-		echo "ℹ️ No SSH public key found for $$user"; \
+		$(VLOG) "ℹ️ No SSH public key found for $$user"; \
 	fi; \
 	done
 	@printf '%%%s ALL=(ALL) NOPASSWD:ALL\n' "$(JELLYFIN_ADMIN_GROUP)" | \
@@ -177,10 +177,10 @@ jellyfin-ct-configure: jellyfin-mounts-configure
 
 .PHONY: jellyfin-ct-verify
 jellyfin-ct-verify: | $(run_as_root)
-	@echo "🔍 Verifying Jellyfin CT..."
+	@$(VLOG) "🔍 Verifying Jellyfin CT..."
 	@$(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(JELLYFIN_CT) does not exist"; \
-		echo "💡 Fix: make jellyfin-ct-create"; \
+		$(VLOG) "💡 Fix: make jellyfin-ct-create"; \
 		exit 1; \
 	}
 	@echo "✅ CT $(JELLYFIN_CT) exists"
@@ -212,7 +212,7 @@ jellyfin-follow: jellyfin-ct-verify | $(run_as_root)
 .PHONY: jellyfin-verify
 jellyfin-verify: jellyfin-ct-configure | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || \
-		echo "🔍 Verifying Jellyfin deployment..."
+		$(VLOG) "🔍 Verifying Jellyfin deployment..."
 	# Host-side existence check runs as root: /tank/share/Backup subdirs are
 	# root-only by design (mk/44_samba.mk, config/smb.conf); the CT-side
 	# check_read below verifies readability for the CT UID via ACLs.
@@ -321,12 +321,12 @@ jellyfin-compose-render: jellyfin-docker-install ensure-state-dirs
 	changed=0; \
 	if ! cmp -s "$$tmp_compose" "$(JELLYFIN_COMPOSE_SHADOW)" 2>/dev/null; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "🔄 docker-compose.yml changed"; \
+			$(VLOG) "🔄 docker-compose.yml changed"; \
 		changed=1; \
 	fi; \
 	if [ $$changed -eq 1 ]; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "🔄 Jellyfin configuration changed"; \
+			$(VLOG) "🔄 Jellyfin configuration changed"; \
 		$(run_as_root) pct push $(JELLYFIN_CT) \
 			"$$tmp_compose" \
 			"$(JELLYFIN_COMPOSE_DIR)/.docker-compose.yml.new"; \
@@ -353,9 +353,9 @@ jellyfin-ula-guard-install: ensure-state-dirs | $(run_as_root)
 	    -e 's|@CT_COMPOSE_CMD@|docker-compose|' \
 	    "$(JELLYFIN_GUARD_TEMPLATE)" > "$$tmp_guard"; \
 	if cmp -s "$$tmp_guard" "$(JELLYFIN_GUARD_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Jellyfin ULA guard already up-to-date"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 Jellyfin ULA guard already up-to-date"; \
 	else \
-		echo "🔄 Installing Jellyfin ULA guard into CT $(JELLYFIN_CT)"; \
+		$(VLOG) "🔄 Installing Jellyfin ULA guard into CT $(JELLYFIN_CT)"; \
 		$(run_as_root) pct push $(JELLYFIN_CT) "$$tmp_guard" /usr/local/bin/ct-docker-ula-guard.sh.new; \
 		$(run_as_root) pct push $(JELLYFIN_CT) "$(JELLYFIN_GUARD_UNIT)" /etc/systemd/system/ct-docker-ula-guard.service.new; \
 		$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
@@ -370,7 +370,7 @@ jellyfin-ula-guard-install: ensure-state-dirs | $(run_as_root)
 
 .PHONY: jellyfin-compose-up
 jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge jellyfin-ula-guard-install
-	@[ "$(VERBOSE)" -lt "1" ] || echo "🚀 Starting Jellyfin..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🚀 Starting Jellyfin..."
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
 		cd "$(JELLYFIN_COMPOSE_DIR)" && \
 		docker-compose config -q && \
@@ -381,7 +381,7 @@ jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge jellyfi
 .PHONY: jellyfin-service-verify
 jellyfin-service-verify: jellyfin-compose-up
 	@[ "$(VERBOSE)" -lt "1" ] || \
-		echo "🔍 Verifying Jellyfin service..."
+		$(VLOG) "🔍 Verifying Jellyfin service..."
 
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
 		command -v docker >/dev/null 2>&1 || { \
@@ -517,7 +517,7 @@ jellyfin-gpu-verify: $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
 
 .PHONY: jellyfin-media-acl-configure
 jellyfin-media-acl-configure: $(INSTALL_PATH)/jellyfin-media-acl.sh | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || echo "ℹ️ Configuring Jellyfin media ACLs..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "ℹ️ Configuring Jellyfin media ACLs..."
 	@VERBOSE=$(VERBOSE) $(run_as_root) $(INSTALL_PATH)/jellyfin-media-acl.sh configure \
 		--uid 100000 \
 		--dataset tank/share \
@@ -527,7 +527,7 @@ jellyfin-media-acl-configure: $(INSTALL_PATH)/jellyfin-media-acl.sh | $(run_as_r
 
 .PHONY: jellyfin-media-acl-verify
 jellyfin-media-acl-verify: $(INSTALL_PATH)/jellyfin-media-acl.sh | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || echo "ℹ️ Verifying Jellyfin media ACLs..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "ℹ️ Verifying Jellyfin media ACLs..."
 	@VERBOSE=$(VERBOSE) $(run_as_root) $(INSTALL_PATH)/jellyfin-media-acl.sh verify \
 		--uid 100000 \
 		--dataset tank/share \

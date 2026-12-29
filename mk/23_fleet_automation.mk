@@ -96,10 +96,10 @@ reboot-if-required: | $(run_as_root)
 	echo "⚠️ /var/run/reboot-required present — kernel/userspace updates pending"; \
 	cat /var/run/reboot-required.pkgs 2>/dev/null || true; \
 	if [ "$(FLEET_FORCE_REBOOT)" != "1" ]; then \
-		echo "➡️ Reboot refused. Explicitly run: sudo make reboot-if-required FLEET_FORCE_REBOOT=1"; \
+		$(VLOG) "➡️ Reboot refused. Explicitly run: sudo make reboot-if-required FLEET_FORCE_REBOOT=1"; \
 		exit 1; \
 	fi; \
-	echo "🔄 Controlled reboot in 60s (cancel with: sudo shutdown -c)"; \
+	$(VLOG) "🔄 Controlled reboot in 60s (cancel with: sudo shutdown -c)"; \
 	$(run_as_root) shutdown -r +1 "homelab: scheduled reboot after fleet update"
 
 # HC-005: fleet automation must be present and armed.

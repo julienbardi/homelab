@@ -38,12 +38,12 @@ DNS_WARM_POLICY_DST     := $(INSTALL_PATH)/dns-warm-update-domains
 # $(INSTALL_FILE_IF_CHANGED) — both in $(BOOTSTRAP_CORE). No need for
 # install-all (all BIN_FILES + router watchdog) to install one file.
 install-dns-warm-policy: $(INSTALL_PATH)/common.sh | $(BOOTSTRAP_CORE)
-	@[ "$(VERBOSE)" -ge 1 ] && echo "📦 Deploying DNS warm policy script..." || true
+	@[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "📦 Deploying DNS warm policy script..." || true
 	@$(call install_file,$(DNS_WARM_POLICY_SRC),$(DNS_WARM_POLICY_DST),root,root,0755)
 
 # Fix parallel ordering
 update-dns-warm-domains: install-dns-warm-policy dns-warm-dirs prereqs-dns-warm-verify
-	@[ "$(VERBOSE)" -ge 1 ] && echo "🌐 Updating dns-warm domain list" || true
+	@[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "🌐 Updating dns-warm domain list" || true
 	@$(run_as_root) sh -c '\
 		"$(DNS_WARM_POLICY_DST)" && \
 		chown root:root "$(DOMAINS_FILE)" && \
@@ -53,7 +53,7 @@ update-dns-warm-domains: install-dns-warm-policy dns-warm-dirs prereqs-dns-warm-
 prereqs-dns-warm-verify:
 	@command -v funzip >/dev/null || { \
 		echo "❌ funzip missing (required for tranco list extraction)"; \
-		echo "➡️ Run: make prereqs-dns-warm-install"; \
+		$(VLOG) "➡️ Run: make prereqs-dns-warm-install"; \
 		exit 1; \
 	}
 
@@ -85,7 +85,7 @@ dns-warm-status: | $(run_as_root)
 dns-warm-enable: dns-warm-install-systemd | $(run_as_root)
 	@$(run_as_root) sh -c ' \
 		if ! systemctl is-enabled --quiet "$(TIMER)" || ! systemctl is-active --quiet "$(TIMER)"; then \
-			echo "⚙️ Enabling and starting dns-warm timer..."; \
+			$(VLOG) "⚙️ Enabling and starting dns-warm timer..."; \
 			systemctl unmask "$(TIMER)" > /dev/null 2>&1 || true && \
 			systemctl enable "$(TIMER)" && \
 			systemctl start "$(TIMER)" && \
@@ -126,7 +126,7 @@ dns-warm-dirs: | $(run_as_root)
 		install -d -m 0755 -o root -g root "$(DOMAINS_DIR)"'
 
 dns-warm-install-systemd: $(ROTATE_SCRIPT_PATH) dns-warm-async-install | $(run_as_root)
-	@[ "$(VERBOSE)" -ge 1 ] && echo "📦 Checking systemd service and timer..." || true
+	@[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "📦 Checking systemd service and timer..." || true
 	@$(run_as_root) sh -c '\
 		mkdir -p "$(SYSTEMD_DIR)" && \
 		TMP_SVC=$$(mktemp) && TMP_TMR=$$(mktemp) && \
@@ -148,7 +148,7 @@ dns-warm-install-systemd: $(ROTATE_SCRIPT_PATH) dns-warm-async-install | $(run_a
 		fi && \
 		rm -f "$$TMP_SVC" "$$TMP_TMR" && \
 		if [ "$$CHANGED" -eq 1 ]; then \
-			echo "🔄 Systemd units updated, reloading daemon..." && \
+			$(VLOG) "🔄 Systemd units updated, reloading daemon..." && \
 			systemctl daemon-reload; \
 		fi'
 
@@ -168,7 +168,7 @@ dns-warm-async-install: $(DNS_WARM_ASYNC_BIN) | $(run_as_root)
 	@$(run_as_root) chmod 0755 "$(DNS_WARM_ASYNC_BIN)"
 
 dns-warm-health: | $(run_as_root)
-	@echo "🔍 DNS-warm Health"
+	@$(VLOG) "🔍 DNS-warm Health"
 	@echo
 
 	@echo "System"
