@@ -8,7 +8,7 @@ set -euo pipefail
 : "${HOMELAB_NFT_HASH_FILE:=${STAMP_DIR_ROOT}/nftables.applied.sha256}"
 : "${HOMELAB_NFT_ROLLBACK_FLAG:=/run/homelab-nft.apply}"
 
-VERBOSE="${VERBOSE:-1}"
+VERBOSE="${VERBOSE:-0}"
 
 # shellcheck disable=SC2034
 SCRIPT_NAME="homelab-nft-confirm"

@@ -128,7 +128,7 @@ sops-init:
 		echo "⚙️ Updating $(REPO_ROOT)/.sops.yaml"; \
 		mv "$$tmp" "$(REPO_ROOT)/.sops.yaml"; \
 	else \
-		[ -z "$(VERBOSE)" ] || [ "$(VERBOSE)" = "0" ] || echo "🟢 $(REPO_ROOT)/.sops.yaml already up-to-date"; \
+		[ "$(VERBOSE)" -lt 1 ] || echo "🟢 $(REPO_ROOT)/.sops.yaml already up-to-date"; \
 		rm "$$tmp"; \
 	fi
 
@@ -281,7 +281,7 @@ secrets-ready: $(STAMP_SOPS) install-pkg-age
 		echo "❌ Failed to decrypt $(SECRETS_FILE)"; \
 		exit 1; \
 	fi; \
-	[ -z "$(VERBOSE)" ] || [ "$(VERBOSE)" = "0" ] || echo "🟢 Secrets OK"
+	[ "$(VERBOSE)" -lt 1 ] || echo "🟢 Secrets OK"
 
 .PHONY: secrets-init
 secrets-init:

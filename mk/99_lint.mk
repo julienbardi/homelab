@@ -14,7 +14,6 @@ SHELLCHECK ?= shellcheck
 SHELLCHECK_OPTS ?= -s bash -x --external-sources --source-path=$(REPO_ROOT)
 CODESPELL ?= codespell
 CHECKMAKE ?= checkmake
-VERBOSE ?= 0
 
 # Files to lint
 # Prefer git-tracked files; fallback to find for non-git contexts
@@ -86,7 +85,8 @@ lint-fast: lint-gitignore lint-scripts lint-makefile \
 	check-control-plane-reasoning \
 	check-exec-surface \
 	check-run-as-root-order \
-	check-read-only
+	check-read-only \
+	check-verbose
 
 # cspell:ignore alnum checkmake headscale shellcheck
 # Full lint: fast + spell checks + headscale config test (permissive)
@@ -99,6 +99,7 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-sema
 	check-exec-surface \
 	check-run-as-root-order \
 	check-read-only \
+	check-verbose \
 	lint-sensitive \
 	lint-paths \
 	wireguard-exposed-fingerprints-verify
@@ -333,6 +334,13 @@ check-read-only:
 		echo "🔍 Checking read-only boundary..."; \
 	fi; \
 	python3 "$(REPO_ROOT)/scripts/check-read-only.py"
+
+.PHONY: check-verbose
+check-verbose:
+	@if [ "$(VERBOSE)" -ge 1 ]; then \
+		echo "🔍 Checking VERBOSE canonical usage..."; \
+	fi; \
+	python3 "$(REPO_ROOT)/scripts/check-verbose.py"
 
 .PHONY: check-exec-surface
 check-exec-surface:

@@ -105,7 +105,7 @@ endef
 define apt_remove
 	PKGS="$(1)"; \
 	STAMP_PATH="$(2)"; \
-	if [ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ]; then \
+	if [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "🗑️ Removing apt packages: $$PKGS"; \
 	fi; \
 	INSTALLED=$$( \
@@ -113,7 +113,7 @@ define apt_remove
 		| awk -F'\t' '$$1 == "install ok installed" {print $$2}' \
 	); \
 	if [ -n "$$INSTALLED" ]; then \
-		[ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ] && echo "ℹ️ Installed packages to remove: $$INSTALLED"; \
+		[ "$(VERBOSE)" -ge 1 ] && echo "ℹ️ Installed packages to remove: $$INSTALLED"; \
 		$(run_as_root) sh -c ' \
 			export DEBIAN_FRONTEND=noninteractive; \
 			apt-get purge -y --allow-change-held-packages $$INSTALLED >/dev/null 2>&1; \
@@ -121,7 +121,7 @@ define apt_remove
 		'; \
 		echo "🗑️ Removed: $$PKGS"; \
 	else \
-		[ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ] && echo "ℹ️ No packages to remove"; \
+		[ "$(VERBOSE)" -ge 1 ] && echo "ℹ️ No packages to remove"; \
 	fi; \
 	if [ -n "$$STAMP_PATH" ] && [ -f "$$STAMP_PATH" ]; then \
 		$(run_as_root) rm -f "$$STAMP_PATH"; \
@@ -142,7 +142,7 @@ endef
 # --------------------------------------------------------------------
 define apt_install_group
 	PKGS="$(1)"; \
-	[ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ] && echo "📦 Installing apt package group: $$PKGS"; \
+	[ "$(VERBOSE)" -ge 1 ] && echo "📦 Installing apt package group: $$PKGS"; \
 	MISSING=$$( \
 		for pkg in $$PKGS; do \
 			if ! dpkg-query -W -f='$${Status}' "$$pkg" 2>/dev/null | grep -q "ok installed"; then \
@@ -151,10 +151,10 @@ define apt_install_group
 		done \
 	); \
 	if [ -z "$$MISSING" ]; then \
-		[ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ] && echo "ℹ️ core apt group already satisfied"; \
+		[ "$(VERBOSE)" -ge 1 ] && echo "ℹ️ core apt group already satisfied"; \
 		exit 0; \
 	fi; \
-	[ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ] && echo "ℹ️ Missing packages: $$MISSING"; \
+	[ "$(VERBOSE)" -ge 1 ] && echo "ℹ️ Missing packages: $$MISSING"; \
 	DEBIAN_FRONTEND=noninteractive $(run_as_root) apt-get install -y --no-install-recommends $$MISSING
 endef
 
@@ -166,7 +166,7 @@ define ensure_service_enabled
 	if ! systemctl is-enabled $(1) >/dev/null 2>&1; then \
 		$(run_as_root) systemctl enable --now $(1) >/dev/null 2>&1 || true; \
 		echo "✅ $(2) enabled"; \
-	elif [ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ]; then \
+	elif [ "$(VERBOSE)" -ge 1 ]; then \
 		echo "ℹ️ $(2) already enabled"; \
 	fi
 endef

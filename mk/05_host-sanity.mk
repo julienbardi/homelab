@@ -289,7 +289,7 @@ journald-persistent-configure: verify-root-rw verify-var-log-rw | $(run_as_root)
 		fi; \
 		journalctl --flush; \
 	'
-	@[ "$(VERBOSE)" != "1" ] || echo "✅ Persistent journald configured"
+	@[ "$(VERBOSE)" -lt 1 ] || echo "✅ Persistent journald configured"
 
 .PHONY: verify-journald-persistent
 # Read-only: no journald-persistent-configure prerequisite (that writes

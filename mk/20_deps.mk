@@ -210,7 +210,7 @@ endef
 
 # $(call verbose_echo,MESSAGE)
 define verbose_echo
-	if [ -n "$(VERBOSE)" ] && [ "$(VERBOSE)" != "0" ]; then echo "$(1)"; fi
+	if [ "$(VERBOSE)" -ge 1 ]; then echo "$(1)"; fi
 endef
 
 # Removes only regular files or symlinks safely.
@@ -577,7 +577,7 @@ $(YQ_STAMP): install-pkg-yq
 install-pkg-yq: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
 	@echo "📦 yq $(YQ_VERSION)"
 	@if [ -f "$(YQ_STAMP)" ] && grep -q "version=$(YQ_VERSION)" "$(YQ_STAMP)" 2>/dev/null; then \
-		[ "$(VERBOSE)" = "0" ] || echo "⏩ yq $(YQ_VERSION) unchanged (hash+stamp OK)"; \
+		[ "$(VERBOSE)" -lt 1 ] || echo "⏩ yq $(YQ_VERSION) unchanged (hash+stamp OK)"; \
 	else \
 		echo "⚙️ Installing/updating yq to $(YQ_VERSION)..."; \
 		$(call install_github_asset,$(YQ_URL),$(INSTALL_PATH)/yq,$(YQ_SHA256),$(YQ_STAMP)); \

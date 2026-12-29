@@ -157,7 +157,7 @@ apt-proxy-auto-install: apt-cacher-ng-enable-https $(INSTALL_FILE_IF_CHANGED) | 
 		echo "🔄 Unit files updated, reloading systemd"; \
 		$(run_as_root) systemctl daemon-reload; \
 	fi; \
-	test -z "$(VERBOSE)" || echo "✅ apt-proxy-auto installed"
+	[ "$(VERBOSE)" -lt 1 ] || echo "✅ apt-proxy-auto installed"
 
 apt-proxy-auto-enable: apt-proxy-auto-install | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\

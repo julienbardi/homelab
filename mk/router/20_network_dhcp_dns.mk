@@ -119,7 +119,7 @@ router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-boo
 	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📡 Syncing sovereign DNS and network configuration files..."; fi; \
 	set -e; \
 	DNS_CHANGED=0; export DNS_CHANGED; \
-	VERBOSE=1 $(INSTALL_FILES_IF_CHANGED) DNS_CHANGED \
+	$(INSTALL_FILES_IF_CHANGED) DNS_CHANGED \
 		"" "" "$(REPO_ROOT)/router/jffs/configs/dnsmasq.conf.add" \
 			"$(ROUTER_ADDR)" "$(ROUTER_SSH_PORT)" "/jffs/configs/dnsmasq.conf.add" \
 			"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0644" \

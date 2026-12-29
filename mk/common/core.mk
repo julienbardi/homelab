@@ -98,7 +98,7 @@ define install_file
 	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
 	;; \
 	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-	[ "$(VERBOSE)" -lt "2" ] || echo "📝 Updated: $(2)"; \
+	[ "$(VERBOSE)" -lt 1 ] || echo "📝 Updated: $(2)"; \
 	;; \
 	''|*[!0-9]*) \
 	;; \

@@ -5,6 +5,7 @@ set -euo pipefail
 
 : "${DOMAIN:?missing DOMAIN (must be exported by Makefile or environment)}"
 : "${LAN_DOMAIN:=lan.${DOMAIN}}"
+VERBOSE="${VERBOSE:-0}"
 
 # shellcheck disable=SC2034
 SCRIPT_NAME=""

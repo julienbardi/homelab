@@ -100,6 +100,7 @@ EXCLUDED = {
     "check-exec-surface": "lint gate",
     "check-run-as-root-order": "lint gate",
     "check-read-only": "lint gate (this check)",
+    "check-verbose": "lint gate",
     "check-icons": "lint gate (writes/removes .icon_errors temp file)",
     "check-tools": "router tooling probe, not host inspection",
     "install-dns-health": "installs a systemd unit; name is not inspect",
