@@ -81,23 +81,23 @@ endef
 
 .PHONY: update-pve
 update-pve:
-	$(update_pve)
+	@$(update_pve)
 
 .PHONY: update-ct220
 update-ct220:
-	$(call update_ct,220,netbird-exit)
+	@$(call update_ct,220,netbird-exit)
 
 .PHONY: update-ct227
 update-ct227:
-	$(call update_ct,227,netbird-exit)
+	@$(call update_ct,227,netbird-exit)
 
 .PHONY: update-ct224
 update-ct224:
-	$(call update_ct,224,jellyfin)
+	@$(call update_ct,224,jellyfin)
 
 .PHONY: update-ct225
 update-ct225:
-	$(call update_ct,225,immich)
+	@$(call update_ct,225,immich)
 
 .PHONY: update-vm106
 update-vm106: | $(run_as_root)
@@ -218,7 +218,7 @@ update-linux-guests: \
 
 .PHONY: update-linux-fleet-pve
 update-linux-fleet-pve: update-linux-guests
-	$(update_pve)
+	@$(update_pve)
 
 # HC-004
 # Online ext4 scrubbing: root LV (ext4 on LVM) must be checked periodically;

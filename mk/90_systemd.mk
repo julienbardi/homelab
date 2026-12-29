@@ -101,7 +101,7 @@ verify-systemd: | $(run_as_root)
 # ------------------------------------------------------------
 
 uninstall-systemd: | $(run_as_root)
-	$(run_as_root) systemctl daemon-reload
+	@$(run_as_root) systemctl daemon-reload
 
 .PHONY: clean
 clean: | $(run_as_root)

@@ -97,7 +97,7 @@ openssh9-pin:
 "Package: openssh-client openssh-server" \
 "Pin: release *" \
 "Pin-Priority: -1" \
-	@	> "$(OPENSSH9_PREF_FILE)"; \
+		> "$(OPENSSH9_PREF_FILE)"; \
 	echo "📌 Pinned distro openssh packages via $(OPENSSH9_PREF_FILE)"
 
 openssh9-verify-pq:

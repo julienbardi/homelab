@@ -31,14 +31,14 @@ define PREREQS_RUN_RECIPE
 endef
 
 prereqs-run: $(PREREQS_SOURCES) | prereqs-ok
-	$(PREREQS_RUN_RECIPE)
+	@$(PREREQS_RUN_RECIPE)
 
 prereqs-ok: $(STAMP_PREREQS_OK)
 
 .DELETE_ON_ERROR: $(STAMP_PREREQS_OK)
 $(STAMP_PREREQS_OK): $(PREREQS_SOURCES) | ensure-state-dirs
 	@$(run_as_root) rm -f "$@"
-	$(PREREQS_RUN_RECIPE)
+	@$(PREREQS_RUN_RECIPE)
 	@$(run_as_root) mkdir -p "$(dir $(STAMP_PREREQS_OK))"
 	@printf 'ok\n' | $(run_as_root) tee "$@" >/dev/null
 	@if [ "$(VERBOSE)" -ge 1 ]; then \

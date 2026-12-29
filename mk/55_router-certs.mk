@@ -134,7 +134,7 @@ router-certs-validate: router-certs-deploy $(STAMP_SOPS)
 
 .PHONY: router-certs-validate-caddy
 router-certs-validate-caddy: install-all router-certs-deploy $(STAMP_SOPS)
-	$(call WITH_SECRETS, $(call router_validate_with_status,caddy))
+	@$(call WITH_SECRETS, $(call router_validate_with_status,caddy))
 
 .PHONY: router-certs-status
 router-certs-status: router-bootstrap router-certs-prepare $(STAMP_SOPS)

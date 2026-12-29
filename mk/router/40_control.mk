@@ -26,7 +26,7 @@ router-disable-asus-ca: secrets-ready
 				nvram commit; \
 				echo "✅ ASUS internal CA disabled"; \
 			else \
-				if [ "$(VERBOSE)" -ge 1 ]; then
+				if [ "$(VERBOSE)" -ge 1 ]; then \
 					$(VLOG) "ℹ️ ASUS internal CA already converged"; \
 				fi; \
 			fi \

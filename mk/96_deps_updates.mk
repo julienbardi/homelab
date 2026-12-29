@@ -152,55 +152,55 @@ endef
 # Pin: mk/20_deps.mk  GO_MODERN_VERSION
 
 go-version-check:
-	$(call version_check,go,$(GO_MODERN_VERSION),$(GO_LATEST),update mk/20_deps.mk (GO_MODERN_VERSION) and GO_SHA256)
+	@$(call version_check,go,$(GO_MODERN_VERSION),$(GO_LATEST),update mk/20_deps.mk (GO_MODERN_VERSION) and GO_SHA256)
 
 # --- age -----------------------------------------------------
 # Pin: mk/20_deps.mk  AGE_VERSION
 
 age-version-check:
-	$(call version_check,age,$(AGE_VERSION),$(AGE_LATEST),update mk/20_deps.mk (AGE_VERSION))
+	@$(call version_check,age,$(AGE_VERSION),$(AGE_LATEST),update mk/20_deps.mk (AGE_VERSION))
 
 # --- sops ----------------------------------------------------
 # Pin: mk/20_deps.mk  SOPS_VERSION
 
 sops-version-check:
-	$(call version_check,sops,$(SOPS_VERSION),$(call atom_latest,getsops/sops),update mk/20_deps.mk (SOPS_VERSION))
+	@$(call version_check,sops,$(SOPS_VERSION),$(call atom_latest,getsops/sops),update mk/20_deps.mk (SOPS_VERSION))
 
 # --- kopia ---------------------------------------------------
 # Pin: mk/20_deps.mk  KOPIA_VERSION
 
 kopia-version-check:
-	$(call version_check,kopia,$(KOPIA_VERSION),$(call atom_latest,kopia/kopia),update mk/20_deps.mk (KOPIA_VERSION) and KOPIA_SHA256)
+	@$(call version_check,kopia,$(KOPIA_VERSION),$(call atom_latest,kopia/kopia),update mk/20_deps.mk (KOPIA_VERSION) and KOPIA_SHA256)
 
 # --- checkmake -----------------------------------------------
 # Pin: mk/20_deps.mk  CHECKMAKE_VERSION
 
 checkmake-version-check:
-	$(call version_check,checkmake,$(CHECKMAKE_VERSION),$(call atom_latest,checkmake/checkmake),update mk/20_deps.mk (CHECKMAKE_VERSION))
+	@$(call version_check,checkmake,$(CHECKMAKE_VERSION),$(call atom_latest,checkmake/checkmake),update mk/20_deps.mk (CHECKMAKE_VERSION))
 
 # --- pandoc --------------------------------------------------
 # Pin: mk/20_deps.mk  PANDOC_VERSION
 
 pandoc-version-check:
-	$(call version_check,pandoc,$(PANDOC_VERSION),$(call atom_latest_bare,jgm/pandoc),update mk/20_deps.mk (PANDOC_VERSION) and PANDOC_SHA256)
+	@$(call version_check,pandoc,$(PANDOC_VERSION),$(call atom_latest_bare,jgm/pandoc),update mk/20_deps.mk (PANDOC_VERSION) and PANDOC_SHA256)
 
 # --- yq ------------------------------------------------------
 # Pin: mk/config.mk  YQ_VERSION (YQ_GITHUB_REPO=mikefarah/yq)
 
 yq-version-check:
-	$(call version_check,yq,$(YQ_VERSION),$(call atom_latest,$(YQ_GITHUB_REPO)),update mk/config.mk (YQ_VERSION) and YQ_SHA256)
+	@$(call version_check,yq,$(YQ_VERSION),$(call atom_latest,$(YQ_GITHUB_REPO)),update mk/config.mk (YQ_VERSION) and YQ_SHA256)
 
 # --- gitleaks ------------------------------------------------
 # Pin: mk/config.mk  GITLEAKS_VERSION
 
 gitleaks-version-check:
-	$(call version_check,gitleaks,$(GITLEAKS_VERSION),$(call atom_latest,gitleaks/gitleaks),update mk/config.mk (GITLEAKS_VERSION) and GITLEAKS_SHA256)
+	@$(call version_check,gitleaks,$(GITLEAKS_VERSION),$(call atom_latest,gitleaks/gitleaks),update mk/config.mk (GITLEAKS_VERSION) and GITLEAKS_SHA256)
 
 # --- caddy ---------------------------------------------------
 # Pin: mk/40_nas-caddy.mk  CADDY_VERSION (NAS xcaddy build)
 
 caddy-version-check:
-	$(call version_check,caddy,$(CADDY_VERSION),$(call atom_latest,caddyserver/caddy),update mk/40_nas-caddy.mk (CADDY_VERSION))
+	@$(call version_check,caddy,$(CADDY_VERSION),$(call atom_latest,caddyserver/caddy),update mk/40_nas-caddy.mk (CADDY_VERSION))
 
 # --- headscale -----------------------------------------------
 # Pin: mk/81_headscale.mk  HEADSCALE_VERSION (mk/20_deps.mk
@@ -208,25 +208,25 @@ caddy-version-check:
 # later and wins — verified via `make print`).
 
 headscale-version-check:
-	$(call version_check,headscale,$(HEADSCALE_VERSION),$(call atom_latest,juanfont/headscale),update mk/81_headscale.mk (HEADSCALE_VERSION) and HEADSCALE_SHA256)
+	@$(call version_check,headscale,$(HEADSCALE_VERSION),$(call atom_latest,juanfont/headscale),update mk/81_headscale.mk (HEADSCALE_VERSION) and HEADSCALE_SHA256)
 
 # --- acme.sh -------------------------------------------------
 # Pin: mk/05_bootstrap_acme.mk  ACME_VERSION
 
 acme-version-check:
-	$(call version_check,acme.sh,$(ACME_VERSION),$(call atom_latest_bare,acmesh-official/acme.sh),update mk/05_bootstrap_acme.mk (ACME_VERSION))
+	@$(call version_check,acme.sh,$(ACME_VERSION),$(call atom_latest_bare,acmesh-official/acme.sh),update mk/05_bootstrap_acme.mk (ACME_VERSION))
 
 # --- rclone --------------------------------------------------
 # Pin: mk/86_kopia.mk  RCLONE_VERSION
 
 rclone-version-check:
-	$(call version_check,rclone,$(RCLONE_VERSION),$(call atom_latest,rclone/rclone),update mk/86_kopia.mk (RCLONE_VERSION))
+	@$(call version_check,rclone,$(RCLONE_VERSION),$(call atom_latest,rclone/rclone),update mk/86_kopia.mk (RCLONE_VERSION))
 
 # --- openssh -------------------------------------------------
 # Pin: mk/80_openssh9_pi.mk  OPENSSH9_VERSION
 
 openssh-version-check:
-	$(call version_check,openssh,$(OPENSSH9_VERSION),$(OPENSSH_LATEST),update mk/80_openssh9_pi.mk (OPENSSH9_VERSION) and OPENSSH9_SHA256)
+	@$(call version_check,openssh,$(OPENSSH9_VERSION),$(OPENSSH_LATEST),update mk/80_openssh9_pi.mk (OPENSSH9_VERSION) and OPENSSH9_SHA256)
 
 # --- authentik -----------------------------------------------
 # Pin: authentik/docker-compose.yml  ghcr.io/goauthentik/server:<tag>
@@ -235,7 +235,7 @@ openssh-version-check:
 AUTHENTIK_PIN := $(shell grep -oE 'ghcr\.io/goauthentik/server:[^ ]+' $(REPO_ROOT)/authentik/docker-compose.yml 2>/dev/null | head -n 1 | cut -d: -f2-)
 
 authentik-version-check:
-	$(call version_check,authentik,$(AUTHENTIK_PIN),$(AUTHENTIK_LATEST),update authentik/docker-compose.yml (ghcr.io/goauthentik/server tag))
+	@$(call version_check,authentik,$(AUTHENTIK_PIN),$(AUTHENTIK_LATEST),update authentik/docker-compose.yml (ghcr.io/goauthentik/server tag))
 
 # --- immich --------------------------------------------------
 # Pin: immich/.env.in  IMMICH_VERSION (major-only, e.g. v3;
@@ -263,7 +263,7 @@ immich-version-check:
 CROWDSEC_PIN := $(shell grep -oE 'crowdsecurity/crowdsec:[^ ]+' $(REPO_ROOT)/netbird/docker-compose.yml 2>/dev/null | head -n 1 | cut -d: -f2-)
 
 crowdsec-version-check:
-	$(call version_check,crowdsec,$(CROWDSEC_PIN),$(call atom_latest,crowdsecurity/crowdsec),update netbird/docker-compose.yml (crowdsecurity/crowdsec tag))
+	@$(call version_check,crowdsec,$(CROWDSEC_PIN),$(call atom_latest,crowdsecurity/crowdsec),update netbird/docker-compose.yml (crowdsecurity/crowdsec tag))
 
 # --- jellyfin ------------------------------------------------
 # No pin: jellyfin/docker-compose.yml.in uses :latest. This
