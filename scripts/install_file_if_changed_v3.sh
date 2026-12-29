@@ -41,6 +41,13 @@ SSH_IDENTITY="${USER_HOME}/.ssh/id_ed25519"
 log() {
     [ "$quiet" -eq 0 ] && echo "$*" >&2
 }
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+# Delegates to log() so -q still suppresses progress output.
+vlog() {
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        log "$@"
+    fi
+}
 
 # --- 1. Source hash ---
 if [ -z "$SRC_HOST" ]; then
@@ -220,7 +227,5 @@ else
     fi
 fi
 
-if [ "${VERBOSE:-0}" -ge 1 ]; then
-	log "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift src:$SRC_HASH dst:$DST_HASH)"
-fi
+vlog "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift src:$SRC_HASH dst:$DST_HASH)"
 exit "${INSTALL_IF_CHANGED_EXIT_CHANGED}"

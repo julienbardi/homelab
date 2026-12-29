@@ -38,7 +38,7 @@ cleanup() {
 trap cleanup EXIT
 
 VERBOSE="${VERBOSE:-0}"
-log() {
+vlog() {
     if [ "$VERBOSE" -ge 1 ]; then
         printf '%s\n' "$1"
     fi
@@ -56,7 +56,7 @@ if [ -n "$EXPECTED_FP" ]; then
 fi
 
 # 1. Login (same flow as deploy_dsm.sh).
-log "🔐 [dsm-probe] Authenticating with DSM…"
+vlog "🔐 [dsm-probe] Authenticating with DSM…"
 
 ENC_USER=$(USER_ARG="$USER" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ.get("USER_ARG", "")))')
 ENC_PASS=$(PASS_ARG="$PASS" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ.get("PASS_ARG", "")))')
@@ -93,14 +93,14 @@ SYNO_TOKEN=$(
     true
 )
 
-log "🟢 [dsm-probe] Authenticated (SID acquired)"
+vlog "🟢 [dsm-probe] Authenticated (SID acquired)"
 
 # 2. Discover the certificate API (read-only). SYNO.Core.Certificate.Cert
 #    method=list returns {"error":{"code":102},"success":false} on this
 #    DSM for every version/token/transport variant, so the API name or
 #    method itself is wrong. Ask DSM which APIs exist and which methods
 #    each certificate API offers, then list via the discovered API.
-log "🔍 [dsm-probe] Discovering certificate API…"
+vlog "🔍 [dsm-probe] Discovering certificate API…"
 
 # SYNO.API.Info query: list all APIs (read-only, no _sid needed).
 curl -sk -b "$COOKIE_JAR" \
@@ -134,7 +134,7 @@ done
 #     Call each candidate method with a deliberately invalid ID: error
 #     103 means the method does not exist; any other error means the
 #     method exists and rejected the bogus input before mutating.
-log "🔍 [dsm-probe] Probing SYNO.Core.Certificate.CRT methods (invalid IDs)…"
+vlog "🔍 [dsm-probe] Probing SYNO.Core.Certificate.CRT methods (invalid IDs)…"
 for M in list get set delete recreate renew create import; do
     case "$M" in
         list)    BODY="api=SYNO.Core.Certificate.CRT&version=1&method=list&_sid=${SID}" ;;
@@ -154,7 +154,7 @@ done
 # 2c. Learn SYNO.Core.Certificate.CRT method=set semantics (no-op).
 #     Re-setting the already-default cert as default changes nothing if
 #     it succeeds; try parameter variants and report which DSM accepts.
-log "🔍 [dsm-probe] Probing CRT set semantics (re-set current default)…"
+vlog "🔍 [dsm-probe] Probing CRT set semantics (re-set current default)…"
 # The list call below has not run yet at this point in the script, so
 # discover the default ID from a fresh list call first.
 curl -sk -b "$COOKIE_JAR" \
@@ -186,7 +186,7 @@ fi
 
 # 2d. Probe SYNO.Core.Certificate.Service and SYNO.Core.Certificate
 #     method surfaces (invalid IDs only; 103 = method absent).
-log "🔍 [dsm-probe] Probing Certificate.Service / Certificate methods…"
+vlog "🔍 [dsm-probe] Probing Certificate.Service / Certificate methods…"
 for M in list get set delete; do
     curl -sk -b "$COOKIE_JAR" -X POST -H 'X-Syno-Token: core' \
         -d "api=SYNO.Core.Certificate.Service&version=1&method=${M}&_sid=${SID}&SynoToken=${SYNO_TOKEN}&id=INVALID-ID" \
@@ -222,7 +222,7 @@ fi
 #     value in that header. Retry CRT set and Service set (no-op: re-set
 #     the current default) with the real token in the header, and dump
 #     raw bodies so any detail fields are visible.
-log "🔍 [dsm-probe] Probing set with real synotoken header (no-op re-set)…"
+vlog "🔍 [dsm-probe] Probing set with real synotoken header (no-op re-set)…"
 if [ -n "$DEFAULT_ID" ]; then
     curl -sk -b "$COOKIE_JAR" -X POST -H "X-Syno-Token: ${SYNO_TOKEN}" \
         -d "api=SYNO.Core.Certificate.CRT&version=1&method=set&_sid=${SID}&SynoToken=${SYNO_TOKEN}&as_default=true&ids=%5B%22${DEFAULT_ID}%22%5D" \
@@ -258,7 +258,7 @@ fi
 #     service,subscriber},"old_id":<cur>,"id":<target>}] JSON array.
 #     Both probes below are true no-ops: re-set the current default,
 #     and re-bind a service to the cert it is already bound to.
-log "🔍 [dsm-probe] Probing correct set shapes (no-op)…"
+vlog "🔍 [dsm-probe] Probing correct set shapes (no-op)…"
 if [ -n "$DEFAULT_ID" ]; then
     for desc in Homelab-Auto-Deploy bardi.ch; do
         curl -sk -b "$COOKIE_JAR" -X POST -H "X-Syno-Token: ${SYNO_TOKEN}" \
@@ -305,7 +305,7 @@ fi
 #    SYNO.Core.Certificate and SYNO.Core.Certificate.CRT (both v1).
 #    Try a small matrix of read-only variants and use the first one DSM
 #    accepts. All variants are GETs; none mutate state.
-log "📋 [dsm-probe] Listing certificates…"
+vlog "📋 [dsm-probe] Listing certificates…"
 
 LIST_FILE=""
 for variant in cert_v1_sid cert_v1_sid_token cert_v1_cookie crt_v1_sid crt_v1_sid_token crt_v1_cookie; do

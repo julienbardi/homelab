@@ -25,12 +25,16 @@ trap 'rm -f "$COOKIE_TMP"; rm -rf "$TMPDIR"' EXIT
 log() {
     echo "$1"
 }
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+vlog() {
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        printf '%s\n' "$*"
+    fi
+}
 
 PEM="$TMPDIR/stunnel.pem"
 
-if [ "${VERBOSE:-0}" -ge 1 ]; then
-    log "📁 [qnap] Building QNAP certificate bundle..."
-fi
+vlog "📁 [qnap] Building QNAP certificate bundle..."
 
 /usr/local/bin/run-as-root.sh sh -c "cat \"$PRIVKEY\"" \
     > "$TMPDIR/privkey_rsa.pem"
@@ -60,9 +64,7 @@ grep -q "BEGIN CERTIFICATE" "$PEM" || {
 
 changed=0
 
-if [ "${VERBOSE:-0}" -ge 1 ]; then
-    log "📦 [qnap] Installing persistent certificate bundle..."
-fi
+vlog "📦 [qnap] Installing persistent certificate bundle..."
 
 rc=0
 "$INSTALL_FILE_IF_CHANGED" \
@@ -82,9 +84,7 @@ case "${rc:-0}" in
     *) log "❌ [qnap] Failed installing persistent certificate"; exit "$rc" ;;
 esac
 
-if [ "${VERBOSE:-0}" -ge 1 ]; then
-    log "📦 [qnap] Installing runtime certificate bundle..."
-fi
+vlog "📦 [qnap] Installing runtime certificate bundle..."
 
 rc=0
 "$INSTALL_FILE_IF_CHANGED" \
@@ -146,12 +146,8 @@ if [ "$changed" -eq 1 ]; then
         log "❌ [qnap] HTTPS service never became available"
         exit 1
     }
-    if [ "${VERBOSE:-0}" -ge 1 ]; then
-        log "✅ [qnap] HTTPS service available after restart"
-    fi
+    vlog "✅ [qnap] HTTPS service available after restart"
 else
-    if [ "${VERBOSE:-0}" -ge 1 ]; then
-        log "🟢 [qnap] Certificate already up-to-date"
-    fi
+    vlog "🟢 [qnap] Certificate already up-to-date"
 fi
 exit 0

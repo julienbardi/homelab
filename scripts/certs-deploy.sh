@@ -24,9 +24,7 @@ CADDY_KEY="$CADDY_CERT_DIR/$DOMAIN.key"
 
 # 1. Environment Hardening
 if [ -d "$ACME_HOME" ]; then
-    if [ "${VERBOSE:-0}" -ge 1 ]; then
-        echo "🔧 Hardening ACME permissions at $ACME_HOME"
-    fi
+    vlog "🔧 Hardening ACME permissions at $ACME_HOME"
     {
         find "$ACME_HOME" -type f -exec chmod 640 {} \;
         chmod 750 "$ACME_HOME"
@@ -47,9 +45,7 @@ install_files_if_changed_v3 ANY_CHANGED \
 # Sync Site Certificates (Pushing ECC certs to Caddy)
 SRC_DIR="$ACME_HOME/${DOMAIN}_ecc"
 if [ -d "$SRC_DIR" ]; then
-    if [ "${VERBOSE:-0}" -ge 1 ]; then
-        log "📦 Deploying $DOMAIN ECC certificates to $CADDY_CERT_DIR"
-    fi
+    vlog "📦 Deploying $DOMAIN ECC certificates to $CADDY_CERT_DIR"
     mkdir -p "$CADDY_CERT_DIR"
 
     # We use fullchain.cer for Caddy to ensure the intermediate is provided
@@ -60,15 +56,11 @@ fi
 
 # 3. Service Reload
 if [[ "$ANY_CHANGED" -eq 1 ]]; then
-    if [ "${VERBOSE:-0}" -ge 1 ]; then
-        log "✅ Certificates updated and deployed"
-    fi
+    vlog "✅ Certificates updated and deployed"
     if systemctl is-active --quiet caddy; then
         log "🔄 Reloading Caddy..."
         systemctl reload caddy
     fi
 else
-    if [ "${VERBOSE:-0}" -ge 1 ]; then
-        log "ℹ️ All certificates already up-to-date"
-    fi
+    vlog "ℹ️ All certificates already up-to-date"
 fi

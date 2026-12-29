@@ -23,10 +23,14 @@ COMMON="$SCRIPT_DIR/stamps.sh"
 [[ -f "$COMMON" ]] || { echo "❌ Error: $COMMON not found" >&2; exit 1; }
 # shellcheck disable=SC1090
 source "$COMMON"
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+vlog() {
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        printf '%s\n' "$*"
+    fi
+}
 
-if [ "$VERBOSE" -ge 1 ]; then
-	echo "🔍 Scanning git-tracked files for secret material..."
-fi
+vlog "🔍 Scanning git-tracked files for secret material..."
 
 errors=0
 

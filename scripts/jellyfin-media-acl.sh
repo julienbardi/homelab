@@ -44,7 +44,7 @@ error() {
     printf '❌ %s\n' "$*" >&2
 }
 
-info() {
+vlog() {
     if [ "${VERBOSE:-0}" -ge 1 ]; then
         printf 'ℹ️ %s\n' "$*"
     fi
@@ -234,7 +234,7 @@ converge_entry() {
         fail "ACL verification failed after configuration: $file"
     }
 
-    info "ACL configured: $file ($entry)"
+    vlog "ACL configured: $file ($entry)"
 }
 
 process_directory() {
@@ -852,16 +852,16 @@ esac
     exit 2
 }
 
-info "Jellyfin media ACL mode: $MODE"
-info "Dataset: $DATASET"
-info "UID: $UID_VALUE"
+vlog "Jellyfin media ACL mode: $MODE"
+vlog "Dataset: $DATASET"
+vlog "UID: $UID_VALUE"
 
 # -----------------------------------------------------------------------------
 # Traverse media trees
 # -----------------------------------------------------------------------------
 
 for root in "$MOVIES" "$JAM" "$MP3S"; do
-    info "Processing: $root"
+    vlog "Processing: $root"
 
     find -P "$root" -type d \
         -exec sh "$SCRIPT" __worker "$MODE" "$UID_VALUE" directory {} + ||
@@ -871,7 +871,7 @@ for root in "$MOVIES" "$JAM" "$MP3S"; do
         -exec sh "$SCRIPT" __worker "$MODE" "$UID_VALUE" file {} + ||
         exit 1
 
-    info "Completed: $root"
+    vlog "Completed: $root"
 done
 
 if [ "$VERBOSE" -ge 1 ]; then

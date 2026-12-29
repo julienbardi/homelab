@@ -5,6 +5,12 @@
 # BusyBox-compatible, preserves strict permission and argument contracts.
 # -----------------------------------------------------------------------------
 set -eu
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+vlog() {
+	if [ "${VERBOSE:-0}" -ge 1 ]; then
+		printf '%s\n' "$*"
+	fi
+}
 
 URL="$1"
 DEST="$2"
@@ -130,8 +136,7 @@ if [ "$TYPE" = "raw" ]; then
 		"${INSTALL_IF_CHANGED_EXIT_UNCHANGED}") exit "$RC";;
 		"${INSTALL_IF_CHANGED_EXIT_CHANGED}")
 			touch "$STAMP"
-			[ "${VERBOSE:-0}" -ge 1 ] && \
-				echo "🚀 Installed raw binary: $DEST"
+			vlog "🚀 Installed raw binary: $DEST"
 
 			exit "${INSTALL_IF_CHANGED_EXIT_UNCHANGED:-0}";;
 
@@ -191,6 +196,6 @@ RC=0
 case "$RC" in
 	"${INSTALL_IF_CHANGED_EXIT_UNCHANGED}") exit "$RC";;
 	"${INSTALL_IF_CHANGED_EXIT_CHANGED}") touch "$STAMP";
-		[ "${VERBOSE:-0}" -ge 1 ] && echo "🚀 Installed/updated $DEST";exit "$RC";;
+		vlog "🚀 Installed/updated $DEST";exit "$RC";;
 	*) exit "$RC";;
 esac

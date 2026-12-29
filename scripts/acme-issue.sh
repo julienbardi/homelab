@@ -25,6 +25,12 @@
 # ------------------------------------------------------------------
 
 set -eu
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+vlog() {
+	if [ "${VERBOSE:-0}" -ge 1 ]; then
+		printf '%s\n' "$*"
+	fi
+}
 
 : "${ACME_HOME:=/var/lib/acme}"
 : "${DOMAIN:=bardi.ch}"
@@ -105,9 +111,7 @@ validate_cert() {
 	alg="$3"
 	prefix="$4"
 
-	if [ "${VERBOSE:-0}" -ge 1 ]; then
-		echo "🔍 validating $cert"
-	fi
+	vlog "🔍 validating $cert"
 
 	[ -f "$cert" ] || {
 		echo "⚠️ missing certificate: $cert"
@@ -351,16 +355,14 @@ printf '✅ ECC certificate valid (%s days remaining)\n' "${ECC_DAYS:-0}"
 
 printf '✅ RSA certificate valid (%s days remaining)\n' "${RSA_DAYS:-0}"
 
-if [ "${VERBOSE:-0}" -ge 1 ]; then
-	echo "│"
-	echo "│ ECC issuer ${ECC_ISSUER:-N/A}, ECC subject ${ECC_SUBJECT:-N/A}"
-	echo "│ ECC SANs ${ECC_SANS:-N/A}"
-	echo "│ ECC fingerprint ${ECC_FP:-N/A}"
-	echo "│"
-	echo "│ RSA issuer ${RSA_ISSUER:-N/A}, RSA subject ${RSA_SUBJECT:-N/A}"
-	echo "│ RSA SANs ${RSA_SANS:-N/A}"
-	echo "│ RSA fingerprint ${RSA_FP:-N/A}"
-fi
+	vlog "│"
+	vlog "│ ECC issuer ${ECC_ISSUER:-N/A}, ECC subject ${ECC_SUBJECT:-N/A}"
+	vlog "│ ECC SANs ${ECC_SANS:-N/A}"
+	vlog "│ ECC fingerprint ${ECC_FP:-N/A}"
+	vlog "│"
+	vlog "│ RSA issuer ${RSA_ISSUER:-N/A}, RSA subject ${RSA_SUBJECT:-N/A}"
+	vlog "│ RSA SANs ${RSA_SANS:-N/A}"
+	vlog "│ RSA fingerprint ${RSA_FP:-N/A}"
 
 if [ "${VERBOSE:-0}" -ge 1 ]; then
 	echo "✅ ACME validation complete"
