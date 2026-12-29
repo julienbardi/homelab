@@ -220,9 +220,7 @@ else
     fi
 fi
 
-if [ "${VERBOSE:-0}" -ge 2 ]; then
+if [ "${VERBOSE:-0}" -ge 1 ]; then
 	log "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift src:$SRC_HASH dst:$DST_HASH)"
-elif [ "${VERBOSE:-0}" -ge 1 ]; then
-	log "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift)"
 fi
 exit "${INSTALL_IF_CHANGED_EXIT_CHANGED}"

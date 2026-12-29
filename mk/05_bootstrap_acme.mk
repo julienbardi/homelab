@@ -73,7 +73,7 @@ acme-install: acme-ensure-dirs | $(run_as_root)
 	fi; \
 	\
 	if [ "$$CURRENT_VER" != "$(ACME_VERSION)" ] || [ "$$FORCE_REINSTALL" = "1" ]; then \
-		if [ "$$VERBOSE" = "1" ]; then \
+		if [ "$${VERBOSE:-0}" -ge 1 ]; then \
 			echo "🔄 Installing acme.sh $(ACME_VERSION) (sudo-safe mode)..."; \
 		fi; \
 		$(call git_clone_or_fetch,$(ACME_SRC),https://github.com/acmesh-official/acme.sh.git,master); \

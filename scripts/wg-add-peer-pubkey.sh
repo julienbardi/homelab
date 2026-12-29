@@ -30,8 +30,10 @@ CLIENTS_TSV="$WG_ROOT/input/clients.tsv"
 KEY_DIR="$WG_ROOT/keys/clients"
 PEER_MAP="$WG_ROOT/output/peer-map.tsv"
 
-grep -q "^${NAME}$(printf '\t')" "$CLIENTS_TSV" \
-    && { echo "❌ Peer $NAME already enrolled in clients.tsv" >&2; exit 1; } || true
+if grep -q "^${NAME}$(printf '\t')" "$CLIENTS_TSV"; then
+    echo "❌ Peer $NAME already enrolled in clients.tsv" >&2
+    exit 1
+fi
 
 KPUB="$(printf '%s' "$PUBKEY" | tr -d ' \n\r')"
 printf '%s' "$KPUB" | grep -qE '^[A-Za-z0-9+/]{43}=$' \

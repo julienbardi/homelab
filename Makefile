@@ -38,9 +38,14 @@ DEBUG_GOALS := $(filter debug-vars debug-targets,$(MAKECMDGOALS))
 
 export VERBOSE ?= 0
 
-# Normalize: if VERBOSE is non-numeric → set to 3
+# VERBOSE is binary: 0 = verdicts only, 1 = progress/detail.
+# Fail fast on empty or non-numeric values; clamp numeric values > 1 to 1.
+# `override` is required: plain assignments cannot change command-line variables.
 ifeq ($(shell printf "%s" "$(VERBOSE)" | grep -Eq '^[0-9]+$$' && echo num || echo str),str)
-export VERBOSE := 3
+$(error VERBOSE must be 0 or 1 (got '$(VERBOSE)'))
+endif
+ifneq ($(shell test "$(VERBOSE)" -gt 1 && echo yes || echo no),no)
+override export VERBOSE := 1
 endif
 
 # Canonical entrypoint wrapper
@@ -84,7 +89,7 @@ $(foreach v,$(REQUIRED_VARS),$(eval $(call REQUIRE_VAR,$(v))))
 # ----------------------------------------------------------------------------
 .PHONY: ssh-config
 ssh-config: config/ssh_config.tmpl
-	@if [ "$(VERBOSE)" -ge "2" ]; then echo "🔧 Rendering SSH config for platform: $(SSH_PLATFORM)"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔧 Rendering SSH config for platform: $(SSH_PLATFORM)"; fi
 
 	@tmpfile=$$(mktemp); \
 	if [ "$(SSH_PLATFORM)" = "windows" ]; then \
@@ -106,7 +111,7 @@ ssh-config: config/ssh_config.tmpl
 		mv $$tmpfile ~/.ssh/config; \
 		echo "🚀 installed ~/.ssh/config for platform: $(SSH_PLATFORM)"; \
 	else \
-		if [ "$(VERBOSE)" -ge "0" ]; then echo "🟢 already up-to-date: ~/.ssh/config for platform: $(SSH_PLATFORM)"; fi; \
+		echo "🟢 already up-to-date: ~/.ssh/config for platform: $(SSH_PLATFORM)"; \
 		rm $$tmpfile; \
 	fi
 

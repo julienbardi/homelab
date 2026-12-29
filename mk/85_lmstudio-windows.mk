@@ -34,9 +34,9 @@ LMSTUDIO_WINDOWS_DESCRIPTOR := $(REPO_ROOT)/tools/lmstudio/models.json
 LMSTUDIO_WINDOWS_VSCODE_CONFIG := $(REPO_ROOT)/tools/lmstudio/config.json
 LMSTUDIO_WINDOWS_SCRIPT := $(REPO_ROOT)/scripts/lmstudio-models.py
 
-# VERBOSE >= 1: full script output. Default (VERBOSE < 1): --quiet, so
+# VERBOSE=1: full script output. Default (VERBOSE=0): --quiet, so
 # only errors, mismatches, drift, and the final verdict print.
-LMSTUDIO_QUIET := $(if $(filter 1 2 3 4 5 6 7 8 9,$(VERBOSE)),,--quiet)
+LMSTUDIO_QUIET := $(if $(filter 1,$(VERBOSE)),,--quiet)
 
 .PHONY: lmstudio-windows-check lmstudio-windows-verify-live lmstudio-config lmstudio-apply
 

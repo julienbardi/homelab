@@ -123,7 +123,7 @@ samba-status: | $(run_as_root)
 		echo "ℹ️ avahi-browse not installed — verify with: avahi-browse -rt _smb._tcp"; \
 		exit 0; \
 	fi
-	@if [ "$${VERBOSE:-0}" = "1" ]; then \
+	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
 		testparm -s 2>/dev/null | grep -E '^\[' || true; \
 		echo "---"; \
 		$(run_as_root) net usershare list 2>/dev/null || true; \

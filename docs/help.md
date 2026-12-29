@@ -371,6 +371,11 @@ iSCSI:
 
 ## Notes
 
+- **`VERBOSE` is binary**: `0` (default) prints verdicts only; `1` adds
+  progress/detail. Values above `1` are clamped to `1`; empty or
+  non-numeric values fail fast at parse time (`make VERBOSE=abc …` exits 2).
+  Gates use only `-ge 1` / `-lt 1`; enforced by `make check-verbose`
+  (part of `lint-ci`).
 - **Router targets** split deploy vs execute; aggregates compose explicitly.
 - **State is intent-driven** from TSV input; validation never mutates deployed state.
 - **Scripts are never executed from the repository** — installed first, run from `/usr/local`.

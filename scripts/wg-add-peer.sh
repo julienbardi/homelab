@@ -23,8 +23,10 @@ LAN="${LAN:-1}"
 
 CLIENTS_TSV="$WG_ROOT/input/clients.tsv"
 
-grep -q "^${NAME}$(printf '\t')" "$CLIENTS_TSV" \
-    && { echo "❌ Peer $NAME already enrolled in clients.tsv" >&2; exit 1; } || true
+if grep -q "^${NAME}$(printf '\t')" "$CLIENTS_TSV"; then
+    echo "❌ Peer $NAME already enrolled in clients.tsv" >&2
+    exit 1
+fi
 
 PSK="$("$WG_BIN" genpsk)"
 PLAIN="$(mktemp /tmp/wg-add-peer.plain.XXXXXX)"
