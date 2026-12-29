@@ -24,6 +24,12 @@ COMMON="$SCRIPT_DIR/stamps.sh"
 [[ -f "$COMMON" ]] || { echo "❌ Error: $COMMON not found" >&2; exit 1; }
 # shellcheck disable=SC1090
 source "$COMMON"
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+vlog() {
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        printf '%s\n' "$*"
+    fi
+}
 
 DIR="$(stamp_init)"
 STAMP="$DIR/secrets-check.stamp"
@@ -48,9 +54,7 @@ current_hash="$(stamp_compute_hash_secrets)"
 if [ -f "$STAMP" ]; then
     stored_hash="$(cat "$STAMP")"
     if [ "$current_hash" = "$stored_hash" ]; then
-        if [ "${VERBOSE:-0}" -ge 1 ]; then
-            echo "⏩ secrets unchanged — skipping"
-        fi
+        vlog "⏩ secrets unchanged — skipping"
         exit 0
     fi
 fi

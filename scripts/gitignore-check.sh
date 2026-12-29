@@ -32,6 +32,12 @@ fi
 
 # shellcheck disable=SC1090
 source "$COMMON"
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+vlog() {
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        printf '%s\n' "$*"
+    fi
+}
 
 # ------------------------------------------------------------
 # Validate environment
@@ -49,9 +55,7 @@ if [ ! -f "$GITIGNORE" ]; then
 	exit 1
 fi
 
-if [ "$VERBOSE" -ge 1 ]; then
-	echo "🔍 Validating .gitignore invariants..."
-fi
+vlog "🔍 Validating .gitignore invariants..."
 
 # ------------------------------------------------------------
 # Forbidden patterns

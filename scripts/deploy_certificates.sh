@@ -252,9 +252,7 @@ deploy_proxmox()
 # Deploy: headscale
 # --------------------------------------------------------------------
 deploy_headscale() {
-    if [ "$VERBOSE" -ge 1 ]; then
-        log "🔐 Deploying ECC TLS to headscale"
-    fi
+    vlog "🔐 Deploying ECC TLS to headscale"
     run_as_root mkdir -p "$SSL_DEPLOY_DIR_HEADSCALE"
 
     local changed=0
@@ -266,9 +264,7 @@ deploy_headscale() {
         log "📝 headscale TLS material updated"
         reload_service headscale /etc/headscale/config.yaml
     else
-        if [ "$VERBOSE" -ge 1 ]; then
-            log "ℹ️ headscale TLS material already up-to-date"
-        fi
+        vlog "ℹ️ headscale TLS material already up-to-date"
     fi
 }
 
@@ -276,9 +272,7 @@ deploy_headscale() {
 # Deploy: dnsdist
 # --------------------------------------------------------------------
 deploy_dnsdist() {
-    if [ "$VERBOSE" -ge 1 ]; then
-        log "🔐 Deploying ECC TLS to dnsdist"
-    fi
+    vlog "🔐 Deploying ECC TLS to dnsdist"
 
     run_as_root sh -c "
         install -d -m 0750 -o root -g _dnsdist /etc/dnsdist
@@ -353,9 +347,7 @@ deploy_router_files() {
     if [[ "$changed" -eq 1 ]]; then
         log "📝 Router TLS material updated"
     else
-        if [ "$VERBOSE" -ge 1 ]; then
-            log "ℹ️ Router TLS material already up-to-date"
-        fi
+        vlog "ℹ️ Router TLS material already up-to-date"
     fi
 }
 
@@ -384,9 +376,7 @@ activate_router_ax86u() {
     )"
 
     if [ -n "$active_fp" ] && [ "$active_fp" = "$uploaded_fp" ]; then
-        if [ "$VERBOSE" -ge 1 ]; then
-            log "ℹ️ ASUS HTTPS certificate already active (fingerprint match)"
-        fi
+        vlog "ℹ️ ASUS HTTPS certificate already active (fingerprint match)"
         return 0
     fi
 
@@ -424,9 +414,7 @@ activate_router_ax86u() {
                 exit 1
             fi
         '
-    if [ "$VERBOSE" -ge 1 ]; then
-        log "✅ ASUS certificate activation verified"
-    fi
+    vlog "✅ ASUS certificate activation verified"
 }
 
 activate_router_ac86u() {
@@ -494,9 +482,7 @@ validate_router_ac86u() {
 # Deploy: router
 # --------------------------------------------------------------------
 deploy_router() {
-    if [ "$VERBOSE" -ge 1 ]; then
-        log "🔐 Deploying ECC TLS to router"
-    fi
+    vlog "🔐 Deploying ECC TLS to router"
 
     local model
 

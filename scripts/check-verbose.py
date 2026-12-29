@@ -18,6 +18,9 @@ Forbidden:
   - raw `echo` of progress icons in recipes — use $(VLOG) "msg" instead
     (verdict icons ✅/❌/⚠️ stay plain echo and always print)
   - $(call verbose_echo,...) — superseded by $(VLOG)
+  - raw `VERBOSE -ge 1` gates wrapping echo/log/printf in scripts/*.sh —
+    use vlog() instead (the shell-side $(VLOG); verdict icons ✅/❌/⚠️
+    and gates inside vlog() itself are exempt)
 
 Exit 0: all VERBOSE uses are canonical. Exit 1: violations listed.
 Read-only: parses Makefile, mk/**/*.mk, and scripts/*.sh; never modifies state.
@@ -66,6 +69,43 @@ RAW_PROGRESS_ECHO = re.compile(
     + r']'
 )
 VERBOSE_ECHO_CALL = re.compile(r'\$\(call\s+verbose_echo\b')
+
+# A raw `VERBOSE -ge 1` gate wrapping an echo/log/printf in a shell script.
+# Progress output must go through vlog() (the shell-side $(VLOG)); the gate
+# inside a vlog() definition itself is exempt, as are verdict echoes
+# (✅/❌/⚠️). Gates wrapping commands (e.g. acme-issue.sh's --set-default-ca)
+# and escaped gates inside embedded shell strings (deploy_certificates.sh's
+# heredoc) do not match this pattern and are not flagged.
+SHELL_VERBOSE_GATE = re.compile(
+    r'if \[ (?:\"\$VERBOSE\"|\"\$\{VERBOSE:-[0-9]+\}\") -ge 1 \]; then\n'
+    r'[ \t]*(?:echo|log|printf) (?P<args>[^\n]*)\n'
+    r'[ \t]*fi'
+)
+
+
+def check_shell_gates(path):
+    """Flag raw VERBOSE -ge 1 gates wrapping echo/log/printf in scripts."""
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return
+    for m in SHELL_VERBOSE_GATE.finditer(text):
+        args = m.group("args")
+        # Verdict echoes always print — exempt.
+        if any(icon in args for icon in ("✅", "❌", "⚠️")):
+            continue
+        # The gate inside a vlog() definition itself — exempt: the nearest
+        # preceding function definition is vlog() and its closing `}` has
+        # not yet appeared before this gate.
+        defs = list(re.finditer(r"^([A-Za-z_][A-Za-z0-9_]*)\(\) \{", text[: m.start()], re.M))
+        if defs and defs[-1].group(1) == "vlog" and \
+                text.rfind("\n}\n", 0, m.start()) < defs[-1].start():
+            continue
+        lineno = text.count("\n", 0, m.start()) + 1
+        yield lineno, (
+            "raw VERBOSE -ge 1 gate wrapping output — use vlog() "
+            "(shell-side $(VLOG)); verdicts stay unconditional"
+        )
 
 
 def scan(path, patterns, skip_comments=True):
@@ -127,6 +167,8 @@ def main():
     for path in SHELL_FILES:
         for lineno, message in check_shell_defaults(path):
             violations.append((path, lineno, message))
+        for lineno, message in check_shell_gates(path):
+            violations.append((path, lineno, message))
 
     # Progress echoes in recipes must use $(VLOG); verbose_echo is gone.
     for path in MAKE_FILES:
@@ -152,7 +194,7 @@ def main():
             print(f"  {os.path.relpath(path, ROOT)}:{lineno}: {message}")
         print("➡️ VERBOSE is binary (0/1); use -ge 1 / -lt 1, ${VERBOSE:-0}, and $(VLOG) for progress echoes.")
         return 1
-    print("✅ All VERBOSE uses are canonical (binary 0/1, -ge 1 / -lt 1, $(VLOG) for progress)")
+    print("✅ All VERBOSE uses are canonical (binary 0/1, -ge 1 / -lt 1, $(VLOG)/vlog() for progress)")
     return 0
 
 

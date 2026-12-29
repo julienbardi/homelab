@@ -133,6 +133,13 @@ log() {
 	command -v logger >/dev/null 2>&1 && \
 		logger -t homelab "${SCRIPT_NAME:-${0##*/}}: $*"
 }
+# Progress/detail output: suppressed unless VERBOSE=1 (shell-side $(VLOG)).
+# Verdicts (✅/❌/⚠️) stay on unconditional log().
+vlog() {
+	if [ "${VERBOSE:-0}" -ge 1 ]; then
+		log "$@"
+	fi
+}
 
 # Privilege boundary:
 #   - If already root, run directly

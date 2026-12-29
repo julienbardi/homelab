@@ -28,7 +28,7 @@ cleanup() {
 trap cleanup EXIT
 
 VERBOSE="${VERBOSE:-0}"
-log() {
+vlog() {
     if [ "$VERBOSE" -ge 1 ]; then
         printf '%s\n' "$1"
     fi
@@ -38,7 +38,7 @@ warn_or_err() {
 }
 
 # 1. Copy certs into RAM-safe temp directory and compute expected fingerprint
-log "📁 [dsm] Copying canonical certs into RAM-safe temp directory…"
+vlog "📁 [dsm] Copying canonical certs into RAM-safe temp directory…"
 RUN_AS_ROOT="${RUN_AS_ROOT:-/usr/local/bin/run-as-root.sh}"
 "$RUN_AS_ROOT" sh -c "cat \"$PRIVKEY\""   > "$TMPDIR/privkey_rsa.pem"
 "$RUN_AS_ROOT" sh -c "cat \"$FULLCHAIN\"" > "$TMPDIR/fullchain_rsa.pem"
@@ -57,7 +57,7 @@ if [ -n "$EXPECTED_FP" ] && [ "$EXPECTED_FP" = "$LIVE_FP" ]; then
 fi
 
 # 2. Login
-log "🔐 [dsm] Authenticating with DSM…"
+vlog "🔐 [dsm] Authenticating with DSM…"
 
 ENC_USER=$(USER_ARG="$USER" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ.get("USER_ARG", "")))')
 ENC_PASS=$(PASS_ARG="$PASS" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ.get("PASS_ARG", "")))')
@@ -99,17 +99,17 @@ if [ -z "$SID" ]; then
     exit 1
 fi
 
-log "🟢 [dsm] Authenticated (SID acquired)"
+vlog "🟢 [dsm] Authenticated (SID acquired)"
 
 # 3. Convert RSA private key to PKCS#8
-log "🔧 [dsm] Converting RSA private key to PKCS#8…"
+vlog "🔧 [dsm] Converting RSA private key to PKCS#8…"
 
 openssl pkcs8 -topk8 -nocrypt \
     -in "$TMPDIR/privkey_rsa.pem" \
     -out "$TMPDIR/privkey_pkcs8.pem"
 
 # 4. Combine inside RAM temp
-log "📦 [dsm] Combining certificate + key for DSM…"
+vlog "📦 [dsm] Combining certificate + key for DSM…"
 
 COMBINED="$TMPDIR/dsm_combined.pem"
 cat "$TMPDIR/privkey_pkcs8.pem" "$TMPDIR/fullchain_rsa.pem" > "$COMBINED"
@@ -186,7 +186,7 @@ fi
 
 # 6. Upload only when no existing object matches the canonical cert.
 if [ -z "$NEW_ID" ]; then
-    log "📥 [dsm] Uploading combined certificate…"
+    vlog "📥 [dsm] Uploading combined certificate…"
 
     UPLOAD_LOG="$TMPDIR/dsm_upload.log"
     curl \
@@ -233,7 +233,7 @@ fi
 if [ "$NEW_ID" = "$DEFAULT_ID" ]; then
     warn_or_err "ℹ️ [dsm] Certificate ${NEW_ID} is already the default; skipping activation"
 else
-    log "🔧 [dsm] Activating certificate ${NEW_ID} as default…"
+    vlog "🔧 [dsm] Activating certificate ${NEW_ID} as default…"
 
     SET_BODY="api=SYNO.Core.Certificate.CRT&version=1&method=set&_sid=${SID}"
     if [ -n "$SYNO_TOKEN" ]; then
