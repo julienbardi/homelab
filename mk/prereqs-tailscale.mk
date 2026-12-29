@@ -4,7 +4,7 @@
 # ------------------------------------------------------------
 
 $(TAILSCALE_KEYRING):
-	@$(call verbose_echo,🔐 Ensuring Tailscale APT signing key)
+	@$(VLOG) "🔐 Ensuring Tailscale APT signing key"
 	@$(run_as_root) sh -c '\
 		tmp=$$(mktemp); \
 		curl -fsSL $(TAILSCALE_KEY_URL) -o "$$tmp"; \
@@ -27,9 +27,9 @@ fix-tailscale-repo:
 
 .PHONY: prereqs-tailscale-install
 prereqs-tailscale-install: $(TAILSCALE_KEYRING) | $(run_as_root)
-	@$(call verbose_echo,📦 Ensuring Tailscale installation (Proxmox-safe))
+	@$(VLOG) "📦 Ensuring Tailscale installation (Proxmox-safe")
 	@if ! dpkg-query -W -f='${Status}' tailscale 2>/dev/null | grep -q "ok installed"; then \
-		echo "ℹ️ Installing Tailscale via APT"; \
+		$(VLOG) "ℹ️ Installing Tailscale via APT"; \
 		$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get update -qq; \
 		$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get install -y tailscale tailscale-archive-keyring; \
 	else \

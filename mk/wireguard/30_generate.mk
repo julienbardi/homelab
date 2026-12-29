@@ -36,7 +36,7 @@ wg-psk-check: secrets-ready
 				exit 1; \
 			}; \
 		done < "$(WG_ROOT)/input/clients.tsv"; \
-		echo "🟢 All WireGuard PSKs present in SOPS"; \
+		$(VLOG) "🟢 All WireGuard PSKs present in SOPS"; \
 	')
 
 # --------------------------------------------------------------------
@@ -207,7 +207,7 @@ wg-render-psks: secrets-ready | $(run_as_root)
 			rm -f "$$tmp"; \
 		done < "$(WG_ROOT)/input/clients.tsv"; \
 		\
-		echo "🟢 WireGuard PSKs rendered from SOPS"; \
+		$(VLOG) "🟢 WireGuard PSKs rendered from SOPS"; \
 	')
 
 .PHONY: wg-generate
@@ -244,7 +244,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		$(INSTALL_PATH)/wg-generate-configs.sh; \
 	ROUTER_NEW_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf $(WG_OUTPUT_SERVER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_NEW_HASH=""; \
 	if [ "$$ROUTER_OLD_HASH" != "$$ROUTER_NEW_HASH" ]; then \
-		echo "🔄 WireGuard configuration mutation caught — marking runtime topologies dirty"; \
+		$(VLOG) "🔄 WireGuard configuration mutation caught — marking runtime topologies dirty"; \
 		$(run_as_root) touch "$(WG_ROUTER_DIRTY_STAMP)" "$(WG_NAS_DIRTY_STAMP)"; \
 	fi
 
@@ -253,6 +253,6 @@ wg-clean-state:
 	@$(WG_SUDO) rm -f "$(WG_SUBNETS_MK)" "$(WG_ROUTER_DIRTY_STAMP)" "$(WG_NAS_DIRTY_STAMP)"
 
 $(WG_INTERFACES_MK): $(WG_INTERFACES_TSV)
-	@echo "🔧 Writing WG interfaces mk file: $(WG_INTERFACES_MK)"
+	@$(VLOG) "🔧 Writing WG interfaces mk file: $(WG_INTERFACES_MK)"
 	@interfaces="$$(cut -f1 $(WG_INTERFACES_TSV) | tail -n +2)"; \
 	echo "WG_INTERFACES := $$interfaces" | $(run_as_root) install -m 0644 /dev/stdin $(WG_INTERFACES_MK)

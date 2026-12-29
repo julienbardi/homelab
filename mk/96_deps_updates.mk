@@ -143,7 +143,7 @@ define version_check
 	elif [ "$$(echo "$(3)" | sed 's/^v//')" = "$$(echo "$(2)" | sed 's/^v//')" ]; then \
 		echo "✅ $(1): up to date ($(2))"; \
 	else \
-		echo "⬆️  $(1): update available — $(2) -> $(3)"; \
+		$(VLOG) "⬆️  $(1): update available — $(2) -> $(3)"; \
 		echo "    NOTE: $(4)"; \
 	fi
 endef
@@ -253,7 +253,7 @@ immich-version-check:
 	elif [ "$$(echo "$(IMMICH_PIN)" | sed 's/^v//;s/\..*//')" = "$$(echo "$(IMMICH_LATEST)" | sed 's/^v//;s/\..*//')" ]; then \
 		echo "✅ immich: up to date ($(IMMICH_PIN) major)"; \
 	else \
-		echo "⬆️  immich: major update available — $(IMMICH_PIN) -> $(IMMICH_LATEST)"; \
+		$(VLOG) "⬆️  immich: major update available — $(IMMICH_PIN) -> $(IMMICH_LATEST)"; \
 		echo "    NOTE: update immich/.env.in (IMMICH_VERSION)"; \
 	fi
 
@@ -274,6 +274,6 @@ jellyfin-version-check:
 	@if [ -z "$(JELLYFIN_LATEST)" ]; then \
 		echo "⚠️  jellyfin: could not determine latest version (network?)"; \
 	else \
-		echo "ℹ️  jellyfin: image is :latest (unpinned); latest release is $(JELLYFIN_LATEST)"; \
+		$(VLOG) "ℹ️  jellyfin: image is :latest (unpinned); latest release is $(JELLYFIN_LATEST)"; \
 		echo "    NOTE: pin jellyfin/docker-compose.yml.in if a fixed version is wanted"; \
 	fi

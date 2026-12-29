@@ -16,7 +16,7 @@ authentik-config-check: secrets-ready
 .PHONY: authentik-deploy authentik-up authentik-down authentik-restart authentik-logs authentik-code-server authentik-open-webui authentik-rotate-db-password
 
 authentik-deploy: secrets-ready
-	@$(call verbose_echo,🚀 Deploying Authentik...)
+	@$(VLOG) "🚀 Deploying Authentik..."
 	@$(call WITH_SECRETS, \
 		export AUTHENTIK_SECRET_KEY="$$AUTHENTIK_SECRET_KEY"; \
 		export AUTHENTIK_POSTGRES_PASSWORD="$$AUTHENTIK_POSTGRES_PASSWORD"; \
@@ -33,7 +33,7 @@ authentik-deploy: secrets-ready
 #    recipe finishes before authentik-deploy re-renders the stack from SOPS.
 # Old password stops working at step 3 commit; rollback = ALTER back.
 authentik-rotate-db-password: secrets-ready
-	@echo "🔄 Rotating Authentik DB password from SOPS…"
+	@$(VLOG) "🔄 Rotating Authentik DB password from SOPS…"
 	@CURRENT=$$(docker exec authentik-postgresql printenv POSTGRES_PASSWORD); \
 	[ -n "$$CURRENT" ] || { echo "❌ No current POSTGRES_PASSWORD in authentik-postgresql"; exit 1; }; \
 	PGPASSWORD="$$CURRENT" docker exec -e PGPASSWORD="$$CURRENT" \
@@ -47,8 +47,8 @@ authentik-rotate-db-password: secrets-ready
 		psql -U authentik -d authentik -c "ALTER USER authentik WITH PASSWORD '$$NEW_PW';" \
 		&& echo "✅ New credential applied and DB password rotated" || { \
 		echo "❌ ALTER USER failed — DB unchanged"; exit 1; }
-	@echo "🔑 DB password rotated"
-	@echo "➡️ Converge next: make authentik-rotate-db-password authentik-deploy"
+	@$(VLOG) "🔑 DB password rotated"
+	@$(VLOG) "➡️ Converge next: make authentik-rotate-db-password authentik-deploy"
 	@echo "✅ Authentik DB password rotation complete"
 
 authentik-up: authentik-deploy

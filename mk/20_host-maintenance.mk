@@ -56,7 +56,7 @@ define update_ct
 			exit 1; \
 			;; \
 	esac; \
-	echo "🚀 Updating CT $$ctid ($$name)"; \
+	$(VLOG) "🚀 Updating CT $$ctid ($$name)"; \
 	upgrade_active=1; \
 	if $(run_as_root) pct exec "$$ctid" -- sh -eu -c '\
 		export DEBIAN_FRONTEND=noninteractive; \
@@ -139,7 +139,7 @@ update-vm106: | $(run_as_root)
 	trap 'exit 129' HUP; \
 	trap 'exit 130' INT; \
 	trap 'exit 143' TERM; \
-	echo "🚀 Updating VM $$vmid ($$name)"; \
+	$(VLOG) "🚀 Updating VM $$vmid ($$name)"; \
 	status="$$( $(run_as_root) qm status "$$vmid" )" || { \
 		echo "❌ Cannot determine VM $$vmid status"; \
 		exit 1; \
@@ -193,7 +193,7 @@ update-vm106: | $(run_as_root)
 	fi
 
 define update_pve
-	@echo "🚀 Updating Proxmox OS packages"
+	@$(VLOG) "🚀 Updating Proxmox OS packages"
 	@$(run_as_root) sh -eu -c '\
 		export DEBIAN_FRONTEND=noninteractive; \
 		apt-get update; \

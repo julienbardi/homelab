@@ -30,7 +30,7 @@ verify-ipv6-invariants: verify-ipv6-invariants-local
 verify-ipv6-invariants-local:
 	@set -eu; \
 	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔍 Verifying IPv6 invariants..."; \
+		$(VLOG) "🔍 Verifying IPv6 invariants..."; \
 	fi; \
 	\
 	ULA_OK=no; \
@@ -67,7 +67,7 @@ verify-ipv6-invariants-local:
 	\
 	if [ "$$GUA_GONE" = "yes" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
+			$(VLOG) "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
 		fi; \
 	elif [ "$$ROUTE_OK" = "yes" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \

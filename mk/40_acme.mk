@@ -25,7 +25,7 @@ define NL
 endef
 .PHONY: acme-validate-paths
 acme-validate-paths:
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME configuration"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating ACME configuration"; fi; \
 	$(foreach var,ACME_ISSUE_SERVICE ACME_RENEW_SERVICE ACME_RENEW_TIMER ACME_ISSUE_SCRIPT ACME_RENEW_SCRIPT,\
 		if [ -z "$($(var))" ]; then \
 			echo "❌ $(var) is undefined in mk/config.mk"; exit 1; \
@@ -36,7 +36,7 @@ acme-validate-paths:
 			exit 1; \
 		fi; \
 	$(NL)) \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 ACME paths validated (Make + shell)"; fi
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 ACME paths validated (Make + shell)"; fi
 
 # ============================================================================
 # 1. ACME Bootstrap (idempotent)
@@ -84,7 +84,7 @@ define INSTALL_ACME_FILES
 	rm -f "$$TMP_ISSUE_SVC" "$$TMP_ISSUE_TMR" "$$TMP_RENEW_SVC" "$$TMP_RENEW_TMR"; \
 	\
 	if [ "$$CHANGED" -eq 1 ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔄 Reloading systemd"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔄 Reloading systemd"; fi; \
 		systemctl daemon-reload; \
 	fi; \
 	\
@@ -97,10 +97,10 @@ endef
 .PHONY: acme-bootstrap
 acme-bootstrap: acme-validate-paths | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔧 Installing ACME scripts and rendering systemd units"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔧 Installing ACME scripts and rendering systemd units"; fi; \
 		$(INSTALL_ACME_FILES); \
 		if [ "$$CHANGED" -eq 1 ] || [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🟢 ACME bootstrap complete"; \
+			$(VLOG) "🟢 ACME bootstrap complete"; \
 		fi; \
 	'
 
@@ -110,7 +110,7 @@ acme-bootstrap: acme-validate-paths | $(run_as_root)
 .PHONY: acme-validate-scripts
 acme-validate-scripts:
 	@bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME scripts"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating ACME scripts"; fi; \
 		for f in "$(ACME_ISSUE_SCRIPT)" "$(ACME_RENEW_SCRIPT)"; do \
 			if [ ! -f "$$f" ]; then \
 				echo "❌ Missing ACME script: $$f" >&2; \
@@ -121,7 +121,7 @@ acme-validate-scripts:
 				exit 1; \
 			fi; \
 		done; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 ACME scripts validated"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 ACME scripts validated"; fi; \
 	'
 
 # ============================================================================
@@ -130,14 +130,14 @@ acme-validate-scripts:
 .PHONY: acme-validate-units
 acme-validate-units:
 	@bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME systemd units"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating ACME systemd units"; fi; \
 		for u in "$(ACME_ISSUE_SERVICE)" "$(ACME_ISSUE_TIMER)" "$(ACME_RENEW_SERVICE)" "$(ACME_RENEW_TIMER)"; do \
 			if [ ! -f "$$u" ]; then \
 				echo "❌ Missing ACME systemd unit: $$u" >&2; \
 				exit 1; \
 			fi; \
 		done; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 ACME systemd units validated"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 ACME systemd units validated"; fi; \
 	'
 
 # ============================================================================
@@ -146,7 +146,7 @@ acme-validate-units:
 .PHONY: acme-validate-systemd
 acme-validate-systemd: acme-bootstrap | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating systemd syntax"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating systemd syntax"; fi; \
 		systemctl daemon-reload; \
 		for u in acme-issue.service acme-renew.service acme-renew.timer; do \
 			if ! systemctl cat "$$u" >/dev/null 2>&1; then \
@@ -154,7 +154,7 @@ acme-validate-systemd: acme-bootstrap | $(run_as_root)
 				exit 1; \
 			fi; \
 		done; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 systemd syntax validated"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 systemd syntax validated"; fi; \
 	'
 
 # ============================================================================
@@ -163,12 +163,12 @@ acme-validate-systemd: acme-bootstrap | $(run_as_root)
 .PHONY: acme-validate-timer
 acme-validate-timer: acme-bootstrap | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME renewal timer"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating ACME renewal timer"; fi; \
 		if ! systemctl is-enabled --quiet acme-renew.timer; then \
 			echo "❌ acme-renew.timer is not enabled" >&2; \
 			exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 ACME renewal timer validated"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 ACME renewal timer validated"; fi; \
 	'
 
 # ============================================================================
@@ -177,7 +177,7 @@ acme-validate-timer: acme-bootstrap | $(run_as_root)
 .PHONY: acme-validate-home
 acme-validate-home: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating ACME_HOME"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating ACME_HOME"; fi; \
 		if [ ! -d "$(ACME_HOME)" ]; then \
 			echo "❌ ACME_HOME missing: $(ACME_HOME)" >&2; \
 			exit 1; \
@@ -186,7 +186,7 @@ acme-validate-home: | $(run_as_root)
 			echo "❌ acme.sh missing in ACME_HOME" >&2; \
 			exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 ACME_HOME validated"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 ACME_HOME validated"; fi; \
 	'
 
 # ============================================================================
@@ -195,7 +195,7 @@ acme-validate-home: | $(run_as_root)
 .PHONY: acme-validate-token
 acme-validate-token: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating Infomaniak token"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating Infomaniak token"; fi; \
 		if [ ! -f "$(ACME_HOME)/account.conf" ]; then \
 			echo "❌ ACME account.conf missing: $(ACME_HOME)/account.conf" >&2; \
 			exit 1; \
@@ -204,7 +204,7 @@ acme-validate-token: | $(run_as_root)
 			echo "❌ Infomaniak token missing from $(ACME_HOME)/account.conf" >&2; \
 			exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 Infomaniak token validated"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Infomaniak token validated"; fi; \
 	'
 
 # ============================================================================
@@ -214,7 +214,7 @@ acme-validate-token: | $(run_as_root)
 acme-validate-lineages: | $(run_as_root)
 	@$(run_as_root) bash -euo pipefail -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🔍 Validating ACME lineages"; \
+			$(VLOG) "🔍 Validating ACME lineages"; \
 		fi; \
 		if [ ! -d "$(ACME_LINEAGE_ECC)" ]; then \
 			echo "❌ Missing ECC issuance directory: $(ACME_LINEAGE_ECC)" >&2; \
@@ -225,7 +225,7 @@ acme-validate-lineages: | $(run_as_root)
 			exit 1; \
 		fi; \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🟢 ACME lineages validated"; \
+			$(VLOG) "🟢 ACME lineages validated"; \
 		fi; \
 	'
 
@@ -242,7 +242,7 @@ acme-selftest: \
 	acme-validate-home \
 	acme-validate-token \
 	acme-validate-lineages
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 ACME subsystem converged"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 ACME subsystem converged"; fi
 
 # ============================================================================
 # 2. ACME Initial Issuance (safe, idempotent, synchronous)
@@ -292,11 +292,11 @@ acme-migrate-and-deploy: | $(run_as_root)
 		$(call acme_fix_perms,$(ACME_HOME)); \
 		echo " Clearing canonical TLS store"; \
 		rm -rf /var/lib/ssl/canonical/*; \
-		echo "🚀 Forcing full certificate redeploy"; \
+		$(VLOG) "🚀 Forcing full certificate redeploy"; \
 		"$(CERTS_DEPLOY)" renew; \
 		"$(CERTS_DEPLOY)" prepare; \
 		"$(CERTS_DEPLOY)" deploy dnsdist; \
-		echo "🟢 Migration complete"; \
+		$(VLOG) "🟢 Migration complete"; \
 	'
 
 

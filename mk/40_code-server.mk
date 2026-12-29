@@ -32,13 +32,13 @@ code-server-version-check:
 	@echo "Installed: $(CODE_SERVER_INSTALLED_VERSION)"
 	@echo "Latest:    $(CODE_SERVER_LATEST_VERSION)"
 	@if [ "$(CODE_SERVER_INSTALLED_VERSION)" = "$(CODE_SERVER_LATEST_VERSION)" ]; then \
-		echo "📝 code-server is up to date"; \
+		$(VLOG) "📝 code-server is up to date"; \
 	else \
-		echo "⬆️ Update available: $(CODE_SERVER_INSTALLED_VERSION) -> $(CODE_SERVER_LATEST_VERSION)"; \
+		$(VLOG) "⬆️ Update available: $(CODE_SERVER_INSTALLED_VERSION) -> $(CODE_SERVER_LATEST_VERSION)"; \
 	fi
 
 $(CODE_SERVER_CONFIG_DST): |  $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	@echo "📋 Rendering code-server config"
+	@$(VLOG) "📋 Rendering code-server config"
 
 	@install -d -m 0700 "$(dir $(CODE_SERVER_CONFIG_DST))"
 
@@ -74,7 +74,7 @@ $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(IN
 	rm -f "$(CODE_SERVER_SYSTEMD_OVERRIDE).new"; \
 	if [ $$rc -eq $(INSTALL_IF_CHANGED_EXIT_UNCHANGED) ]; then \
 		[ "$(VERBOSE)" -ge 1 ] && \
-			echo "📝 systemd override unchanged" || true; \
+			$(VLOG) "📝 systemd override unchanged" || true; \
 	elif [ $$rc -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
 		echo "🛠️ Updating systemd override"; \
 		systemctl daemon-reload; \
@@ -86,31 +86,31 @@ $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(IN
 code-server-install:
 	@if command -v code-server >/dev/null 2>&1; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🟢 code-server already installed"; \
+			$(VLOG) "🟢 code-server already installed"; \
 		fi; \
 	else \
-		echo "📦 Installing code-server"; \
+		$(VLOG) "📦 Installing code-server"; \
 		curl -fsSL https://code-server.dev/install.sh | sh; \
 	fi
 
 code-server-update: | $(run_as_root)
 	@if [ "$(CODE_SERVER_INSTALLED_VERSION)" = "$(CODE_SERVER_LATEST_VERSION)" ]; then \
-		echo "📝 code-server already at latest version ($(CODE_SERVER_INSTALLED_VERSION))"; \
+		$(VLOG) "📝 code-server already at latest version ($(CODE_SERVER_INSTALLED_VERSION))"; \
 	else \
-		echo "⬆️ Updating code-server to $(CODE_SERVER_LATEST_VERSION)"; \
+		$(VLOG) "⬆️ Updating code-server to $(CODE_SERVER_LATEST_VERSION)"; \
 		curl -fsSL https://code-server.dev/install.sh | sh; \
-		echo "🔄 Restarting code-server service"; \
+		$(VLOG) "🔄 Restarting code-server service"; \
 		$(run_as_root) sh -c 'systemctl daemon-reload && systemctl restart code-server@$(USER)'; \
-		echo "📝 Update complete"; \
+		$(VLOG) "📝 Update complete"; \
 	fi
 
 code-server-ensure-running: code-server-enable | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\
 	if systemctl is-active --quiet code-server@$(USER); then \
-		echo "🔄 Restarting code-server"; \
+		$(VLOG) "🔄 Restarting code-server"; \
 		systemctl restart code-server@$(USER); \
 	else \
-		echo "🚀 Starting code-server"; \
+		$(VLOG) "🚀 Starting code-server"; \
 		systemctl start code-server@$(USER); \
 	fi; \
 	sleep 1; \
@@ -126,10 +126,10 @@ code-server-ensure-running: code-server-enable | $(run_as_root)
 code-server-enable: $(CODE_SERVER_CONFIG_DST) $(CODE_SERVER_SYSTEMD_OVERRIDE) | $(run_as_root)
 	@if $(run_as_root) systemctl is-enabled --quiet code-server@$(USER) 2>/dev/null; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🟢 code-server already enabled"; \
+			$(VLOG) "🟢 code-server already enabled"; \
 		fi; \
 	else \
-		echo "🔧 Enabling code-server for user $(USER)"; \
+		$(VLOG) "🔧 Enabling code-server for user $(USER)"; \
 		$(run_as_root) systemctl enable --now code-server@$(USER); \
 	fi
 

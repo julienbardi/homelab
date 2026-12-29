@@ -28,7 +28,7 @@ enforce-groups: | $(run_as_root)
 			echo "$$groups" | grep -qw "$$g" || { \
 				echo " Adding $$u to $$g"; \
 				$(run_as_root) usermod -aG "$$g" "$$u"; \
-				echo "ℹ️ $$u must re-login to apply group membership."; \
+				$(VLOG) "ℹ️ $$u must re-login to apply group membership."; \
 			}; \
 		done; \
 	done

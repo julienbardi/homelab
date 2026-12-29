@@ -10,7 +10,7 @@ wg-up: converge-network
 wg-install-router: router-firewall-started
 wg-up-router: router-firewall-started
 wg-up: wg-up-router wg-up-nas
-		@echo "🚀 WireGuard fully converged"
+		@$(VLOG) "🚀 WireGuard fully converged"
 
 wg-down: wg-down-router wg-down-nas
 		@echo "✅ WireGuard fully stopped"
@@ -18,7 +18,7 @@ wg-down: wg-down-router wg-down-nas
 wg-restart: wg-down wg-up
 
 wg-status: $(INSTALL_PATH)/wgctl.sh
-		@$(WG_ENV) \
+	@	@$(WG_ENV) \
 				ROUTER_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh router status || true; \
 		$(WG_ENV) \
@@ -26,7 +26,7 @@ wg-status: $(INSTALL_PATH)/wgctl.sh
 				$(INSTALL_PATH)/wgctl.sh nas status || true
 
 wg-clean-out: wg-down-router wg-down-nas wg-clean-state
-		@if [ "$(VERBOSE)" -ge 1 ]; then echo " Cleaning local scripts & SSH sockets"; fi
+	@	@if [ "$(VERBOSE)" -ge 1 ]; then echo " Cleaning local scripts & SSH sockets"; fi
 		@$(WG_SUDO) rm -f "$(INSTALL_PATH)/wgctl.sh" \
 										"$(INSTALL_PATH)/wg-generate-configs.sh" \
 										"$(INSTALL_PATH)/wg-readiness-probe.sh"

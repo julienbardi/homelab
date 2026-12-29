@@ -5,7 +5,7 @@
 
 .PHONY: router-disable-asus-ca
 router-disable-asus-ca: secrets-ready
-	@$(call verbose_echo,🛡️ Disabling ASUS internal certificate generation)
+	@$(VLOG) "🛡️ Disabling ASUS internal certificate generation"
 	@$(call WITH_SECRETS, \
 		ssh "$(SSH_HOST_ROUTER)" ' \
 			set -e; \
@@ -13,12 +13,12 @@ router-disable-asus-ca: secrets-ready
 			cur_save="$$(nvram get https_crt_save 2>/dev/null || echo)"; \
 			changed=0; \
 			if [ "$$cur_gen" != "0" ]; then \
-				echo "🔧 Setting https_crt_gen=0"; \
+				$(VLOG) "🔧 Setting https_crt_gen=0"; \
 				nvram set https_crt_gen=0; \
 				changed=1; \
 			fi; \
 			if [ "$$cur_save" != "0" ]; then \
-				echo "🔧 Setting https_crt_save=0"; \
+				$(VLOG) "🔧 Setting https_crt_save=0"; \
 				nvram set https_crt_save=0; \
 				changed=1; \
 			fi; \
@@ -27,14 +27,14 @@ router-disable-asus-ca: secrets-ready
 				echo "✅ ASUS internal CA disabled"; \
 			else \
 				if [ "$(VERBOSE)" -ge 1 ]; then
-					echo "ℹ️ ASUS internal CA already converged"; \
+					$(VLOG) "ℹ️ ASUS internal CA already converged"; \
 				fi; \
 			fi \
 	')
 
 .PHONY: check-tools
 check-tools:
-	@echo "🔍 Router capability report"
+	@$(VLOG) "🔍 Router capability report"
 	@echo
 	@command -v ssh >/dev/null 2>&1 \
 		&& echo "✅ CAP_REMOTE_EXEC: enabled" \
@@ -43,19 +43,19 @@ check-tools:
 		&& echo "✅ CAP_FILE_DEPLOY: enabled" \
 		|| echo "❌ CAP_FILE_DEPLOY: unavailable"
 
-	# CAP_CONTENT_ADDRESSING: check sha256sum availability on router
+	@# CAP_CONTENT_ADDRESSING: check sha256sum availability on router
 	@ssh "$(SSH_HOST_ROUTER)" \
 		'command -v sha256sum >/dev/null 2>&1 || echo test | busybox sha256sum >/dev/null 2>&1' \
 		&& echo "✅ CAP_CONTENT_ADDRESSING: enabled" \
 		|| echo "⚠️ CAP_CONTENT_ADDRESSING: degraded"
 
-	# CAP_FIREWALL: check firewall-start presence
+	@# CAP_FIREWALL: check firewall-start presence
 	@ssh "$(SSH_HOST_ROUTER)" '[ -x /jffs/scripts/firewall-start ]' >/dev/null 2>&1 \
 		&& echo "✅ CAP_FIREWALL: enabled" \
 		|| echo "⚠️ CAP_FIREWALL: degraded"
 
 	@echo
-	@echo "ℹ️ Informational only"
+	@$(VLOG) "ℹ️ Informational only"
 
 # ------------------------------------------------------------
 # Router readiness
@@ -63,14 +63,14 @@ check-tools:
 
 .PHONY: router-ready
 router-ready: router-firewall-hardened
-	@$(call verbose_echo,🛡️ Router base services converged)
+	@$(VLOG) "🛡️ Router base services converged"
 
 .PHONY: router-prepare
 router-prepare: router-ready router-require-run-as-root router-certs-prepare
 
 .PHONY: router-dnsmasq-invariant
 router-dnsmasq-invariant:
-	@$(call verbose_echo,🔍 Checking router dnsmasq singleton invariant...)
+	@$(VLOG) "🔍 Checking router dnsmasq singleton invariant..."
 	@if ! ssh "$(SSH_HOST_ROUTER)" "/jffs/scripts/dns-watchdog.sh --invariant"; then \
 		echo "❌ ERROR: dnsmasq singleton invariant failed — aborting converge"; \
 		exit 1; \
@@ -87,7 +87,7 @@ router-converge: \
 	router-certs-deploy \
 	router-health \
 	router-health-strict
-	@echo "🚀 Router fully converged"
+	@$(VLOG) "🚀 Router fully converged"
 
 .PHONY: router-verify
 router-verify: \

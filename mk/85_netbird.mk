@@ -58,7 +58,7 @@ export NETBIRD_EXIT_TAGS := netbird,exit-node
 ###############################################################################
 .PHONY: netbird-rotate-token
 netbird-rotate-token: ensure-state-dirs
-	@echo "🔄 Token rotation requested — scheduling NetBird stack redeploy..."
+	@$(VLOG) "🔄 Token rotation requested — scheduling NetBird stack redeploy..."
 	@touch $(NETBIRD_RESTART_STAMP)
 
 ###############################################################################
@@ -86,7 +86,7 @@ render-netbird-config: enforce-groups | $(run_as_root)
 				;; \
 		esac; \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "📝 Rendering NetBird config from template..."; \
+			$(VLOG) "📝 Rendering NetBird config from template..."; \
 		tmp="$$(mktemp)"; \
 		trap 'rm -f "$$tmp"' EXIT; \
 		export NB_AUTH_SECRET="$$netbird_auth_secret"; \
@@ -109,7 +109,7 @@ deploy-netbird-compose: \
 	render-netbird-config $(NETBIRD_COMPOSE_FILE) ensure-state-dirs enforce-groups | $(run_as_root)
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
 	@$(call require_file,$(NETBIRD_CONFIG_FILE))
-	@if [ "$(VERBOSE)" -ge "1" ]; then echo "📦 Checking NetBird compose + config changes..."; fi; \
+	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "📦 Checking NetBird compose + config changes..."; fi; \
 	changed=0; rc=0; \
 	$(call install_file,$(NETBIRD_COMPOSE_FILE),$(NETBIRD_COMPOSE_SHADOW),$(USER_UID),admins,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
@@ -118,7 +118,7 @@ deploy-netbird-compose: \
 		*) exit "$$rc" ;; \
 	esac; \
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 docker-compose.yml changed — scheduling NetBird restart"; \
+		$(VLOG) "🔄 docker-compose.yml changed — scheduling NetBird restart"; \
 		touch $(NETBIRD_RESTART_STAMP); \
 	fi; \
 	\
@@ -130,7 +130,7 @@ deploy-netbird-compose: \
 		*) exit "$$rc" ;; \
 	esac; \
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 config.yaml changed — scheduling NetBird restart"; \
+		$(VLOG) "🔄 config.yaml changed — scheduling NetBird restart"; \
 		touch $(NETBIRD_RESTART_STAMP); \
 	fi
 
@@ -143,7 +143,7 @@ netbird-deploy: docker-daemon deploy-nas-caddyfile deploy-netbird-compose
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
 	@$(call require_file,$(NETBIRD_CONFIG_FILE))
 	@if [ ! -f "$(NETBIRD_RESTART_STAMP)" ]; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 NetBird already up-to-date"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 NetBird already up-to-date"; \
 	else \
 		$(call WITH_SECRETS, \
 			echo " Cleaning up any existing NetBird stack..."; \
@@ -156,7 +156,7 @@ netbird-deploy: docker-daemon deploy-nas-caddyfile deploy-netbird-compose
 			export NB_PROXY_DOMAIN="$$ddns_netbird_domain"; \
 			export NB_PROXY_TOKEN="$$netbird_proxy_token"; \
 			\
-			echo "🚀 Ensuring NetBird server is running..."; \
+			$(VLOG) "🚀 Ensuring NetBird server is running..."; \
 			$(COMPOSE_NETBIRD) up -d netbird-server; \
 			\
 			for i in $$(seq 1 30); do \
@@ -172,7 +172,7 @@ netbird-deploy: docker-daemon deploy-nas-caddyfile deploy-netbird-compose
 			}; \
 			\
 			if [ -z "$$NB_PROXY_TOKEN" ] || [ "$$NB_PROXY_TOKEN" = "null" ]; then \
-				echo "🔐 Generating proxy token in RAM..."; \
+				$(VLOG) "🔐 Generating proxy token in RAM..."; \
 				TOKEN_OUTPUT=$$(docker exec -i netbird-server /go/bin/netbird-server --config /etc/netbird/config.yaml admin token create --name proxy-token-$$(date +%s)) && \
 				export NB_PROXY_TOKEN=$$(echo "$$TOKEN_OUTPUT" | grep "Token:" | awk '{print $$2}'); \
 			fi; \
@@ -182,7 +182,7 @@ netbird-deploy: docker-daemon deploy-nas-caddyfile deploy-netbird-compose
 				exit 1; \
 			fi; \
 			\
-			echo "📦 Applying full docker compose stack with in-memory secrets..."; \
+			$(VLOG) "📦 Applying full docker compose stack with in-memory secrets..."; \
 			$(COMPOSE_NETBIRD) up -d; \
 			rm -f $(NETBIRD_RESTART_STAMP) \
 		); \
@@ -204,7 +204,7 @@ netbird-down:
 .PHONY: netbird-restart
 netbird-restart:
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
-	@echo "🔄 Restarting NetBird stack..."
+	@$(VLOG) "🔄 Restarting NetBird stack..."
 	@$(COMPOSE_NETBIRD) restart
 
 .PHONY: netbird-logs
@@ -233,10 +233,10 @@ netbird-nuke:
 netbird-upgrade: netbird-backup
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
 
-	@echo "⬇️ Pulling latest NetBird images..."
+	@$(VLOG) "⬇️ Pulling latest NetBird images..."
 	@$(COMPOSE_NETBIRD) pull
 
-	@echo "🔄 Recreating NetBird containers..."
+	@$(VLOG) "🔄 Recreating NetBird containers..."
 	@$(COMPOSE_NETBIRD) up -d --force-recreate \
 		netbird-server \
 		dashboard \
@@ -278,7 +278,7 @@ netbird-pve-enroll: | $(run_as_root)
 .PHONY: netbird-pve-exitnode
 
 netbird-pve-exitnode: | $(run_as_root)
-	@echo "ℹ️ This enables forwarding on PVE only; it does not advertise an exit node."
+	@$(VLOG) "ℹ️ This enables forwarding on PVE only; it does not advertise an exit node."
 	@$(run_as_root) sysctl \
 		net.ipv4.ip_forward=1 \
 		net.ipv6.conf.all.forwarding=1 >/dev/null
@@ -298,10 +298,10 @@ netbird-exitnode-template-verify:
 
 .PHONY: netbird-exitnode-ct-create
 netbird-exitnode-ct-create: netbird-exitnode-template-verify | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating NetBird exit-node CT $(NETBIRD_EXIT_CT)..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "📦 Creating NetBird exit-node CT $(NETBIRD_EXIT_CT)..."
 	@if $(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "ℹ️ CT $(NETBIRD_EXIT_CT) already exists"; \
+			$(VLOG) "ℹ️ CT $(NETBIRD_EXIT_CT) already exists"; \
 	else \
 		$(run_as_root) pct create $(NETBIRD_EXIT_CT) \
 			$(NETBIRD_EXIT_TEMPLATE_DIR)/$(NETBIRD_EXIT_TEMPLATE) \
@@ -319,14 +319,14 @@ netbird-exitnode-ct-create: netbird-exitnode-template-verify | $(run_as_root)
 		echo "✅ CT $(NETBIRD_EXIT_CT) created"; \
 	fi
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(NETBIRD_EXIT_CT) ready"
-	@echo "➡️ Next: make netbird-exitnode-install"
+	@$(VLOG) "➡️ Next: make netbird-exitnode-install"
 
 .PHONY: netbird-exitnode-ct-verify
 netbird-exitnode-ct-verify: | $(run_as_root)
-	@echo "🔍 Verifying NetBird exit-node CT..."
+	@$(VLOG) "🔍 Verifying NetBird exit-node CT..."
 	@$(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(NETBIRD_EXIT_CT) does not exist"; \
-		echo "💡 Fix: make netbird-exitnode-ct-create"; \
+		$(VLOG) "💡 Fix: make netbird-exitnode-ct-create"; \
 		exit 1; \
 	}
 	@echo "✅ CT $(NETBIRD_EXIT_CT) exists"
@@ -353,7 +353,7 @@ netbird-exitnode-install: netbird-exitnode-ct-verify | $(run_as_root)
 			printf "%s\n" "net.ipv4.ip_forward = 1" "net.ipv6.conf.all.forwarding = 1" > /etc/sysctl.d/99-netbird-exitnode.conf; \
 			sysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null'
 	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ NetBird client installed and forwarding enabled"
-	@echo "➡️ Next: make netbird-exitnode-enroll (interactive SSO required)"
+	@$(VLOG) "➡️ Next: make netbird-exitnode-enroll (interactive SSO required)"
 
 .PHONY: netbird-exitnode-enroll
 # Interactive: run in a terminal, not CI. Mirrors netbird-pve-enroll
@@ -396,7 +396,7 @@ netbird-exitnode-setup: \
 .PHONY: netbird-exitnode-status
 netbird-exitnode-status: netbird-exitnode-ct-verify | $(run_as_root)
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- netbird status || true
-	@echo "ℹ️ Exit-node advertisement is configured manually in the NetBird dashboard; see the enrollment hint."
+	@$(VLOG) "ℹ️ Exit-node advertisement is configured manually in the NetBird dashboard; see the enrollment hint."
 
 # Repair a live CT created with a static gw6: pct create only sets gw6
 # at creation, so an existing CT keeps the decommissioned ULA gateway
@@ -421,7 +421,7 @@ ct-strip-gw6: | $(run_as_root)
 	new_net0="name=eth0,bridge=vmbr0,ip=$$ipv4,gw=10.89.12.1,ip6=$$ipv6"; \
 	[ -n "$$hwaddr" ] && new_net0="$$new_net0,hwaddr=$$hwaddr"; \
 	[ -n "$$fw" ] && new_net0="$$new_net0,firewall=$$fw"; \
-	echo "🔧 Removing static gw6 from CT $$ct net0 (RA default route)..."; \
+	$(VLOG) "🔧 Removing static gw6 from CT $$ct net0 (RA default route)..."; \
 	$(run_as_root) pct set "$$ct" --net0 "$$new_net0"; \
 	$(run_as_root) pct reboot "$$ct"; \
 	echo "✅ CT $$ct restarted without static gw6"

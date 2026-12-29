@@ -121,7 +121,7 @@ converge-forwarding: | $(run_as_root)
 		set -- $$out; \
 		v4="$${1:-0}"; v6="$${2:-0}"; \
 		if [ "$$v4" != "1" ] || [ "$$v6" != "1" ]; then \
-			echo "🔧 Forwarding out of spec (v4:$$v4, v6:$$v6). Applying fix..."; \
+			$(VLOG) "🔧 Forwarding out of spec (v4:$$v4, v6:$$v6). Applying fix..."; \
 			echo 1 > /proc/sys/net/ipv4/ip_forward; echo 1 > /proc/sys/net/ipv6/conf/all/forwarding; \
 			out="$$(echo $$(cat /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv6/conf/all/forwarding))"; \
 			set -- $$out; \
@@ -132,45 +132,45 @@ converge-forwarding: | $(run_as_root)
 		fi'
 
 network-status: | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Kernel forwarding"
+	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Kernel forwarding"
 	@$(run_as_root) $(SYSCTL_BIN) net.ipv4.ip_forward net.ipv6.conf.all.forwarding
 	@[ "$(VERBOSE)" -lt 1 ] || echo
-	@[ "$(VERBOSE)" -lt 1 ] || echo "🔍 nftables ruleset"
+	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 nftables ruleset"
 	@$(run_as_root) sh -c '\
 		if nft list tables | grep -q "inet homelab_filter"; then \
 			nft list table inet homelab_filter; \
 		else \
 			echo "❌ nftables table inet homelab_filter does not exist"; \
-			echo "➡️ Run: sudo make nft-apply"; \
+			$(VLOG) "➡️ Run: sudo make nft-apply"; \
 		fi; \
 		if nft list tables | grep -q "ip homelab_nat"; then \
 			nft list table ip homelab_nat; \
 		else \
 			echo "❌ nftables table ip homelab_nat does not exist"; \
-			echo "➡️ Run: sudo make nft-apply"; \
+			$(VLOG) "➡️ Run: sudo make nft-apply"; \
 		fi'
 
 nft-verify: check-forwarding | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || echo "🔍 Verifying nftables applied state"
+	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Verifying nftables applied state"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		if [ ! -f "$(HOMELAB_NFT_RULESET)" ]; then \
 			echo "❌ nftables ruleset not present on disk"; \
 			echo "   converge-network only verifies firewall state"; \
 			echo "   firewall has never been applied on this host"; \
 			echo ""; \
-			echo "➡️ First-time setup required:"; \
+			$(VLOG) "➡️ First-time setup required:"; \
 			echo "   sudo make nft-apply && sudo make nft-confirm"; \
 			exit 1; \
 		fi; \
 		if [ ! -f "$(HOMELAB_NFT_HASH_FILE)" ]; then \
 			echo "❌ No recorded applied hash found: $(HOMELAB_NFT_HASH_FILE)"; \
-			echo "➡️ Firewall was never applied intentionally"; \
-			echo "➡️ Run: make nft-apply && make nft-confirm"; \
+			$(VLOG) "➡️ Firewall was never applied intentionally"; \
+			$(VLOG) "➡️ Run: make nft-apply && make nft-confirm"; \
 			exit 1; \
 		fi; \
 		if [ ! -s "$(HOMELAB_NFT_HASH_FILE)" ]; then \
 			echo "❌ Recorded nftables hash is empty"; \
-			echo "➡️ Run: make nft-apply && make nft-confirm"; \
+			$(VLOG) "➡️ Run: make nft-apply && make nft-confirm"; \
 			exit 1; \
 		fi; \
 		current="$$(sha256sum "$(HOMELAB_NFT_RULESET)" | awk "{print \$$1}")"; \
@@ -179,7 +179,7 @@ nft-verify: check-forwarding | $(run_as_root)
 			echo "❌ nftables drift detected (homelab.nft changed since last apply)"; \
 			echo "   Recorded: $$recorded"; \
 			echo "   Current:  $$current"; \
-			echo "➡️ Review and run: make nft-apply && make nft-confirm"; \
+			$(VLOG) "➡️ Review and run: make nft-apply && make nft-confirm"; \
 			exit 1; \
 		fi; \
 		[ "$(VERBOSE)" -lt 1 ] || echo "♻️ nftables ruleset matches recorded applied state"'

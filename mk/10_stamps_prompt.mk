@@ -223,10 +223,10 @@ define STAMPED_PROBE
 $(1): $(3)
 	@_STAMP_PATH="$(call STAMP_PATH_FROM_FILE,$(3))"; \
 	if $(call STAMP_FASTPATH,$$(_STAMP_PATH),$(4),$(3)); then \
-		echo "⏩ $(1) unchanged (fast-path OK)"; \
+		$(VLOG) "⏩ $(1) unchanged (fast-path OK)"; \
 		exit 0; \
 	fi; \
-	echo "🔍 Running probe $(1)..."; \
+	$(VLOG) "🔍 Running probe $(1)..."; \
 	$($(2)) || { echo "❌ $(1) failed"; exit 1; }; \
 	$(call STAMP_WRITE,$$(_STAMP_PATH),$(4),$(3)); \
 	echo "✅ $(1) complete"

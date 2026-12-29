@@ -20,7 +20,7 @@ docker-daemon: ensure-state-dirs | $(run_as_root)
 		*) exit "$$rc" ;; \
 	esac; \
 	if [ $$changed -eq 1 ]; then \
-		echo "🔄 Docker daemon configuration changed"; \
+		$(VLOG) "🔄 Docker daemon configuration changed"; \
 		$($(run_as_root)) systemctl restart docker; \
 	fi; \
 	tmp_stamp="$$(mktemp)"; \

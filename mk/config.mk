@@ -587,7 +587,7 @@ define GENERATE_AND_INSTALL_FILE
 	# fast path: content unchanged, skip IFC_v3
 	if [ "$$newhash" = "$$oldhash" ]; then \
 		rm -f "$$tmp"; \
-		echo "🟢 already up-to-date: $(2)"; \
+		$(VLOG) "🟢 already up-to-date: $(2)"; \
 		exit 0; \
 	fi; \
 	\

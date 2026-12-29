@@ -74,7 +74,7 @@ acme-install: acme-ensure-dirs | $(run_as_root)
 	\
 	if [ "$$CURRENT_VER" != "$(ACME_VERSION)" ] || [ "$$FORCE_REINSTALL" = "1" ]; then \
 		if [ "$${VERBOSE:-0}" -ge 1 ]; then \
-			echo "🔄 Installing acme.sh $(ACME_VERSION) (sudo-safe mode)..."; \
+			$(VLOG) "🔄 Installing acme.sh $(ACME_VERSION) (sudo-safe mode)..."; \
 		fi; \
 		$(call git_clone_or_fetch,$(ACME_SRC),https://github.com/acmesh-official/acme.sh.git,master); \
 		cd "$(ACME_SRC)"; \
@@ -128,7 +128,7 @@ acme-write-infomaniak-token: secrets-ready | $(run_as_root)
 		TMP="$$(mktemp)"; \
 		printf "INFOMANIAK_API_TOKEN=\"%s\"\n" "$$TOKEN" > "$$TMP"; \
 		\
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔐 Installing Infomaniak API token into $(ACME_HOME)/account.conf"; fi;\
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔐 Installing Infomaniak API token into $(ACME_HOME)/account.conf"; fi;\
 		RC=0; \
 		$(run_as_root) "$(INSTALL_FILE_IF_CHANGED)" -q \
 			"" "" "$$TMP" \

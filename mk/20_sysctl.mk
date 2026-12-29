@@ -9,7 +9,7 @@ NAS_IID_TOKEN := ::$(shell echo "$(NAS_LAN_IP6)" | sed 's/.*:://')
 
 define inspect_ipv6_identity
 { \
-	echo "🔍 Current IPv6 Identity Mapping:"; \
+	$(VLOG) "🔍 Current IPv6 Identity Mapping:"; \
 	echo "--------------------------------------------------------------------------------"; \
 	ip -6 -oneline addr show scope global | grep -v "tentative" | awk -v target="$(NAS_IID_TOKEN)" ' \
 	{ \
@@ -20,7 +20,7 @@ define inspect_ipv6_identity
 		printf "%-11s | Interface: %-6s | Addr: %s\n", status, $$2, addr; \
 	}' | sort -u; \
 	echo "--------------------------------------------------------------------------------"; \
-	echo "🔍 accept_ra status (must be 2 on $(NAS_LAN_IFACE) to survive forwarding=1):"; \
+	$(VLOG) "🔍 accept_ra status (must be 2 on $(NAS_LAN_IFACE) to survive forwarding=1):"; \
 	for iface in $(NAS_LAN_IFACE); do \
 		[ -f "/proc/sys/net/ipv6/conf/$$iface/accept_ra" ] || continue; \
 		val=$$(cat "/proc/sys/net/ipv6/conf/$$iface/accept_ra"); \
@@ -37,7 +37,7 @@ endef
 define set_ipv6_token
 { \
 	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔍 Checking IPv6 ULA address convergence ($(NAS_LAN_IP6))..."; \
+		$(VLOG) "🔍 Checking IPv6 ULA address convergence ($(NAS_LAN_IP6))..."; \
 	fi; \
 	for iface in $(NAS_LAN_IFACE); do \
 		if [ -d "/sys/class/net/$$iface" ]; then \
@@ -46,10 +46,10 @@ define set_ipv6_token
 					echo "✅ $$iface: ULA IPv6 address already converged to $(NAS_LAN_IP6)."; \
 				fi; \
 			else \
-				echo "🔄 $$iface: ULA IPv6 not found. Adding $(NAS_LAN_IP6)..."; \
+				$(VLOG) "🔄 $$iface: ULA IPv6 not found. Adding $(NAS_LAN_IP6)..."; \
 				$(run_as_root) ip -6 addr add $(NAS_LAN_IP6)/64 dev $$iface 2>/dev/null || true; \
 				echo "✨ $$iface: IPv6 address set to $(NAS_LAN_IP6)/64."; \
-				echo "ℹ️ Any ISP-delegated global IPv6 from router RA is preserved (needed for NAT66)."; \
+				$(VLOG) "ℹ️ Any ISP-delegated global IPv6 from router RA is preserved (needed for NAT66)."; \
 			fi; \
 		fi; \
 	done; \
@@ -58,7 +58,7 @@ endef
 
 define inject_ipv6_secrets
 { \
-	echo "🔐 Generating hardware-linked IPv6 secrets..."; \
+	$(VLOG) "🔐 Generating hardware-linked IPv6 secrets..."; \
 	pool=$$(openssl rand -hex 32); \
 	s1=$$(echo $$pool | cut -c1-32 | sed "s/\(..\)/\1:/g; s/:$$//"); \
 	{ \
@@ -89,10 +89,10 @@ ensure-accept-ra:
 
 install-homelab-sysctl: set-ipv6-token | $(run_as_root)
 	@set -eu; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; fi; \
 	tmpfile=$$(mktemp); \
 	envsubst < "$(SYSCTL_SRC)" > $$tmpfile; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Validating rendered sysctl..."; fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating rendered sysctl..."; fi; \
 	if ! grep -q "net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2" $$tmpfile; then \
 		echo "❌ ERROR: Rendered sysctl missing net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2"; \
 		rm -f $$tmpfile; exit 1; \
@@ -105,15 +105,15 @@ install-homelab-sysctl: set-ipv6-token | $(run_as_root)
 		rm -f $$tmpfile; \
 		exit 0; \
 	fi; \
-	echo "🔧 Installing sysctl configuration to $(SYSCTL_DST) ..."; \
+	$(VLOG) "🔧 Installing sysctl configuration to $(SYSCTL_DST) ..."; \
 	$(run_as_root) install -o $(ROOT_UID) -g $(ROOT_GID) -m 0644 $$tmpfile "$(SYSCTL_DST)"; \
 	rm -f $$tmpfile; \
-	echo "🔄 Applying sysctl configuration ..."; \
+	$(VLOG) "🔄 Applying sysctl configuration ..."; \
 	$(run_as_root) $(SYSCTL_BIN) -p "$(SYSCTL_DST)" >/dev/null; \
 	echo "✨ Convergence verified: NAS IPv6 address is $(NAS_LAN_IP6)/64 (RA-independent)";
 
 rotate-ipv6-secrets: install-homelab-sysctl | $(run_as_root)
-	@echo "🔄 Scrambling IPv6 identity (RFC 7217)..."
+	@$(VLOG) "🔄 Scrambling IPv6 identity (RFC 7217)..."
 	@set -eu; \
 	$(run_as_root) sh -e -c '\
 		sed -i "/stable_secret/d; /Homelab/d" "$(SYSCTL_DST)"; \

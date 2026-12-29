@@ -35,7 +35,7 @@ router-ensure-scripts-dir:
 
 .PHONY: router-bootstrap-primitives
 router-bootstrap-primitives: secrets-ready ensure-host-default-route
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🛡️ Bootstrapping router primitives"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Bootstrapping router primitives"; fi; \
 	\
 	# Ensure necessary directories exist for $(INSTALL_FILE_IF_CHANGED) \
 	$(SSH_ROUTER) "mkdir -p /jffs/scripts /etc/homelab"; \
@@ -82,7 +82,7 @@ router-bootstrap-primitives: secrets-ready ensure-host-default-route
 	\
 	# Step 3: fix known-hosts if missing \
 	if [ "$$REMOTE_KNOWN_HOST" = "MISSING" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🔑 Adding NAS host key to router root context"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔑 Adding NAS host key to router root context"; fi; \
 		NAS_KEY_LINES="$$(ssh-keyscan -p $(NAS_SSH_PORT) $(LAN_NAS) 2>/dev/null | grep -v '^#')" ; \
 		if [ -z "$$NAS_KEY_LINES" ]; then \
 			echo "❌ Failed to obtain NAS host key via ssh-keyscan" ; \
@@ -99,11 +99,11 @@ router-bootstrap-primitives: secrets-ready ensure-host-default-route
 	if [ "$$REMOTE_HASH_RUN_AS_ROOT" = "$$LOCAL_HASH_RUN_AS_ROOT" ] && \
 	   [ "$$REMOTE_HASH_INSTALL_CERT" = "$$LOCAL_HASH_INSTALL_CERT" ] && \
 	   [ "$$REMOTE_HASH_RESET_ROUTER" = "$$LOCAL_HASH_RESET_ROUTER" ] ; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 Bootstrap primitives already up-to-date"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Bootstrap primitives already up-to-date"; fi; \
 		exit 0 ; \
 	else \
 		# Step 5: slow path — stream all three \
-		echo "📝 Updating bootstrap primitives on router (content drift detected)" ; \
+		$(VLOG) "📝 Updating bootstrap primitives on router (content drift detected)" ; \
 		\
 		cat "$(REPO_ROOT)/router/jffs/scripts/run-as-root.sh" | \
 		$(SSH_ROUTER) "\
@@ -131,7 +131,7 @@ router-bootstrap-primitives: secrets-ready ensure-host-default-route
 
 .PHONY: router-nas-ssh-key
 router-nas-ssh-key: router-ssh-check
-	@echo "🔑 Ensuring persistent Router→NAS SSH key"; \
+	@$(VLOG) "🔑 Ensuring persistent Router→NAS SSH key"; \
 	$(SSH_ROUTER) '\
 		set -e; \
 		mkdir -p /jffs/.ssh; \
@@ -171,7 +171,7 @@ router-bootstrap: \
 
 .PHONY: ensure-router-ula
 ensure-router-ula: ensure-state-dirs secrets-ready router-bootstrap-primitives | $(INSTALL_FILES_IF_CHANGED) $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔧 Ensuring router ULA ($(ROUTER_ULA_VALUE))"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔧 Ensuring router ULA ($(ROUTER_ULA_VALUE))"; fi; \
 	$(call TMPFILE_BLOCK,"$(TMP_ROUTER_ULA)", \
 		$(call WITH_SECRETS, sh -c '\
 			TMPFILE="$(TMP_ROUTER_ULA)"; \
@@ -192,7 +192,7 @@ ROUTER_SCRIPT_FILES := $(wildcard $(REPO_ROOT)/router/jffs/scripts/* | sort -u)
 
 .PHONY: router-install-%
 router-install-%: | router-bootstrap-primitives
-		@src="$(REPO_ROOT)/router/jffs/scripts/$*"; \
+	@	@src="$(REPO_ROOT)/router/jffs/scripts/$*"; \
 		if [ ! -f "$$src" ]; then \
 			echo "⚠️ Skipping $* — source $$src not found"; \
 		else \
@@ -212,7 +212,7 @@ router-install-%: | router-bootstrap-primitives
 # 2026-12-27: ULA missing for hours, no heal cron present).
 router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 	| repo-preflight ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Installing scripts on router"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Installing scripts on router"; fi; \
 	set -e; \
 	set --; \
 	for f in $(ROUTER_SCRIPT_FILES); do \
@@ -228,20 +228,20 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 	rc=0; \
 	$(INSTALL_FILES_IF_CHANGED) CHANGED "$$@" || rc=$$?; \
 	if [ "$$rc" -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
-		echo "📝 Router scripts updated"; \
+		$(VLOG) "📝 Router scripts updated"; \
 	elif [ "$$rc" -eq $(INSTALL_IF_CHANGED_EXIT_UNCHANGED) ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 Router scripts already up-to-date"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Router scripts already up-to-date"; fi; \
 	else \
 		echo "❌ Router scripts could not be installed (rc=$$rc)"; \
 		exit $$rc; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 All router scripts processed"; fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 All router scripts processed"; fi; \
 	\
 	# --- Apply: enforce invariants and run the hooks on the router ---
 	# Inlined (not a prerequisite): must run after the push above, and
 	# a nested make would re-parse every makefile. Keep in sync with
 	# the standalone router-scripts-invariants target below.
-	echo "🛡️ Enforcing /jffs/scripts invariants + WAN bootstrap if IPv4 route missing"; \
+	$(VLOG) "🛡️ Enforcing /jffs/scripts invariants + WAN bootstrap if IPv4 route missing"; \
 	$(SSH_ROUTER) '\
 		set -e; \
 		\
@@ -291,7 +291,7 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 			/jffs/scripts/services-start || true; \
 		fi; \
 	'; \
-	echo "🟢 /jffs/scripts invariants enforced and applied"
+	$(VLOG) "🟢 /jffs/scripts invariants enforced and applied"
 
 .PHONY: router-scripts-invariants
 # Standalone entry point: pushes scripts, then applies them (the

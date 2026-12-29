@@ -41,12 +41,12 @@ LMSTUDIO_QUIET := $(if $(filter 1,$(VERBOSE)),,--quiet)
 .PHONY: lmstudio-windows-check lmstudio-windows-verify-live lmstudio-config lmstudio-apply
 
 lmstudio-windows-check:
-	python3 $(LMSTUDIO_WINDOWS_SCRIPT) \
+	@python3 $(LMSTUDIO_WINDOWS_SCRIPT) \
 		--descriptor $(LMSTUDIO_WINDOWS_DESCRIPTOR) \
 		--vscode-config $(LMSTUDIO_WINDOWS_VSCODE_CONFIG) \
 		--check $(LMSTUDIO_QUIET)
 	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
-		echo "ℹ️ Windows host (10.89.12.50) — run locally, in order:"; \
+		$(VLOG) "ℹ️ Windows host (10.89.12.50) — run locally, in order:"; \
 		echo "  1. Confirm Flash Attention is set to Auto in the LM Studio UI."; \
 		echo "  2. lms load --help"; \
 		echo "  3. .\\tools\\lmstudio\\load-muse-glimmer.ps1 -EstimateOnly"; \
@@ -60,7 +60,7 @@ lmstudio-windows-verify-live:
 		--verify-live $(LMSTUDIO_QUIET))
 
 lmstudio-config:
-	python3 $(LMSTUDIO_WINDOWS_SCRIPT) \
+	@python3 $(LMSTUDIO_WINDOWS_SCRIPT) \
 		--descriptor $(LMSTUDIO_WINDOWS_DESCRIPTOR) \
 		--vscode-config $(LMSTUDIO_WINDOWS_VSCODE_CONFIG) \
 		--check $(LMSTUDIO_QUIET)

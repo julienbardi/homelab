@@ -125,17 +125,17 @@ sops-init:
 		echo "format: yaml"; \
 	} > "$$tmp"; \
 	if ! cmp --silent "$$tmp" "$(REPO_ROOT)/.sops.yaml" 2>/dev/null; then \
-		echo "⚙️ Updating $(REPO_ROOT)/.sops.yaml"; \
+		$(VLOG) "⚙️ Updating $(REPO_ROOT)/.sops.yaml"; \
 		mv "$$tmp" "$(REPO_ROOT)/.sops.yaml"; \
 	else \
-		[ "$(VERBOSE)" -lt 1 ] || echo "🟢 $(REPO_ROOT)/.sops.yaml already up-to-date"; \
+		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🟢 $(REPO_ROOT)/.sops.yaml already up-to-date"; \
 		rm "$$tmp"; \
 	fi
 
 .PHONY: secrets-status
 secrets-status:
 	@set -euo pipefail; \
-	echo "🔍 Secrets subsystem status"; \
+	$(VLOG) "🔍 Secrets subsystem status"; \
 	echo "  USER: $$(id -un)"; \
 	echo "  FILE: $(SECRETS_FILE)"; \
 	echo "  BASE: $(HOMELAB_RUNTIME_USER)/secrets"; \
@@ -166,44 +166,44 @@ secrets-dump:
 	@set -euo pipefail; \
 	if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "❌ Secrets file not found: $(SECRETS_FILE)"; \
-		echo "➡️ To restore secrets:"; \
+		$(VLOG) "➡️ To restore secrets:"; \
 		echo "   1. Retrieve the encrypted backup attachment from your KeePass secure database."; \
 		echo "   2. Save it locally to: $(SECRETS_FILE)"; \
 		echo "   3. Decrypt or edit using: sops $(SECRETS_FILE)"; \
 		exit 1; \
 	fi; \
 	echo "⚠️  WARNING: You are about to display plaintext secrets on the terminal!"; \
-	echo "🔐 Dumping full decrypted secrets (including comments for password manager):"; \
+	$(VLOG) "🔐 Dumping full decrypted secrets (including comments for password manager):"; \
 	echo "--------------------------------------------------------------------------------"; \
 	$(SOPS_BIN) -d "$(SECRETS_FILE)"; \
 	echo "--------------------------------------------------------------------------------"; \
-	echo "💡 Tip: Run 'clear' now to wipe your terminal history of sensitive values."
+	$(VLOG) "💡 Tip: Run 'clear' now to wipe your terminal history of sensitive values."
 
 .PHONY: secrets-export
 secrets-export:
 	@set -euo pipefail; \
 	if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "❌ Secrets file not found: $(SECRETS_FILE)"; \
-		echo "➡️ To restore secrets:"; \
+		$(VLOG) "➡️ To restore secrets:"; \
 		echo "   1. Retrieve the encrypted backup attachment from your KeePass secure database."; \
 		echo "   2. Save it locally to: $(SECRETS_FILE)"; \
 		echo "   3. Decrypt or edit using: sops $(SECRETS_FILE)"; \
 		exit 1; \
 	fi; \
 	echo "⚠️  WARNING: Exporting plaintext secrets to standard output!"; \
-	echo "🔐 Exporting decrypted secrets as environment variables:"; \
+	$(VLOG) "🔐 Exporting decrypted secrets as environment variables:"; \
 	$(SOPS_BIN) -d "$(SECRETS_FILE)" \
 		| $(YQ) -r '.. | select(tag == "!!str" or tag == "!!int" or tag == "!!bool") | (path | join("_")) + "=" + .'; \
-	echo "💡 Tip: Run 'clear' now to wipe your terminal history of sensitive values."
+	$(VLOG) "💡 Tip: Run 'clear' now to wipe your terminal history of sensitive values."
 
 .PHONY: secrets-verify
 secrets-verify: $(YQ_STAMP)
-	@echo "🔍 Verifying secrets integrity"
+	@$(VLOG) "🔍 Verifying secrets integrity"
 
 	@echo "  • Checking encrypted file exists..."
 	@if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "❌ Missing: $(SECRETS_FILE)"; \
-		echo "➡️ To initialize a new encrypted secrets file:"; \
+		$(VLOG) "➡️ To initialize a new encrypted secrets file:"; \
 		echo "   SOPS_AGE_KEY_FILE=$(SOPS_AGE_KEY_FILE) $(SOPS_BIN) $(SECRETS_FILE)"; \
 		exit 1; \
 	fi
@@ -227,7 +227,7 @@ secrets-verify: $(YQ_STAMP)
 		| grep -Fq "$(SOPS_AGE_PUBKEY_EXPECTED)" \
 		|| { echo "❌ Secrets not encrypted with expected Age key"; exit 1; }
 
-	@echo "🟢 Secrets OK — decryptable, structurally valid, correct identity"
+	@$(VLOG) "🟢 Secrets OK — decryptable, structurally valid, correct identity"
 
 .PHONY: secrets-edit
 secrets-edit:
@@ -256,7 +256,7 @@ secrets-edit:
 		done; \
 		echo $$now > "$$lock_ts"; \
 		trap 'rm -rf "$$lock_dir" 2>/dev/null || true' EXIT; \
-		echo "📝 Editing encrypted secrets with SOPS ($(SECRETS_FILE))"; \
+		$(VLOG) "📝 Editing encrypted secrets with SOPS ($(SECRETS_FILE))"; \
 		status=0; \
 		secrets_ed="$$([ -n "$${SOPS_EDITOR:-}" ] && printf '%s' "$$SOPS_EDITOR" || ([ -n "$${VISUAL:-}" ] && printf '%s' "$$VISUAL" || echo vi))"; \
 		EDITOR="$$secrets_ed" VISUAL="$$secrets_ed" SOPS_EDITOR="$$secrets_ed" \
@@ -274,24 +274,24 @@ secrets-edit:
 secrets-ready: $(STAMP_SOPS) install-pkg-age
 	@if [ ! -f "$(SECRETS_FILE)" ]; then \
 		echo "Error: cannot operate on non-existent file \"$(SECRETS_FILE)\""; \
-		echo "➡️ Initialize or restore your encrypted secrets file at $(SECRETS_FILE)"; \
+		$(VLOG) "➡️ Initialize or restore your encrypted secrets file at $(SECRETS_FILE)"; \
 		exit 1; \
 	fi; \
 	if ! $(SOPS_BIN) -d "$(SECRETS_FILE)" >/dev/null; then \
 		echo "❌ Failed to decrypt $(SECRETS_FILE)"; \
 		exit 1; \
 	fi; \
-	[ "$(VERBOSE)" -lt 1 ] || echo "🟢 Secrets OK"
+	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🟢 Secrets OK"
 
 .PHONY: secrets-init
 secrets-init:
 	@set -euo pipefail; \
-	echo "🔐 Initializing fresh encrypted secrets file: $(SECRETS_FILE)"; \
+	$(VLOG) "🔐 Initializing fresh encrypted secrets file: $(SECRETS_FILE)"; \
 	if [ -f "$(SECRETS_FILE)" ]; then \
 		echo "⚠️ $(SECRETS_FILE) already exists — refusing to overwrite"; \
 		exit 1; \
 	fi; \
-	echo "⚙️ Creating empty secrets structure"; \
+	$(VLOG) "⚙️ Creating empty secrets structure"; \
 	printf "%s\n" \
 		"infomaniak_api_token: \"\"" \
 		"ddns_username: \"\"" \
@@ -299,12 +299,12 @@ secrets-init:
 		"ddns_topdomain: \"\"" \
 		"router_addr: \"$(ROUTER_ADDR)\"" \
 		> "$(SECRETS_FILE).tmp"; \
-	echo "🔐 Encrypting with SOPS (Age key: $(SOPS_AGE_PUBKEY))"; \
+	$(VLOG) "🔐 Encrypting with SOPS (Age key: $(SOPS_AGE_PUBKEY))"; \
 	TMPDIR="$(SECRETS_TMP_DIR)" \
 		$(SOPS_BIN) --encrypt --age "$(SOPS_AGE_PUBKEY)" \
 		"$(SECRETS_FILE).tmp" > "$(SECRETS_FILE)"; \
 	rm -f "$(SECRETS_FILE).tmp"; \
-	echo "🟢 secrets.enc.yaml created and encrypted"
+	$(VLOG) "🟢 secrets.enc.yaml created and encrypted"
 
 .PHONY: fix-age-key-perms
 fix-age-key-perms: | $(run_as_root)
@@ -322,7 +322,7 @@ fix-age-key-perms: | $(run_as_root)
 .PHONY: check-age-key
 # Read-only: reports permission drift and fails; fix via fix-age-key-perms.
 check-age-key: | $(run_as_root)
-	@echo "🔍 Checking system AGE key ($(SOPS_AGE_KEY_FILE))"
+	@$(VLOG) "🔍 Checking system AGE key ($(SOPS_AGE_KEY_FILE))"
 
 	@$(run_as_root) sh -eu -c '\
 		key="$(SOPS_AGE_KEY_FILE)"; \
@@ -365,7 +365,7 @@ check-age-key: | $(run_as_root)
 		if [ -f "$(REVOKED_PUBKEYS)" ] && grep -qE "^$${fp}([[:space:]]|$$)" "$(REVOKED_PUBKEYS)"; then \
 			echo "❌ AGE key fingerprint $$fp is on the revocation list ($(REVOKED_PUBKEYS))"; exit 1; fi; \
 		ts="$$( $(run_as_root) stat -c '%y' "$(SOPS_AGE_KEY_FILE)" )"; \
-		echo "🟢 AGE key OK — ts=$$ts pub=$$pub user=$(USER)"; \
+		$(VLOG) "🟢 AGE key OK — ts=$$ts pub=$$pub user=$(USER)"; \
 	}
 
 # Ensure per-user runtime secrets workspace exists (RAM-only, managed by systemd)
@@ -388,11 +388,11 @@ ddns-runtime: \
 	$(INSTALL_PATH)/homelab-render-ddns-runtime.sh \
 	$(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@FORCE_RENDER=1 $(run_as_root) "$(INSTALL_PATH)/homelab-render-ddns-runtime.sh"
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔐 DDNS runtime file rendered at $(DDNS_RUNTIME_FILE)"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔐 DDNS runtime file rendered at $(DDNS_RUNTIME_FILE)"; fi
 
 .PHONY: test-infomaniak-token
 test-infomaniak-token: $(STAMP_SOPS)
-	@$(call WITH_SECRETS, if [ -n "$${infomaniak_api_token:-}" ]; then echo "🟢 infomaniak_api_token present (length $${#infomaniak_api_token})"; else echo "❌ infomaniak_api_token missing"; exit 1; fi)
+	@$(call WITH_SECRETS, if [ -n "$${infomaniak_api_token:-}" ]; then $(VLOG) "🟢 infomaniak_api_token present (length $${#infomaniak_api_token})"; else echo "❌ infomaniak_api_token missing"; exit 1; fi)
 
 .PHONY: test-infomaniak-dns-api
 test-infomaniak-dns-api: $(STAMP_SOPS)
@@ -420,12 +420,12 @@ test-infomaniak-txt-dryrun: $(STAMP_SOPS)
 			"https://api.infomaniak.com/2/zones/$$domain/records"); \
 		echo "$$resp" | grep -q '"id"' || { echo "❌ TXT create failed"; echo "$$resp"; exit 1; }; \
 		rec_id=$$(echo "$$resp" | sed -n 's/.*\"id\":[ ]*\([0-9]*\).*/\1/p'); \
-		echo "🟢 Created TXT record id=$$rec_id"; \
+		$(VLOG) "🟢 Created TXT record id=$$rec_id"; \
 		echo "🟦 Deleting TXT id=$$rec_id"; \
 		curl -s -X DELETE \
 			-H "Authorization: Bearer $$infomaniak_api_token" \
 			"https://api.infomaniak.com/2/zones/$$domain/records/$$rec_id" >/dev/null; \
-		echo "🟢 Deleted TXT record"; \
+		$(VLOG) "🟢 Deleted TXT record"; \
 	)
 
 .PHONY: compute-stamp-salt
@@ -446,4 +446,4 @@ compute-stamp-salt: check-age-key secrets-runtime-init $(INSTALL_FILE_IF_CHANGED
 			exit "$$rc"; \
 		fi; \
 	}
-	@echo "🔐 STAMP_SALT computed and stored in $(HOMELAB_RUNTIME_USER)/stamp_salt.env"
+	@$(VLOG) "🔐 STAMP_SALT computed and stored in $(HOMELAB_RUNTIME_USER)/stamp_salt.env"

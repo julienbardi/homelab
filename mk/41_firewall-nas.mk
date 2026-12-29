@@ -94,12 +94,12 @@ nft-sync: $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 nft-apply: install-nft-apply nft-sync
 	@$(run_as_root) sh -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🔧 Applying nftables ruleset"; \
+			$(VLOG) "🔧 Applying nftables ruleset"; \
 		fi; \
 		$(INSTALL_PATH)/homelab-nft-apply.sh >/dev/null 2>&1 || true; \
 		sha256sum "$(HOMELAB_NFT_RULESET)" | awk "{print \$$1}" > "$(HOMELAB_NFT_HASH_FILE)"; \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "📋 Recorded nftables ruleset hash"; \
+			$(VLOG) "📋 Recorded nftables ruleset hash"; \
 		fi; \
 	'
 
@@ -115,7 +115,7 @@ nft-confirm: | $(run_as_root)
 nft-install: install-nft-apply | $(run_as_root)
 	@$(run_as_root) sh -c '\
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "🛡️ Installing homelab nftables firewall"; \
+			$(VLOG) "🛡️ Installing homelab nftables firewall"; \
 		fi; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 $(REPO_ROOT)/scripts/homelab-nft-confirm.sh $(INSTALL_PATH)/homelab-nft-confirm.sh; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 $(REPO_ROOT)/scripts/homelab-nft-rollback.sh $(INSTALL_PATH)/homelab-nft-rollback.sh; \

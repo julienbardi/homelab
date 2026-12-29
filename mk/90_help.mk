@@ -31,8 +31,8 @@ help-docs-install: install-all | $(run_as_root)
 .PHONY: help-render
 help-render:
 	@if [ "$(VERBOSE)" -ne 0 ]; then \
-		echo "ℹ️  Pretty Markdown rendering is optional."; \
-		echo "ℹ️  Install 'mdr', 'glow', or 'mdcat' for nicer output."; \
+		$(VLOG) "ℹ️  Pretty Markdown rendering is optional."; \
+		$(VLOG) "ℹ️  Install 'mdr', 'glow', or 'mdcat' for nicer output."; \
 	fi
 	@if [ ! -f "$(DOCS_DIR)/help.md" ]; then \
 		echo "❌ Help file missing at $(DOCS_DIR)/help.md. Run 'make help-docs-install' first."; \

@@ -69,10 +69,10 @@ $(INSTALL_PATH)/common.sh: $(COMMON_SRC) homelab-env | $(BOOTSTRAP_CORE)
 .PHONY: install-all uninstall-all assert-sanity
 
 install-all: assert-sanity $(BOOTSTRAP_FILES) $(OTHER_SBIN_FILES) $(BIN_FILES) install-router-prefix-watchdog $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📦 Homelab bootstrap complete."; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "📦 Homelab bootstrap complete."; fi
 
 uninstall-all: | $(run_as_root)
-	@echo "🗑️  Uninstalling all homelab scripts..."
+	@$(VLOG) "🗑️  Uninstalling all homelab scripts..."
 	-@$(run_as_root) rm -f $(BIN_FILES) $(OTHER_SBIN_FILES) $(BOOTSTRAP_FILES) || true
 
 
@@ -104,6 +104,6 @@ assert-scripts-layout:
 		echo "❌ Layout Violation: Unexpected executable scripts found:"; \
 		echo "$$bad" | sed 's/^/   - /'; \
 		echo ""; \
-		echo "➡️ Scripts must be organized into functional subdirectories."; \
+		$(VLOG) "➡️ Scripts must be organized into functional subdirectories."; \
 		exit 1; \
 	fi

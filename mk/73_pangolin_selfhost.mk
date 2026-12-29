@@ -14,22 +14,22 @@ PANGOLIN_SELF_SERVICE_SRC := $(REPO_ROOT)/config/systemd/pangolin-site-agent-sel
 .PHONY: pangolin-selfhost-install pangolin-selfhost-enable pangolin-selfhost-status pangolin-selfhost-health
 
 pangolin-selfhost-install: | $(run_as_root)
-	@echo "📦 Installing *self-hosted* Pangolin Site Agent..."
+	@$(VLOG) "📦 Installing *self-hosted* Pangolin Site Agent..."
 	@$(run_as_root) sh -c 'mkdir -p $(PANGOLIN_SELF_DIR) && chmod 700 $(PANGOLIN_SELF_DIR)'
 
 	@if [ ! -f $(PANGOLIN_SELF_SECRET) ]; then \
 		echo "❌ Missing self-hosted Pangolin site-secret"; \
-		echo "➡️ Create it at $(PANGOLIN_SELF_SECRET) (from your self-hosted UI)"; \
+		$(VLOG) "➡️ Create it at $(PANGOLIN_SELF_SECRET) (from your self-hosted UI)"; \
 		exit 1; \
 	fi
 
-	@echo "⬇️  Installing Pangolin Site Agent binary (self-hosted)..."
+	@$(VLOG) "⬇️  Installing Pangolin Site Agent binary (self-hosted)..."
 	@$(run_as_root) $(INSTALL_URL_FILE_IF_CHANGED) \
 		"$(PANGOLIN_SELF_URL)" \
 		"$(PANGOLIN_SELF_BIN)" \
 		"root" "root" "0755"
 
-	@echo "⚙️ Installing systemd service (self-hosted)..."
+	@$(VLOG) "⚙️ Installing systemd service (self-hosted)..."
 	@$(run_as_root) $(INSTALL_FILES_IF_CHANGED) \
 		"$(PANGOLIN_SELF_SERVICE_SRC)" \
 		"$(PANGOLIN_SELF_SERVICE)" \
@@ -39,7 +39,7 @@ pangolin-selfhost-install: | $(run_as_root)
 	@echo "✅ Self-hosted Pangolin install complete"
 
 pangolin-selfhost-enable: pangolin-selfhost-install | $(run_as_root)
-	@echo "🚀 Enabling self-hosted Pangolin Site Agent..."
+	@$(VLOG) "🚀 Enabling self-hosted Pangolin Site Agent..."
 	@$(run_as_root) systemctl enable --now pangolin-site-agent-selfhost.service
 	@$(run_as_root) systemctl is-active --quiet pangolin-site-agent-selfhost.service && \
 		echo "   ✅ Agent active" || echo "   ❌ Agent not running"
@@ -48,7 +48,7 @@ pangolin-selfhost-status: | $(run_as_root)
 	@$(run_as_root) systemctl status pangolin-site-agent-selfhost.service --no-pager || true
 
 pangolin-selfhost-health: | $(run_as_root)
-	@echo "🔍 Self-hosted Pangolin Agent Health"
+	@$(VLOG) "🔍 Self-hosted Pangolin Agent Health"
 	@if $(run_as_root) systemctl is-active --quiet pangolin-site-agent-selfhost.service; then \
 		echo "   ✅ Service active"; \
 	else \

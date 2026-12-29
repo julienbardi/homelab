@@ -122,7 +122,7 @@ define dnsdist_render_and_install_config
 		"$(ROOT_UID)" "$(ROOT_GID)" "0644" || rc=$$?; \
 	$(run_as_root) rm -f "$$tmp"; \
 	if [ "$$rc" -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
-		echo "🔄 dnsdist.conf updated (from template), restarting dnsdist..."; \
+		$(VLOG) "🔄 dnsdist.conf updated (from template), restarting dnsdist..."; \
 		$(DNSDIST_RESTART_CMD); \
 	fi
 endef
@@ -139,7 +139,7 @@ define dnsdist_install_dropin
 		"$(ROOT_UID)" "$(ROOT_GID)" "0644" || rc=$$?; \
 	if [ "$$rc" -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
 		$(systemctl_daemon_reload); \
-		echo "🔄 Updated $(2), restarting dnsdist..."; \
+		$(VLOG) "🔄 Updated $(2), restarting dnsdist..."; \
 		$(DNSDIST_RESTART_CMD); \
 	fi
 endef
@@ -206,7 +206,7 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 				echo "🔁 canonical store unchanged; skipping deploy"; \
 			fi; \
 		else \
-			echo "📦 canonical unchanged but dnsdist certs missing; forcing deploy"; \
+			$(VLOG) "📦 canonical unchanged but dnsdist certs missing; forcing deploy"; \
 			$(run_as_root) sh -c "exec 9>/var/lock/homelab-deploy.lock; flock -x 9; SSL_CANONICAL_DIR=\"$(SSL_CANONICAL_DIR)\" $(CERTS_DEPLOY) deploy dnsdist"; \
 			tmp=$$($(run_as_root) mktemp -p /run homelab.dnsdist.tmp.XXXXXX); \
 			$(run_as_root) sh -c 'printf "%s\n" "$$1" > "$$2"' sh "$$sum" "$$tmp"; \
@@ -217,7 +217,7 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 		fi; \
 	else \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "📦 Deploying certificates to dnsdist"; \
+			$(VLOG) "📦 Deploying certificates to dnsdist"; \
 		fi; \
 		$(run_as_root) sh -c "exec 9>/var/lock/homelab-deploy.lock; flock -x 9; SSL_CANONICAL_DIR=\"$(SSL_CANONICAL_DIR)\" $(CERTS_DEPLOY) deploy dnsdist"; \
 		tmp=$$($(run_as_root) mktemp -p /run homelab.dnsdist.tmp.XXXXXX); \
@@ -233,13 +233,13 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 # (dnsdist-config / dnsdist-enable), not a validation prerequisite.
 dnsdist-validate: | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔍 Validating dnsdist configuration"; \
+		$(VLOG) "🔍 Validating dnsdist configuration"; \
 	fi
 	@$(run_as_root) $(DNSDIST_BIN) --check-config
 
 dnsdist-enable: deploy-dnsdist-certs
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "⚙️  Enabling dnsdist service"; \
+		$(VLOG) "⚙️  Enabling dnsdist service"; \
 	fi
 	@$(run_as_root) systemctl enable $(DNSDIST_UNIT)
 
@@ -293,7 +293,7 @@ dnsdist-converge: install-kdig dnsdist-enable assert-dnsdist-running check-dnsdi
 # Master umbrella depends on the final verification and setup leaves
 dnsdist: dnsdist-converge
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🚀 dnsdist DoH frontend ready"; \
+		$(VLOG) "🚀 dnsdist DoH frontend ready"; \
 	fi
 
 ci-doh-check:
@@ -337,7 +337,7 @@ assert-dnsdist-running: check-dnsdist-systemd check-dnsdist-doh-listener dnsdist
 	fi
 
 dnsdist-pre-reboot-check: | $(run_as_root)
-	@echo "🔍 Validating dnsdist before reboot"
+	@$(VLOG) "🔍 Validating dnsdist before reboot"
 	@$(run_as_root) $(DNSDIST_BIN) --check-config
 	@$(run_as_root) ss -lnt | grep -q ":$(DOH_PORT)" \
 		|| { echo "❌ dnsdist not listening on :$(DOH_PORT)"; exit 1; }
@@ -347,7 +347,7 @@ dnsdist-pre-reboot-check: | $(run_as_root)
 # install-all); this target only executes it, never installs it.
 check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh | $(run_as_root)
 	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔍 Checking dnsdist listeners"; \
+		$(VLOG) "🔍 Checking dnsdist listeners"; \
 	fi
 	@$(run_as_root) $(INSTALL_PATH)/dnsdist-validate-listeners.sh
 
@@ -365,12 +365,12 @@ install-pkg-dnsdist: ensure-state-dirs | $(run_as_root)
 		_S_VER="$$(grep '^version=' "$(STAMP_DNSDIST)" 2>/dev/null | cut -d= -f2- || echo "")"; \
 		if [ -n "$$_INST_VER" ] && [ "$$_S_VER" = "$$_INST_VER" ]; then \
 			if [ "$(VERBOSE)" -ge 1 ]; then \
-				echo "⏩ dnsdist unchanged (fast-path OK)"; \
+				$(VLOG) "⏩ dnsdist unchanged (fast-path OK)"; \
 			fi; \
 			exit 0; \
 		fi; \
 	fi; \
-	echo "📦 Installing dnsdist package..."; \
+	$(VLOG) "📦 Installing dnsdist package..."; \
 	$(run_as_root) env DEBIAN_FRONTEND=noninteractive \
 		apt-get -o Dpkg::Options::="--force-confdef" \
 				-o Dpkg::Options::="--force-confold" \
@@ -393,7 +393,7 @@ remove-pkg-dnsdist: | $(run_as_root)
 		apt-get autoremove -y >/dev/null 2>&1 || true; \
 		rm -f "$(STAMP_DNSDIST)"; \
 	'; \
-	echo "🗑️ dnsdist removed"
+	$(VLOG) "🗑️ dnsdist removed"
 
 verify-pkg-dnsdist:
 	@if ! dpkg -s dnsdist >/dev/null 2>&1; then \

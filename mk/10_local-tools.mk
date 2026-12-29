@@ -108,7 +108,7 @@ install-node24: | $(run_as_root)
 		fi; \
 		exit 0; \
 	fi; \
-	echo "📦 Installing Node.js 24..."; \
+	$(VLOG) "📦 Installing Node.js 24..."; \
 	$(run_as_root) sh -c 'set -eu; curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y nodejs'; \
 	NEW_VER="$$(node --version 2>/dev/null || echo missing)"; \
 	echo "✅ Node.js installed: $$NEW_VER ($$(command -v node))"

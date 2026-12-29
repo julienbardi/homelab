@@ -63,7 +63,7 @@ verify-pmxcfs: | $(run_as_root)
 .PHONY: doctor-gh
 
 doctor-gh:
-	@echo "🔍 Checking GitHub CLI..."
+	@$(VLOG) "🔍 Checking GitHub CLI..."
 	@if ! command -v gh >/dev/null 2>&1; then \
 		echo "❌ GitHub CLI (gh) is not installed"; \
 		echo ""; \

@@ -376,6 +376,10 @@ iSCSI:
   non-numeric values fail fast at parse time (`make VERBOSE=abc …` exits 2).
   Gates use only `-ge 1` / `-lt 1`; enforced by `make check-verbose`
   (part of `lint-ci`).
+- **Progress echoes use `$(VLOG)`**: decided once at parse time — `echo`
+  when `VERBOSE=1`, the POSIX no-op `:` when `VERBOSE=0`. Recipes write
+  `$(VLOG) "msg"` instead of runtime `[ "$(VERBOSE)" -ge 1 ]` tests.
+  Verdict echoes (`✅`/`❌`/`⚠️`) stay plain `echo` and always print.
 - **Router targets** split deploy vs execute; aggregates compose explicitly.
 - **State is intent-driven** from TSV input; validation never mutates deployed state.
 - **Scripts are never executed from the repository** — installed first, run from `/usr/local`.

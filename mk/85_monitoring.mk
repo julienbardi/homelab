@@ -56,7 +56,7 @@ prometheus-dirs: | $(run_as_root)
 # Entrypoints
 # --------------------------------------------------------------------
 monitoring: prometheus
-	@echo "📊 Monitoring stack ready"
+	@$(VLOG) "📊 Monitoring stack ready"
 
 prometheus: \
 	prometheus-install \
@@ -66,8 +66,8 @@ prometheus: \
 	prometheus-enable \
 	prometheus-restart | $(run_as_root)
 	@if $(run_as_root) systemctl is-active --quiet $(PROMETHEUS_SERVICE); then \
-		echo "📊 Prometheus UI reachable at: http://$(PROMETHEUS_ADDR)"; \
-		echo "🚀 Prometheus observability ready"; \
+		$(VLOG) "📊 Prometheus UI reachable at: http://$(PROMETHEUS_ADDR)"; \
+		$(VLOG) "🚀 Prometheus observability ready"; \
 	else \
 		echo "❌ Prometheus failed to start"; \
 		exit 1; \
@@ -78,7 +78,7 @@ prometheus: \
 # --------------------------------------------------------------------
 prometheus-install: | ensure-host-default-route $(run_as_root)
 	@if ! command -v prometheus >/dev/null 2>&1; then \
-		echo "📦 Installing Prometheus via package toolchain..."; \
+		$(VLOG) "📦 Installing Prometheus via package toolchain..."; \
 		$(call apt_update_if_needed); \
 		$(run_as_root) env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends prometheus; \
 	  fi
@@ -100,11 +100,11 @@ $(PROMETHEUS_UNIT_SHADOW): \
 	OLD_HASH=$$(sha256sum "$(PROMETHEUS_UNIT_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$$tmp" | awk '{print $$1}'); \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "🔍 Validating Prometheus systemd unit structure"; \
+		$(VLOG) "🔍 Validating Prometheus systemd unit structure"; \
 		if command -v systemd-analyze >/dev/null 2>&1; then \
 			systemd-analyze verify "$$tmp" 2>&1 | grep -v "index_serv.service" || true; \
 		fi; \
-		echo "🔧 Syncing Prometheus systemd unit asset"; \
+		$(VLOG) "🔧 Syncing Prometheus systemd unit asset"; \
 		$(call install_file,$$tmp,$(PROMETHEUS_UNIT_DST),$(ROOT_UID),$(ROOT_GID),0644); \
 		$(run_as_root) touch "$(PROMETHEUS_UNIT_CHANGED_STAMP)"; \
 	fi; \
@@ -121,13 +121,13 @@ $(PROMETHEUS_CONFIG_SHADOW): $(PROMETHEUS_CONFIG_SRC) install-all | prometheus-i
 	@OLD_HASH=$$(sha256sum "$(PROMETHEUS_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$(PROMETHEUS_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		echo "🔍 Validating Prometheus configuration"; \
+		$(VLOG) "🔍 Validating Prometheus configuration"; \
 		if ! command -v promtool >/dev/null 2>&1; then \
 			echo "ERROR: promtool not found in PATH. Ensure prometheus-install has executed successfully." >&2; \
 			exit 1; \
 		fi; \
 		promtool check config $(PROMETHEUS_CONFIG_SRC); \
-		echo "📦 Syncing Prometheus configuration"; \
+		$(VLOG) "📦 Syncing Prometheus configuration"; \
 		$(call install_file,$(PROMETHEUS_CONFIG_SRC),$(PROMETHEUS_CONFIG_DST),$(ROOT_UID),$(ROOT_GID),0644); \
 		$(run_as_root) touch "$(PROMETHEUS_CHANGED_STAMP)"; \
 	fi
@@ -138,7 +138,7 @@ $(PROMETHEUS_CONFIG_SHADOW): $(PROMETHEUS_CONFIG_SRC) install-all | prometheus-i
 # --------------------------------------------------------------------
 prometheus-enable: $(PROMETHEUS_UNIT_SHADOW) prometheus-dirs | $(run_as_root)
 	@if ! $(run_as_root) systemctl is-enabled --quiet $(PROMETHEUS_SERVICE) 2>/dev/null; then \
-		echo "⚙️ Enabling Prometheus service"; \
+		$(VLOG) "⚙️ Enabling Prometheus service"; \
 		$(run_as_root) systemctl enable $(PROMETHEUS_SERVICE); \
 	  fi
 
@@ -166,11 +166,11 @@ prometheus-restart: prometheus-dirs | $(run_as_root)
 		fi; \
 		exit $$rc' EXIT; \
 	if [ "$$NEED_RELOAD" -eq 1 ]; then \
-		echo "🔄 Prometheus unit changed — executing daemon-reload"; \
+		$(VLOG) "🔄 Prometheus unit changed — executing daemon-reload"; \
 		$(run_as_root) systemctl daemon-reload; \
 	fi; \
 	if [ "$$NEED_RESTART" -eq 1 ]; then \
-		echo "🔄 Prometheus state modification verified — restarting service"; \
+		$(VLOG) "🔄 Prometheus state modification verified — restarting service"; \
 		$(run_as_root) systemctl restart $(PROMETHEUS_SERVICE); \
 	fi; \
 	rm -f "$$UNIT_STAMP" "$$CONFIG_STAMP"; \

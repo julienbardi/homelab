@@ -41,7 +41,7 @@ install-nas-prefix-watchdog: | $(run_as_root)
 
 .PHONY: install-nas-prefix-watchdog-v1
 install-nas-prefix-watchdog-v1: | $(run_as_root)
-	@echo "🔧 Installing NAS IPv6 prefix watchdog"
+	@$(VLOG) "🔧 Installing NAS IPv6 prefix watchdog"
 	@$(run_as_root) sh -c "\
 		set -e; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 755 \"$(REPO_ROOT)/scripts/homelab-prefix-converge.sh\" /usr/local/bin/; \
@@ -82,9 +82,9 @@ install-systemd: install-dns-health deploy-unbound-recursion install-infomaniak-
 enable-systemd: install-systemd
 	@$(run_as_root) sh -c '\
 		if systemctl is-active --quiet homelab-unbound.service; then \
-			echo "🟢 homelab-unbound.service already running and converged"; \
+			$(VLOG) "🟢 homelab-unbound.service already running and converged"; \
 		else \
-			echo "🚀 Starting homelab-unbound.service (was not active)"; \
+			$(VLOG) "🚀 Starting homelab-unbound.service (was not active)"; \
 			systemctl start homelab-unbound.service || true; \
 		fi; \
 	'
@@ -116,7 +116,7 @@ clean: | $(run_as_root)
 .PHONY: reload
 reload: | $(run_as_root)
 	@$(run_as_root) sh -c '\
-		echo "🔄 Reloading systemd units"; \
+		$(VLOG) "🔄 Reloading systemd units"; \
 		systemctl daemon-reload; \
 		echo "✅ systemd reloaded"; \
 	'
@@ -124,7 +124,7 @@ reload: | $(run_as_root)
 .PHONY: restart
 restart: | $(run_as_root)
 	@$(run_as_root) sh -c '\
-		echo "🔄 Restarting tailscaled services"; \
+		$(VLOG) "🔄 Restarting tailscaled services"; \
 		systemctl restart tailscaled >/dev/null 2>&1 || true; \
 		systemctl restart tailscaled-lan.service >/dev/null 2>&1 || true; \
 		echo "✅ tailscaled services restarted"; \
@@ -205,7 +205,7 @@ install-infomaniak-ddns: \
 		    $(run_as_root) systemctl start homelab-infomaniak-ddns.timer >/dev/null 2>&1 || true; \
 	fi; \
 	\
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 Infomaniak DDNS timer active" || true; fi
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Infomaniak DDNS timer active" || true; fi
 
 .PHONY: ddns-now
 ddns-now: | $(run_as_root)

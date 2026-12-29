@@ -52,17 +52,17 @@ deploy-immich-config: ensure-state-dirs secrets-ready | $(run_as_root)
 	changed=0; \
 	\
 	if ! cmp -s "$$tmp_compose" "$(IMMICH_COMPOSE_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 docker-compose.yml changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 docker-compose.yml changed"; \
 		changed=1; \
 	fi; \
 	\
 	if ! cmp -s "$$tmp_env" "$(IMMICH_ENV_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 .env changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 .env changed"; \
 		changed=1; \
 	fi; \
 	\
 	if [ $$changed -eq 1 ]; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 Immich configuration changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 Immich configuration changed"; \
 		\
 		$(run_as_root) pct exec $(IMMICH_CT) -- \
 			install -d -m 0755 "$(IMMICH_REMOTE_DIR)"; \
@@ -93,7 +93,7 @@ deploy-immich-config: ensure-state-dirs secrets-ready | $(run_as_root)
 configure-immich-ct: | $(run_as_root)
 	@if ! $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "🔧 Enabling Immich LXC auto-start..."; \
+			$(VLOG) "🔧 Enabling Immich LXC auto-start..."; \
 		$(run_as_root) pct set $(IMMICH_CT) --onboot 1; \
 	fi
 
@@ -101,7 +101,7 @@ configure-immich-ct: | $(run_as_root)
 
 immich-deploy: configure-immich-ct deploy-immich-config | $(run_as_root)
 	@if [ -f "$(IMMICH_RESTART_STAMP)" ]; then \
-		echo "🚀 Applying Immich stack..."; \
+		$(VLOG) "🚀 Applying Immich stack..."; \
 		if $(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
 			cd "$(IMMICH_REMOTE_DIR)" && \
 			docker compose up -d'; then \
@@ -111,7 +111,7 @@ immich-deploy: configure-immich-ct deploy-immich-config | $(run_as_root)
 			exit 1; \
 		fi; \
 	else \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Immich already up-to-date"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 Immich already up-to-date"; \
 	fi
 
 .PHONY: immich-verify
@@ -121,7 +121,7 @@ immich-verify: | $(run_as_root)
 		echo "✅ Immich auto-start enabled"; \
 	else \
 		echo "❌ Immich auto-start disabled"; \
-		echo "💡 Fix: make immich-deploy"; \
+		$(VLOG) "💡 Fix: make immich-deploy"; \
 		exit 1; \
 	fi
 
@@ -131,7 +131,7 @@ immich-status: | $(run_as_root)
 
 .PHONY: immich-upgrade
 immich-upgrade: | $(run_as_root)
-	@echo "📦 Upgrading Immich..."
+	@$(VLOG) "📦 Upgrading Immich..."
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -c '\
 		cd "$(IMMICH_REMOTE_DIR)" && \
 		docker compose pull && \
@@ -165,7 +165,7 @@ immich-follow: | $(run_as_root)
 #    recipe finishes before immich-deploy re-renders .env from SOPS.
 # Old password stops working at step 3 commit; rollback = ALTER back.
 immich-rotate-db-password: secrets-ready | $(run_as_root)
-	@echo "🔄 Rotating Immich DB password from SOPS…"
+	@$(VLOG) "🔄 Rotating Immich DB password from SOPS…"
 	@$(run_as_root) pct exec $(IMMICH_CT) -- sh -eu -c '\
 		CURRENT=$$(grep "^DB_PASSWORD=" $(IMMICH_REMOTE_DIR)/.env | cut -d= -f2-); \
 		[ -n "$$CURRENT" ] || { echo "❌ No current DB_PASSWORD in $(IMMICH_REMOTE_DIR)/.env"; exit 1; }; \
@@ -182,8 +182,8 @@ immich-rotate-db-password: secrets-ready | $(run_as_root)
 		psql -U postgres -c "ALTER USER postgres WITH PASSWORD '$$NEW_PW';" \
 		&& echo "✅ New credential applied and DB password rotated" || { \
 		echo "❌ ALTER USER failed — DB unchanged"; exit 1; }
-	@echo "🔑 DB password rotated"
-	@echo "➡️ Converge next: make immich-rotate-db-password immich-deploy"
+	@$(VLOG) "🔑 DB password rotated"
+	@$(VLOG) "➡️ Converge next: make immich-rotate-db-password immich-deploy"
 	@echo "   (or make homelab-all; immich-deploy renders the new .env from SOPS)"
 	@echo "✅ Immich DB password rotation complete"
 
@@ -199,7 +199,7 @@ immich-gpu-verify: | $(run_as_root)
 			OK=$$((OK+1)); \
 		else \
 			echo "❌ $$c: cannot access /dev/dri/renderD128"; \
-			echo "💡 Check /dev/dri mapping and render group membership"; \
+			$(VLOG) "💡 Check /dev/dri mapping and render group membership"; \
 		fi; \
 	done; \
 	echo "🎮 Immich GPU verification: $$OK/$$TOTAL containers ready"; \

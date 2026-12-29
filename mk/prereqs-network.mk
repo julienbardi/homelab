@@ -23,7 +23,7 @@ prereqs-network-verify: prereqs-run
 # old: cname=$$(printf "%s" "$$out" | sed "s/\.$//");
 .PHONY: prereqs-public-dns-verify
 prereqs-public-dns-verify: | ensure-host-default-route
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Verifying public DNS CNAME for apt.bardi.ch"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Verifying public DNS CNAME for apt.bardi.ch"; fi; \
 	sh -c '\
 		out=$$(dig +short @$(PUBLIC_DNS) apt.bardi.ch CNAME 2>&1); \
 		case "$$out" in \
@@ -51,7 +51,7 @@ prereqs-public-dns-verify: | ensure-host-default-route
 
 .PHONY: prereqs-tailscale-repo-verify
 prereqs-tailscale-repo-verify: | ensure-host-default-route
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Verifying Tailscale repo hygiene"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Verifying Tailscale repo hygiene"; fi; \
 	if [ -f $(TAILSCALE_REPO_FILE) ]; then \
 		bad=$$(grep -Rl "pkgs.tailscale.com" /etc/apt/sources.list.d \
 			| xargs -r grep -L "signed-by=$(TAILSCALE_KEYRING)"); \
@@ -64,7 +64,7 @@ prereqs-tailscale-repo-verify: | ensure-host-default-route
 
 .PHONY: ensure-bootstrap-dns
 ensure-bootstrap-dns: | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔍 Checking bootstrap DNS..."; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Checking bootstrap DNS..."; fi; \
 	set -euo pipefail; \
 	ready=0; \
 	for i in 1 2 3 4 5 6 7 8 9 10; do \

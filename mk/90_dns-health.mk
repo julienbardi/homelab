@@ -5,7 +5,7 @@
 # Read-only: runs the installed suite only. Converge the stack first
 # via dns-suite-converge (or homelab-all / service-phase).
 dns-health: /usr/local/bin/dns-suite.sh
-	@$(call verbose_echo,📊 Running full DNS suite)
+	@$(VLOG) "📊 Running full DNS suite"
 	@/usr/local/bin/dns-suite.sh
 
 # Converge chain: deploy unbound + dnsdist, then run the suite.

@@ -48,6 +48,18 @@ ifneq ($(shell test "$(VERBOSE)" -gt 1 && echo yes || echo no),no)
 override export VERBOSE := 1
 endif
 
+# VLOG is the single progress-echo primitive. It is decided once, at parse
+# time, after VERBOSE normalization: `echo` when VERBOSE=1, the POSIX no-op
+# `:` when VERBOSE=0. Recipes use `$(VLOG) "msg"` instead of runtime
+# `[ "$(VERBOSE)" -ge 1 ]` tests or $(call verbose_echo,...) — no per-echo
+# test, no comma-splitting, usable before any define and inside any shell
+# construct. Verdict echoes (✅/❌/⚠️) stay plain `echo` and always print.
+ifeq ($(VERBOSE),0)
+VLOG := :
+else
+VLOG := echo
+endif
+
 # Canonical entrypoint wrapper
 # Do NOT load the DAG when running ssh-config
 ifeq ($(MAKECMDGOALS),ssh-config)
@@ -89,7 +101,7 @@ $(foreach v,$(REQUIRED_VARS),$(eval $(call REQUIRE_VAR,$(v))))
 # ----------------------------------------------------------------------------
 .PHONY: ssh-config
 ssh-config: config/ssh_config.tmpl
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔧 Rendering SSH config for platform: $(SSH_PLATFORM)"; fi
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔧 Rendering SSH config for platform: $(SSH_PLATFORM)"; fi
 
 	@tmpfile=$$(mktemp); \
 	if [ "$(SSH_PLATFORM)" = "windows" ]; then \
@@ -107,11 +119,11 @@ ssh-config: config/ssh_config.tmpl
 	mkdir -p ~/.ssh; \
 	\
 	if ! cmp -s $$tmpfile ~/.ssh/config; then \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "🔄 Updating ~/.ssh/config for platform: $(SSH_PLATFORM)..."; fi; \
+		if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🔄 Updating ~/.ssh/config for platform: $(SSH_PLATFORM)..."; fi; \
 		mv $$tmpfile ~/.ssh/config; \
-		echo "🚀 installed ~/.ssh/config for platform: $(SSH_PLATFORM)"; \
+		$(VLOG) "🚀 installed ~/.ssh/config for platform: $(SSH_PLATFORM)"; \
 	else \
-		echo "🟢 already up-to-date: ~/.ssh/config for platform: $(SSH_PLATFORM)"; \
+		$(VLOG) "🟢 already up-to-date: ~/.ssh/config for platform: $(SSH_PLATFORM)"; \
 		rm $$tmpfile; \
 	fi
 

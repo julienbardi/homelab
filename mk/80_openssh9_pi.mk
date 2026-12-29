@@ -35,9 +35,9 @@ openssh9-download:
 	@set -eu; \
 	mkdir -p "$(OPENSSH9_SRC_DIR)"; \
 	if [ -f "$(OPENSSH9_TARBALL_PATH)" ]; then \
-		echo "ℹ️ $(OPENSSH9_TARBALL) already present at $(OPENSSH9_TARBALL_PATH)"; \
+		$(VLOG) "ℹ️ $(OPENSSH9_TARBALL) already present at $(OPENSSH9_TARBALL_PATH)"; \
 	else \
-		echo "⬇️  Downloading $(OPENSSH9_TARBALL) from $(OPENSSH9_URL)"; \
+		$(VLOG) "⬇️  Downloading $(OPENSSH9_TARBALL) from $(OPENSSH9_URL)"; \
 		curl -fsSL "$(OPENSSH9_URL)" -o "$(OPENSSH9_TARBALL_PATH)"; \
 	fi
 
@@ -56,11 +56,11 @@ openssh9-verify: openssh9-download
 openssh9-build: openssh9-verify
 	@set -eu; \
 	if [ ! -d "$(OPENSSH9_BUILD_DIR)" ]; then \
-		echo "📦 Extracting $(OPENSSH9_TARBALL) into $(OPENSSH9_SRC_DIR)"; \
+		$(VLOG) "📦 Extracting $(OPENSSH9_TARBALL) into $(OPENSSH9_SRC_DIR)"; \
 		tar -C "$(OPENSSH9_SRC_DIR)" -xf "$(OPENSSH9_TARBALL_PATH)"; \
 	fi; \
 	cd "$(OPENSSH9_BUILD_DIR)"; \
-	echo "🔧 Configuring OpenSSH $(OPENSSH9_VERSION)"; \
+	$(VLOG) "🔧 Configuring OpenSSH $(OPENSSH9_VERSION)"; \
 	./configure \
 	  --prefix=/usr \
 	  --sysconfdir=/etc/ssh \
@@ -77,11 +77,11 @@ openssh9-install: openssh9-build
 	echo "📥 Installing OpenSSH $(OPENSSH9_VERSION)"; \
 	make install; \
 	if command -v ssh >/dev/null 2>&1; then \
-		echo "🔍 Installed ssh version: $$(ssh -V 2>&1)"; \
+		$(VLOG) "🔍 Installed ssh version: $$(ssh -V 2>&1)"; \
 	else \
 		echo "⚠️ ssh not found in PATH after install"; \
 	fi; \
-	echo "🔄 Restarting SSH service (if present)"; \
+	$(VLOG) "🔄 Restarting SSH service (if present)"; \
 	if systemctl list-unit-files | grep -q "^ssh\.service"; then \
 		systemctl restart ssh; \
 	elif systemctl list-unit-files | grep -q "^sshd\.service"; then \
@@ -97,7 +97,7 @@ openssh9-pin:
 "Package: openssh-client openssh-server" \
 "Pin: release *" \
 "Pin-Priority: -1" \
-		> "$(OPENSSH9_PREF_FILE)"; \
+	@	> "$(OPENSSH9_PREF_FILE)"; \
 	echo "📌 Pinned distro openssh packages via $(OPENSSH9_PREF_FILE)"
 
 openssh9-verify-pq:

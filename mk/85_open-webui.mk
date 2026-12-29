@@ -68,10 +68,10 @@ open-webui-template-verify:
 
 .PHONY: open-webui-ct-create
 open-webui-ct-create: open-webui-template-verify | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || echo "📦 Creating Open WebUI CT $(OPEN_WEBUI_CT)..."
+	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "📦 Creating Open WebUI CT $(OPEN_WEBUI_CT)..."
 	@if $(run_as_root) pct config $(OPEN_WEBUI_CT) >/dev/null 2>&1; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "ℹ️ CT $(OPEN_WEBUI_CT) already exists"; \
+			$(VLOG) "ℹ️ CT $(OPEN_WEBUI_CT) already exists"; \
 	else \
 		$(run_as_root) pct create $(OPEN_WEBUI_CT) \
 			$(OPEN_WEBUI_TEMPLATE_DIR)/$(OPEN_WEBUI_TEMPLATE) \
@@ -92,10 +92,10 @@ open-webui-ct-create: open-webui-template-verify | $(run_as_root)
 
 .PHONY: open-webui-ct-verify
 open-webui-ct-verify: | $(run_as_root)
-	@echo "🔍 Verifying Open WebUI CT..."
+	@$(VLOG) "🔍 Verifying Open WebUI CT..."
 	@$(run_as_root) pct config $(OPEN_WEBUI_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(OPEN_WEBUI_CT) does not exist"; \
-		echo "💡 Fix: make open-webui-ct-create"; \
+		$(VLOG) "💡 Fix: make open-webui-ct-create"; \
 		exit 1; \
 	}
 	@echo "✅ CT $(OPEN_WEBUI_CT) exists"
@@ -135,7 +135,7 @@ deploy-open-webui-config: open-webui-docker-install ensure-state-dirs secrets-re
 	OPEN_WEBUI_SECRET_KEY_PLAIN="$$($(call SECRET,open_webui_secret_key))"; \
 	[ -n "$$OPEN_WEBUI_SECRET_KEY_PLAIN" ] || { \
 		echo "❌ open_webui_secret_key missing or empty in SOPS"; \
-		echo "💡 Fix: make secrets-edit (e.g. openssl rand -hex 32)"; \
+		$(VLOG) "💡 Fix: make secrets-edit (e.g. openssl rand -hex 32)"; \
 		exit 1; \
 	}; \
 	\
@@ -148,17 +148,17 @@ deploy-open-webui-config: open-webui-docker-install ensure-state-dirs secrets-re
 	changed=0; \
 	\
 	if ! cmp -s "$$tmp_compose" "$(OPEN_WEBUI_COMPOSE_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 docker-compose.yml changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 docker-compose.yml changed"; \
 		changed=1; \
 	fi; \
 	\
 	if ! cmp -s "$$tmp_env" "$(OPEN_WEBUI_ENV_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 .env changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 .env changed"; \
 		changed=1; \
 	fi; \
 	\
 	if [ $$changed -eq 1 ]; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🔄 Open WebUI configuration changed"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 Open WebUI configuration changed"; \
 		\
 		$(run_as_root) pct push $(OPEN_WEBUI_CT) \
 			"$$tmp_compose" \
@@ -185,7 +185,7 @@ deploy-open-webui-config: open-webui-docker-install ensure-state-dirs secrets-re
 configure-open-webui-ct: | $(run_as_root)
 	@if ! $(run_as_root) pct config $(OPEN_WEBUI_CT) | grep -q '^onboot: 1$$'; then \
 		[ "$(VERBOSE)" -lt "1" ] || \
-			echo "🔧 Enabling Open WebUI LXC auto-start..."; \
+			$(VLOG) "🔧 Enabling Open WebUI LXC auto-start..."; \
 		$(run_as_root) pct set $(OPEN_WEBUI_CT) --onboot 1; \
 	fi
 
@@ -204,9 +204,9 @@ open-webui-ula-guard-install: ensure-state-dirs | $(run_as_root)
 	    -e 's|@CT_COMPOSE_CMD@|docker compose|' \
 	    "$(OPEN_WEBUI_GUARD_TEMPLATE)" > "$$tmp_guard"; \
 	if cmp -s "$$tmp_guard" "$(OPEN_WEBUI_GUARD_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Open WebUI ULA guard already up-to-date"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 Open WebUI ULA guard already up-to-date"; \
 	else \
-		echo "🔄 Installing Open WebUI ULA guard into CT $(OPEN_WEBUI_CT)"; \
+		$(VLOG) "🔄 Installing Open WebUI ULA guard into CT $(OPEN_WEBUI_CT)"; \
 		$(run_as_root) pct push $(OPEN_WEBUI_CT) "$$tmp_guard" /usr/local/bin/ct-docker-ula-guard.sh.new; \
 		$(run_as_root) pct push $(OPEN_WEBUI_CT) "$(OPEN_WEBUI_GUARD_UNIT)" /etc/systemd/system/ct-docker-ula-guard.service.new; \
 		$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
@@ -222,7 +222,7 @@ open-webui-ula-guard-install: ensure-state-dirs | $(run_as_root)
 .PHONY: open-webui-deploy
 open-webui-deploy: configure-open-webui-ct deploy-open-webui-config open-webui-ula-guard-install | $(run_as_root)
 	@if [ -f "$(OPEN_WEBUI_RESTART_STAMP)" ]; then \
-		echo "🚀 Applying Open WebUI stack..."; \
+		$(VLOG) "🚀 Applying Open WebUI stack..."; \
 		if $(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
 			cd "$(OPEN_WEBUI_REMOTE_DIR)" && \
 			docker compose up -d'; then \
@@ -232,13 +232,13 @@ open-webui-deploy: configure-open-webui-ct deploy-open-webui-config open-webui-u
 			exit 1; \
 		fi; \
 	else \
-		[ "$(VERBOSE)" -lt "1" ] || echo "🟢 Open WebUI already up-to-date"; \
+		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 Open WebUI already up-to-date"; \
 	fi
 
 .PHONY: open-webui-service-verify
 open-webui-service-verify: open-webui-deploy | $(run_as_root)
 	@[ "$(VERBOSE)" -lt "1" ] || \
-		echo "🔍 Verifying Open WebUI service..."
+		$(VLOG) "🔍 Verifying Open WebUI service..."
 
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
 		command -v docker >/dev/null 2>&1 || { \
@@ -288,7 +288,7 @@ open-webui-verify: open-webui-service-verify | $(run_as_root)
 		echo "✅ Open WebUI auto-start enabled"; \
 	else \
 		echo "❌ Open WebUI auto-start disabled"; \
-		echo "💡 Fix: make open-webui-deploy"; \
+		$(VLOG) "💡 Fix: make open-webui-deploy"; \
 		exit 1; \
 	fi
 
@@ -298,7 +298,7 @@ open-webui-status: | $(run_as_root)
 
 .PHONY: open-webui-upgrade
 open-webui-upgrade: | $(run_as_root)
-	@echo "📦 Upgrading Open WebUI..."
+	@$(VLOG) "📦 Upgrading Open WebUI..."
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -c '\
 		cd "$(OPEN_WEBUI_REMOTE_DIR)" && \
 		docker compose pull && \

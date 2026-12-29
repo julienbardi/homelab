@@ -15,6 +15,9 @@ Forbidden:
   - non-numeric guards: [ -n "$(VERBOSE)" ] / [ -z "$(VERBOSE)" ]
   - hardcodes: VERBOSE=1 / VERBOSE=2 in recipes, VERBOSE:-1 / VERBOSE:-2
   - duplicate VERBOSE ?= definitions (Makefile is the single source)
+  - raw `echo` of progress icons in recipes — use $(VLOG) "msg" instead
+    (verdict icons ✅/❌/⚠️ stay plain echo and always print)
+  - $(call verbose_echo,...) — superseded by $(VLOG)
 
 Exit 0: all VERBOSE uses are canonical. Exit 1: violations listed.
 Read-only: parses Makefile, mk/**/*.mk, and scripts/*.sh; never modifies state.
@@ -50,6 +53,19 @@ FORBIDDEN = [
 
 # Bare $VERBOSE / ${VERBOSE} without a :-0 default (shell scripts only).
 BARE_VERBOSE = re.compile(r'\$(?:\{VERBOSE\}|VERBOSE\b)(?!\s*:-)')
+
+# Progress icons: informational echoes that must go through $(VLOG) so they
+# are suppressed at VERBOSE=0. Verdict icons (✅/❌/⚠️) are deliberately
+# absent — they always print via plain echo.
+PROGRESS_ICONS = "🔍🚀📦🔧📝📋📊🔐🛡️⚙️💡🔑🌐🗑️⬇️⬆️⏩🔄ℹ️➡️🟢🚨📡"
+# A raw `echo` (not $(VLOG)) printing a progress icon, in command position:
+# after tabs/@, `;`, `&&`, `||`, `then`, `do`, or `else`.
+RAW_PROGRESS_ECHO = re.compile(
+    r'(?:^|[\t;@]|&&|\|\||\bthen\b|\bdo\b|\belse\b)\s*echo\s+["\']?['
+    + re.escape(PROGRESS_ICONS)
+    + r']'
+)
+VERBOSE_ECHO_CALL = re.compile(r'\$\(call\s+verbose_echo\b')
 
 
 def scan(path, patterns, skip_comments=True):
@@ -112,13 +128,31 @@ def main():
         for lineno, message in check_shell_defaults(path):
             violations.append((path, lineno, message))
 
+    # Progress echoes in recipes must use $(VLOG); verbose_echo is gone.
+    for path in MAKE_FILES:
+        try:
+            lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+        except OSError:
+            continue
+        for lineno, line in enumerate(lines, 1):
+            if line.lstrip().startswith("#"):
+                continue
+            if VERBOSE_ECHO_CALL.search(line):
+                violations.append(
+                    (path, lineno, "$(call verbose_echo,...) — use $(VLOG) \"msg\"")
+                )
+            elif RAW_PROGRESS_ECHO.search(line):
+                violations.append(
+                    (path, lineno, "raw echo of progress icon — use $(VLOG) \"msg\"")
+                )
+
     if violations:
         print("❌ Non-canonical VERBOSE usage:")
         for path, lineno, message in violations:
             print(f"  {os.path.relpath(path, ROOT)}:{lineno}: {message}")
-        print("➡️ VERBOSE is binary (0/1); use -ge 1 / -lt 1 and ${VERBOSE:-0}.")
+        print("➡️ VERBOSE is binary (0/1); use -ge 1 / -lt 1, ${VERBOSE:-0}, and $(VLOG) for progress echoes.")
         return 1
-    print("✅ All VERBOSE uses are canonical (binary 0/1, -ge 1 / -lt 1)")
+    print("✅ All VERBOSE uses are canonical (binary 0/1, -ge 1 / -lt 1, $(VLOG) for progress)")
     return 0
 
 

@@ -5,7 +5,7 @@
 wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 		$(INSTALL_PATH)/wg-readiness-probe.sh \
 		| wg-generate $(run_as_root)
-		@echo "📦 [nas   ] Installing WireGuard configurations..."; \
+		@$(VLOG) "📦 [nas   ] Installing WireGuard configurations..."; \
 		EXECUTE_DEPLOY=0; \
 		if [ -f "$(WG_NAS_DIRTY_STAMP)" ]; then EXECUTE_DEPLOY=1; fi; \
 		for iface in $(WG_INTERFACES_NAS); do \
@@ -22,7 +22,7 @@ wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 				fi; \
 		done; \
 		if [ "$$EXECUTE_DEPLOY" -eq 1 ]; then \
-				echo "🚀 Executing NAS control plane tunnel provision..."; \
+				$(VLOG) "🚀 Executing NAS control plane tunnel provision..."; \
 				EC=0; \
 				$(WG_ENV) \
 				NAS_CONTROL_PLANE=1 \
@@ -34,23 +34,23 @@ wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 		fi
 
 wg-up-nas: wg-install-nas
-		@$(WG_SUDO) \
+	@	@$(WG_SUDO) \
 				$(WG_ENV) \
 				NAS_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh nas up
 
 wg-down-nas:
-		@$(WG_SUDO) \
+	@	@$(WG_SUDO) \
 				$(WG_ENV) \
 				NAS_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh nas down
 
 wg7-validate:
-		@echo "🔍 [wg7] Step 1/6 — checking wg7 interface on NAS..."; \
+	@	@$(VLOG) "🔍 [wg7] Step 1/6 — checking wg7 interface on NAS..."; \
 		$(WG_SUDO) wg show wg7 >/dev/null 2>&1 \
 				&& echo "   ✅ wg7 interface present" \
 				|| { echo "   ❌ wg7 interface missing — run: make wg-install-nas"; exit 1; }; \
-		echo "🔍 [wg7] Step 2/6 — kernel peers match declared config peers..."; \
+		$(VLOG) "🔍 [wg7] Step 2/6 — kernel peers match declared config peers..."; \
 		conf_peers="$$(awk '/^\[Peer\]/{p=1} p&&/^PublicKey/{sub(/^PublicKey *= */,""); print; p=0}' "$(WG_OUTPUT_SERVER)/wg7.conf" | tr '\n\r\t' '   ')"; \
 		live_peers="$$( $(WG_SUDO) wg show wg7 peers | tr '\n\r\t' '   ' )"; \
 		missing=0; \
@@ -61,7 +61,7 @@ wg7-validate:
 				case " $$conf_peers " in *" $$k "*) ;; *) echo "   ❌ stale kernel peer not in config: $$k"; missing=1 ;; esac; \
 		done; \
 		[ "$$missing" -eq 0 ] && echo "   ✅ peer set converged ($$(printf '%s' "$$conf_peers" | wc -w) peers)" || exit 1; \
-		echo "🔍 [wg7] Step 3/6 — IPv4 connectivity..."; \
+		$(VLOG) "🔍 [wg7] Step 3/6 — IPv4 connectivity..."; \
 		wg7_ip="$$( $(WG_SUDO) ip -4 addr show dev wg7 2>/dev/null | awk '/inet /{print $$2}' | cut -d/ -f1 )"; \
 		if [ -n "$$wg7_ip" ]; then \
 				ping -c2 -W2 "$$wg7_ip" >/dev/null 2>&1 \
@@ -70,7 +70,7 @@ wg7-validate:
 		else \
 				echo "   ⚠️  wg7 has no assigned IPv4 address"; \
 		fi; \
-		echo "🔍 [wg7] Step 4/6 — NAS primary interface global IPv6..."; \
+		$(VLOG) "🔍 [wg7] Step 4/6 — NAS primary interface global IPv6..."; \
 		nas_if=""; \
 		for cand in vmbr0 eth0 bond0 nic0; do \
 				if $(WG_SUDO) ip link show dev $$cand >/dev/null 2>&1; then nas_if=$$cand; break; fi; \
@@ -82,11 +82,11 @@ wg7-validate:
 		else \
 				echo "   ❌ NAS has NO global IPv6 on any interface"; \
 		fi; \
-		echo "🔍 [wg7] Step 5/6 — nftables NAT66 rule..."; \
+		$(VLOG) "🔍 [wg7] Step 5/6 — nftables NAT66 rule..."; \
 		$(WG_SUDO) nft list chain ip6 homelab_nat6 postrouting 2>/dev/null | grep -q 'masquerade' \
 				&& echo "   ✅ homelab_nat6 masquerade rule active" \
 				|| echo "   ❌ homelab_nat6 masquerade not loaded"; \
-		echo "🔍 [wg7] Step 6/6 — outbound IPv6 reachability..."; \
+		$(VLOG) "🔍 [wg7] Step 6/6 — outbound IPv6 reachability..."; \
 		$(WG_SUDO) curl -6 -s --max-time 5 https://ifconfig.io >/dev/null 2>&1 \
 				&& echo "   ✅ NAS has outbound IPv6" \
 				|| echo "   ⚠️  NAS outbound IPv6 unreachable"; \

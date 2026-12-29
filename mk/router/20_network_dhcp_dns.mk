@@ -47,7 +47,7 @@ router-dhcp-static-validate: secrets-ready
 			echo "$$mac_dups"; \
 			exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "🟢 STATIC_DHCP validation passed"; fi; \
+		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 STATIC_DHCP validation passed"; fi; \
 	')
 
 # ------------------------------------------------------------
@@ -56,7 +56,7 @@ router-dhcp-static-validate: secrets-ready
 
 .PHONY: router-dhcp-range-ensure
 router-dhcp-range-ensure: secrets-ready | ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🛡️ Enforcing DHCP pool range via NVRAM (no commit, no restart)"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Enforcing DHCP pool range via NVRAM (no commit, no restart)"; fi; \
 	ssh "$(SSH_HOST_ROUTER)" 'set -e; \
 cur_start="$$(nvram get dhcp_start 2>/dev/null || echo)"; \
 cur_end="$$(nvram get dhcp_end 2>/dev/null || echo)"; \
@@ -65,22 +65,22 @@ desired_end="$(DHCP_DYNAMIC_END)"; \
 changed=0; \
 \
 if [ "$$cur_start" != "$$desired_start" ]; then \
-	echo "🔧 dhcp_start ➡️ $$desired_start"; \
+	$(VLOG) "🔧 dhcp_start ➡️ $$desired_start"; \
 	nvram set dhcp_start="$$desired_start"; \
 	changed=1; \
 fi; \
 \
 if [ "$$cur_end" != "$$desired_end" ]; then \
-	echo "🔧 dhcp_end ➡️ $$desired_end"; \
+	$(VLOG) "🔧 dhcp_end ➡️ $$desired_end"; \
 	nvram set dhcp_end="$$desired_end"; \
 	changed=1; \
 fi; \
 \
 if [ "$$changed" -eq 1 ]; then \
-	echo "🟢 DHCP pool NVRAM updated (pending commit)"; \
+	$(VLOG) "🟢 DHCP pool NVRAM updated (pending commit)"; \
 	touch /jffs/homelab_nvram_dirty; \
 else \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "ℹ️ DHCP pool already converged"; fi; \
+	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "ℹ️ DHCP pool already converged"; fi; \
 fi'
 
 # ------------------------------------------------------------
@@ -89,7 +89,7 @@ fi'
 
 .PHONY: router-dhcp-static-ensure
 router-dhcp-static-ensure: router-dhcp-static-validate secrets-ready | ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🛡️ Enforcing DHCP static leases via NVRAM (no commit, no restart)"; fi; \
+	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Enforcing DHCP static leases via NVRAM (no commit, no restart)"; fi; \
 	$(call WITH_SECRETS, LC_CTYPE=en_US.UTF-8 bash -c '\
 		desired="$$( $(DHCP_AGGREGATE) )"; \
 		if [ -z "$$desired" ]; then \
@@ -116,7 +116,7 @@ router-dhcp-static-ensure: router-dhcp-static-validate secrets-ready | ensure-ro
 
 .PHONY: router-dnsmasq-sync
 router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-bootstrap-primitives router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "📡 Syncing sovereign DNS and network configuration files..."; fi; \
+	@$(VLOG) "📡 Syncing sovereign DNS and network configuration files..."; \
 	set -e; \
 	DNS_CHANGED=0; export DNS_CHANGED; \
 	$(INSTALL_FILES_IF_CHANGED) DNS_CHANGED \
@@ -132,7 +132,7 @@ router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-boo
 		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
 	\
 	if [ "$$DNS_CHANGED" -eq 1 ]; then \
-		echo "🔄 DNS configuration changes detected (pending test and restart)"; \
+		$(VLOG) "🔄 DNS configuration changes detected (pending test and restart)"; \
 		ssh "$(SSH_HOST_ROUTER)" "touch /jffs/homelab_dnsmasq_changed"; \
 	else \
 		if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ DNS configuration files up-to-date"; fi;\
@@ -140,7 +140,7 @@ router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-boo
 
 .PHONY: router-dnsmasq-validate
 router-dnsmasq-validate: router-dnsmasq-sync
-	@echo "🔍 Validating remote dnsmasq.conf.add against config.mk specifications..."
+	@$(VLOG) "🔍 Validating remote dnsmasq.conf.add against config.mk specifications..."
 	@printf '%s\n' \
 		'CONF="/jffs/configs/dnsmasq.conf.add"' \
 		'fail() { echo "❌ dnsmasq.conf.add drift: $$1"; exit 1; }' \
@@ -193,14 +193,14 @@ router-dnsmasq-test: router-dnsmasq-validate
 
 .PHONY: router-dnsmasq-restart
 router-dnsmasq-restart: router-dnsmasq-test
-	@echo "⚙️ Evaluating dnsmasq service restart status..."
+	@$(VLOG) "⚙️ Evaluating dnsmasq service restart status..."
 	@ssh "$(SSH_HOST_ROUTER)" '\
 		touch /jffs/dnsmasq-config.ready; \
 		if [ -f /jffs/homelab_dnsmasq_changed ]; then \
-			echo "🔄 dnsmasq configuration changed — restarting dnsmasq service"; \
+			$(VLOG) "🔄 dnsmasq configuration changed — restarting dnsmasq service"; \
 			rm -f /jffs/homelab_dnsmasq_changed; \
 			service restart_dnsmasq; \
-			echo "🟢 dnsmasq restarted cleanly"; \
+			$(VLOG) "🟢 dnsmasq restarted cleanly"; \
 		else \
 			echo "✅ dnsmasq configuration unchanged — no restart required"; \
 		fi \
@@ -212,7 +212,7 @@ router-dnsmasq-restart: router-dnsmasq-test
 
 .PHONY: router-dhcp-list
 router-dhcp-list: secrets-ready router-ssh-check
-	@echo "📋 Listing current DHCP clients on router:"
+	@$(VLOG) "📋 Listing current DHCP clients on router:"
 	@$(call WITH_SECRETS, sh -c '\
 		ssh "$(SSH_HOST_ROUTER)" "set -e; \
 			if [ -f /var/lib/misc/dnsmasq.leases ]; then \
@@ -224,7 +224,7 @@ router-dhcp-list: secrets-ready router-ssh-check
 
 .PHONY: router-dhcp-list-static-format
 router-dhcp-list-static-format: secrets-ready router-ssh-check
-	@echo "📋 DHCP clients in static NVRAM format:"
+	@$(VLOG) "📋 DHCP clients in static NVRAM format:"
 	@$(call WITH_SECRETS, sh -c '\
 		ssh "$(SSH_HOST_ROUTER)" "\
 			set -e; \
@@ -246,7 +246,7 @@ router-dhcp-list-static-format: secrets-ready router-ssh-check
 
 .PHONY: router-dnsmasq-invariants
 router-dnsmasq-invariants: router-ssh-check router-install-scripts
-	@if [ "$(or $(VERBOSE),0)" -ge 1 ]; then echo "🛡️ Validating dnsmasq invariants on router"; fi; \
+	@if [ "$(or $(VERBOSE),0)" -ge 1 ]; then $(VLOG) "🛡️ Validating dnsmasq invariants on router"; fi; \
 	ssh "$(SSH_HOST_ROUTER)" '\
 		set -e; \
 		pidof dnsmasq >/dev/null || { echo "❌ dnsmasq not running"; exit 1; }; \
@@ -282,4 +282,4 @@ router-dnsmasq-invariants: router-ssh-check router-install-scripts
 			exit 1; \
 		fi; \
 	'; \
-	if [ "$(or $(VERBOSE),0)" -ge 1 ]; then echo "🟢 dnsmasq invariants satisfied"; fi
+	if [ "$(or $(VERBOSE),0)" -ge 1 ]; then $(VLOG) "🟢 dnsmasq invariants satisfied"; fi

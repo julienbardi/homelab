@@ -5,14 +5,14 @@
 
 .PHONY: router-firewall-hardened
 router-firewall-hardened: | router-ssh-check
-	@$(call verbose_echo,🛡️ Validating router firewall invariants)
+	@$(VLOG) "🛡️ Validating router firewall invariants"
 	@$(call WITH_SECRETS, \
 		ssh "$(SSH_HOST_ROUTER)" '\
 			set -e; \
 			if [ ! -x /jffs/scripts/firewall-start ]; then \
 				echo "❌ Missing /jffs/scripts/firewall-start"; exit 1; \
 			fi; \
-			echo "🟢 firewall-start present"; \
+			$(VLOG) "🟢 firewall-start present"; \
 			\
 			if ! command -v ip6tables >/dev/null 2>&1 && [ ! -x /usr/sbin/ip6tables ]; then \
 				echo "❌ ip6tables missing on router"; exit 1; \
@@ -26,10 +26,10 @@ router-firewall-hardened: | router-ssh-check
 					exit 1; \
 				fi; \
 			done; \
-			echo "🟢 media-stack IPv6 FORWARD guards present"; \
+			$(VLOG) "🟢 media-stack IPv6 FORWARD guards present"; \
 		' \
 	)
-	@echo "🛡️ Router firewall hardened"
+	@$(VLOG) "🛡️ Router firewall hardened"
 
 define ROUTER_NAT_SYNOLOGY
 
@@ -139,7 +139,7 @@ endef
 # We therefore check its existence at runtime instead of wiring it into the DAG.
 .PHONY: router-nat-install
 router-nat-install: router-install-scripts
-	@echo "🔧 Rendering and deploying NAT rules"
+	@$(VLOG) "🔧 Rendering and deploying NAT rules"
 	@if [ ! -f "$(WG_INTERFACES_TSV)" ]; then \
 		echo "❌ Topology file missing at $(WG_INTERFACES_TSV)"; exit 1; \
 	fi
@@ -272,7 +272,7 @@ router-nat-install: router-install-scripts
 			$(ROUTER_SCRIPTS_OWNER) $(ROUTER_SCRIPTS_GROUP) $(ROUTER_SCRIPTS_MODE) \
 			|| rc=$$?; \
 		if [ $$rc -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
-			echo "🚀 NAT rules updated: $(ROUTER_SCRIPTS)/nat-start"; \
+			$(VLOG) "🚀 NAT rules updated: $(ROUTER_SCRIPTS)/nat-start"; \
 			exit 0; \
 		elif [ $$rc -ne $(INSTALL_IF_CHANGED_EXIT_UNCHANGED) ]; then \
 			exit $$rc; \
@@ -287,7 +287,7 @@ printf "\n=== [ VSERVER HOOK INVARIANT ] ===\n"
 if iptables -t nat -L VSERVER -n --line-numbers \
 	| sed '1,2d' \
 	| grep -q 'HOMELAB_NAT'; then
-	echo "🟢 HOMELAB_NAT is correctly hooked into VSERVER"
+	$(VLOG) "🟢 HOMELAB_NAT is correctly hooked into VSERVER"
 else
 	echo "❌ HOMELAB_NAT is NOT hooked into VSERVER"
 fi
@@ -333,7 +333,7 @@ endef
 
 .PHONY: router-nat-dump
 router-nat-dump: | router-ssh-check
-	@echo "📊 Querying active homelab firewall configurations on router..."
+	@$(VLOG) "📊 Querying active homelab firewall configurations on router..."
 	$(file >$(TMP_ROUTER_NAT).dump,$(ROUTER_NAT_DUMP_SCRIPT))
 	@$(call WITH_SECRETS, sh -c '\
 		ssh "$(SSH_HOST_ROUTER)" "cat > /tmp/nat-dump.sh" < "$(TMP_ROUTER_NAT).dump"; \
@@ -353,7 +353,7 @@ router-firewall-started: router-install-scripts router-nat-install
 	#   Using the alias here would break first-run convergence.
 	@ssh -p $(ROUTER_SSH_PORT) $(ROUTER_HOST) "sh /jffs/scripts/firewall-start"
 
-	@echo "🟢 Router firewall reloaded"
+	@$(VLOG) "🟢 Router firewall reloaded"
 
 .PHONY: router
 router: router-all
@@ -383,7 +383,7 @@ router-reachability:
 
 .PHONY: router-nat-apply
 router-nat-apply: router-install-scripts router-nat-install router-firewall-started
-	@echo "🚀 Applying NAT pipeline (deploy + activate + verify)"
+	@$(VLOG) "🚀 Applying NAT pipeline (deploy + activate + verify)"
 
 	# 1) Generate dump script locally (atomic)
 	$(file >$(TMP_ROUTER_NAT).dump,$(ROUTER_NAT_DUMP_SCRIPT))

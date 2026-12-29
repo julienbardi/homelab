@@ -105,12 +105,12 @@ endef
 # $(call install_binary_package,LABEL,VERSION,STAMP_PATH,BIN_PATH,INSTALL_CMD)
 define install_binary_package
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 $(1) $(2)); \
+	$(VLOG) "📦 $(1" $(2)); \
 	if $(call fastpath_binary_with_stamp,$(3),$(4),$(1)); then \
-		$(call verbose_echo,⏩ $(1) $(2) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ $(1" $(2) unchanged (hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	echo "🚀 installing $(1) $(2)"; \
+	$(VLOG) "🚀 installing $(1) $(2)"; \
 	$(5); \
 	$(call write_stamp,$(3),$(2),$(4)); \
 	echo "✅ $(1) $(2) ready"
@@ -121,7 +121,7 @@ define ifc_install_dir
 	for f in $(1)/*; do \
 		FILENAME=$$(basename $$f); \
 		TARGET="$(2)/$$FILENAME"; \
-		echo "📦 Installing $$FILENAME via IFC"; \
+		$(VLOG) "📦 Installing $$FILENAME via IFC"; \
 		RC=0; \
 		$(run_as_root) $(INSTALL_FILE_IF_CHANGED) -q "" "" "$$f" "" "" "$$TARGET" "$(ROOT_UID)" "$(ROOT_GID)" "0755" || RC=$$?; \
 		if [ "$$RC" -ne 0 ] && [ "$$RC" -ne "$(INSTALL_IF_CHANGED_EXIT_CHANGED)" ]; then \
@@ -145,7 +145,7 @@ define go_install_from_source
 		exit 1; \
 	fi; \
 	\
-	echo "📦 Building $$BIN_NAME from source ($$VERSION_STR)..."; \
+	$(VLOG) "📦 Building $$BIN_NAME from source ($$VERSION_STR)..."; \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	cleanup() { rm -rf "$$TMP_BIN"; }; \
 	trap cleanup EXIT INT TERM; \
@@ -180,7 +180,7 @@ define remove_binary_with_stamp
 	if [ -n "$(4)" ]; then \
 		$(call remove_file_or_link_if_exists,$(4),$(3) symlink); \
 	fi; \
-	$(call verbose_echo,🗑️ Removed $(3))
+	$(VLOG) "🗑️ Removed $(3")
 endef
 
 # Removes a directory tree safely, restricted strictly to known homelab paths.
@@ -197,7 +197,7 @@ define remove_directory_if_exists
 				;; \
 		esac; \
 		if [ -d "$$target" ]; then \
-			$(call verbose_echo,🗑️ Removing directory: $$target); \
+			$(VLOG) "🗑️ Removing directory: $$target"; \
 			$(run_as_root) rm -rf "$$target"; \
 		fi; \
 	'
@@ -206,11 +206,6 @@ endef
 # $(call install_github_asset,URL,DEST,SHA,STAMP)
 define install_github_asset
 	$(run_as_root) $(INSTALL_PATH)/install_github_asset.sh "$(1)" "$(2)" "$(3)" "$(4)"
-endef
-
-# $(call verbose_echo,MESSAGE)
-define verbose_echo
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "$(1)"; fi
 endef
 
 # Removes only regular files or symlinks safely.
@@ -228,7 +223,7 @@ define remove_file_or_link_if_exists
 				exit 1; \
 			fi; \
 			if [ -L "$$item" ] || [ -f "$$item" ]; then \
-				$(call verbose_echo,🗑️ Removing: $$item); \
+				$(VLOG) "🗑️ Removing: $$item"; \
 				$(run_as_root) rm -f "$$item"; \
 				continue; \
 			fi; \
@@ -299,7 +294,7 @@ tailscale-repo: ensure-host-default-route ensure-state-dirs | $(run_as_root)
 		_S_SHA="$$(grep '^sha256=' "$$STAMP_PATH" 2>/dev/null | cut -d= -f2- || echo "")"; \
 		_CUR_SHA="$$(sha256sum "$$KEY_PATH" 2>/dev/null | awk '{print $$1}' || echo "")"; \
 		if [ "$$_S_SHA" = "$$_CUR_SHA" ] && [ -n "$$_CUR_SHA" ] && grep -Fxq "$$EXPECTED_LIST" "$$LIST_PATH"; then \
-			$(call verbose_echo,⏩ tailscale apt repository (Debian $(DEBIAN_CODENAME)) unchanged (fast-path OK)); \
+			$(VLOG) "⏩ tailscale apt repository (Debian $(DEBIAN_CODENAME") unchanged (fast-path OK)); \
 			exit 0; \
 		fi; \
 	fi; \
@@ -317,7 +312,7 @@ tailscale-repo: ensure-host-default-route ensure-state-dirs | $(run_as_root)
 		echo "type=probe"; \
 	} | $(run_as_root) tee "$$STAMP_PATH" >/dev/null; \
 	$(call apt_update_if_needed) || true; \
-	$(call verbose_echo,✅ Tailscale apt repository (Debian $(DEBIAN_CODENAME)) configured)
+	$(VLOG) "✅ Tailscale apt repository (Debian $(DEBIAN_CODENAME") configured)
 
 .PHONY: install-pkg-tailscale upgrade-pkg-tailscale remove-pkg-tailscale
 install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dirs | $(run_as_root)
@@ -326,11 +321,11 @@ install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dir
 	if [ -f "$$STAMP_PATH" ] && [ ! -L "$$STAMP_PATH" ] && dpkg -s tailscale >/dev/null 2>&1; then \
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' tailscale 2>/dev/null || echo "")"; \
 		if [ -n "$$_INST_VER" ] && grep -q "^version=$${_INST_VER}$$" "$$STAMP_PATH" 2>/dev/null; then \
-			$(call verbose_echo,⏩ tailscale unchanged (fast-path OK)); \
+			$(VLOG) "⏩ tailscale unchanged (fast-path OK"); \
 			exit 0; \
 		fi; \
 	fi; \
-	$(call verbose_echo,🚀 installing tailscale); \
+	$(VLOG) "🚀 installing tailscale"; \
 	$(call apt_install_group,tailscale) || { echo "❌ tailscale installation failed"; exit 1; }; \
 	$(call ensure_service,tailscaled) || { echo "❌ tailscaled service activation failed"; exit 1; }; \
 	$(run_as_root) mkdir -p "$$(dirname "$$STAMP_PATH")"; \
@@ -343,11 +338,11 @@ install-pkg-tailscale: tailscale-repo ensure-host-default-route ensure-state-dir
 		echo "perm=0755"; \
 		echo "type=package"; \
 	} | $(run_as_root) install -m 0644 /dev/stdin "$$STAMP_PATH"; \
-	$(call verbose_echo,✅ Tailscale (client + daemon) installed and running)
+	$(VLOG) "✅ Tailscale (client + daemon" installed and running)
 
 upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route | $(run_as_root)
 	@set -euo pipefail; \
-	$(call verbose_echo,⬆️ Upgrading Tailscale to latest stable); \
+	$(VLOG) "⬆️ Upgrading Tailscale to latest stable"; \
 	$(call apt_update_if_needed); \
 	$(run_as_root) DEBIAN_FRONTEND=noninteractive apt-get install --only-upgrade -y tailscale; \
 	$(run_as_root) sh -c 'systemctl restart tailscaled >/dev/null 2>&1 || true'; \
@@ -364,7 +359,7 @@ upgrade-pkg-tailscale: tailscale-repo ensure-host-default-route | $(run_as_root)
 			echo "type=package"; \
 		} | $(run_as_root) tee "$$STAMP_PATH" >/dev/null; \
 	fi; \
-	$(call verbose_echo,✅ Tailscale upgraded)
+	$(VLOG) "✅ Tailscale upgraded"
 
 remove-pkg-tailscale: | $(run_as_root)
 	@set -euo pipefail; \
@@ -379,7 +374,7 @@ remove-pkg-tailscale: | $(run_as_root)
 # routing). Converge the route via prereqs-run / homelab-all instead.
 verify-pkg-tailscale: | $(run_as_root)
 	@if ! dpkg -s tailscale >/dev/null 2>&1; then \
-		echo "ℹ️ Tailscale is not installed (skipping verification)"; \
+		$(VLOG) "ℹ️ Tailscale is not installed (skipping verification)"; \
 		exit 0; \
 	fi; \
 	bash -c 'set -e; \
@@ -400,13 +395,13 @@ $(STAMP_GO): install-pkg-go
 .PHONY: install-pkg-go
 install-pkg-go: | ensure-state-dirs $(run_as_root)
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 go $(GO_MODERN_VERSION)); \
+	$(VLOG) "📦 go $(GO_MODERN_VERSION"); \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_GO),$(GO_MODERN_BIN),$(GO_MODERN_VERSION)); then \
 		GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
 		echo "✅ /usr/local/bin/go → $$GO_VER (cached)"; \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing go $(GO_MODERN_VERSION)); \
+	$(VLOG) "🚀 installing go $(GO_MODERN_VERSION"); \
 	RC=0; \
 	$(run_as_root) "$(INSTALL_URL_FILE_IF_CHANGED)" \
 		"$(GO_DIST_URL)" \
@@ -461,11 +456,11 @@ remove-pkg-go: | $(run_as_root)
 install-pkg-vnstat: prereqs-ok ensure-host-default-route | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
 		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "ℹ️ install-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
+			$(VLOG) "ℹ️ install-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		fi; \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,ℹ️ vnstat already ensured by core apt group); \
+	$(VLOG) "ℹ️ vnstat already ensured by core apt group"; \
 	if ! vnstat --iflist | grep -q tailscale0; then \
 		echo "Initializing vnstat database for tailscale0..."; \
 		$(run_as_root) vnstat --add -i tailscale0; \
@@ -476,7 +471,7 @@ install-pkg-vnstat: prereqs-ok ensure-host-default-route | $(run_as_root)
 remove-pkg-vnstat:
 	@set -euo pipefail; \
 	if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		$(call verbose_echo,ℹ️ remove-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED); skipping); \
+		$(VLOG) "ℹ️ remove-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED"; skipping); \
 		exit 0; \
 	fi; \
 	$(call apt_remove,vnstat)
@@ -487,7 +482,7 @@ remove-pkg-vnstat:
 
 .PHONY: install-pkg-nftables remove-pkg-nftables
 install-pkg-nftables: prereqs-ok ensure-host-default-route
-	@$(call verbose_echo,ℹ️ nftables already ensured by core apt group)
+	@$(VLOG) "ℹ️ nftables already ensured by core apt group"
 	@$(call ensure_service,nftables)
 
 remove-pkg-nftables:
@@ -500,7 +495,7 @@ remove-pkg-nftables:
 
 .PHONY: install-pkg-wireguard remove-pkg-wireguard
 install-pkg-wireguard: prereqs-ok ensure-host-default-route
-	@$(call verbose_echo,ℹ️ WireGuard already ensured by core apt group)
+	@$(VLOG) "ℹ️ WireGuard already ensured by core apt group"
 
 remove-pkg-wireguard:
 	@set -euo pipefail; \
@@ -511,7 +506,7 @@ remove-pkg-wireguard:
 # ------------------------------------------------------------
 
 install-pkg-caddy: prereqs-ok ensure-host-default-route
-	@$(call verbose_echo,ℹ️ Caddy already ensured by core apt group)
+	@$(VLOG) "ℹ️ Caddy already ensured by core apt group"
 
 remove-pkg-caddy:
 	@set -euo pipefail; \
@@ -524,19 +519,19 @@ remove-pkg-caddy:
 .PHONY: install-pkg-age
 install-pkg-age: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 age $(AGE_VERSION)); \
+	$(VLOG) "📦 age $(AGE_VERSION"); \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_AGE),$(AGE_BIN),$(AGE_VERSION)); then \
-		$(call verbose_echo,⏩ age $(AGE_VERSION) unchanged (version+hash+stamp OK)); \
+		$(VLOG) "⏩ age $(AGE_VERSION" unchanged (version+hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing age $(AGE_VERSION)); \
+	$(VLOG) "🚀 installing age $(AGE_VERSION"); \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install filippo.io/age/cmd/age@$(AGE_VERSION); \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install filippo.io/age/cmd/age-keygen@$(AGE_VERSION); \
 	$(call ifc_install_dir,$$TMP_BIN,$(INSTALL_PATH)); \
 	$(call write_stamp,$(STAMP_AGE),$(AGE_VERSION),$(AGE_BIN)); \
-	$(call verbose_echo,✅ age ready)
+	$(VLOG) "✅ age ready"
 
 remove-pkg-age:
 	@$(call remove_binary_with_stamp,$(AGE_BIN) $(AGE_KEYGEN_BIN),$(STAMP_AGE),age)
@@ -550,18 +545,18 @@ $(STAMP_SOPS): install-pkg-sops
 .PHONY: install-pkg-sops
 install-pkg-sops: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 sops $(SOPS_VERSION)); \
+	$(VLOG) "📦 sops $(SOPS_VERSION"); \
 	if [ -f "$(STAMP_SOPS)" ] && grep -q "version=$(SOPS_VERSION)" "$(STAMP_SOPS)" 2>/dev/null && [ -f "$(SOPS_BIN)" ]; then \
-		$(call verbose_echo,⏩ sops $(SOPS_VERSION) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ sops $(SOPS_VERSION" unchanged (hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing sops $(SOPS_VERSION)); \
+	$(VLOG) "🚀 installing sops $(SOPS_VERSION"); \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install -trimpath github.com/getsops/sops/v3/cmd/sops@$(SOPS_VERSION); \
 	$(call ifc_install_dir,$$TMP_BIN,$(INSTALL_PATH)); \
 	$(call write_stamp,$(STAMP_SOPS),$(SOPS_VERSION),$(SOPS_BIN)); \
-	$(call verbose_echo,✅ sops ready)
+	$(VLOG) "✅ sops ready"
 
 .PHONY: remove-pkg-sops
 remove-pkg-sops:
@@ -575,14 +570,14 @@ $(YQ_STAMP): install-pkg-yq
 
 .PHONY: install-pkg-yq remove-pkg-yq
 install-pkg-yq: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
-	@echo "📦 yq $(YQ_VERSION)"
+	@$(VLOG) "📦 yq $(YQ_VERSION)"
 	@if [ -f "$(YQ_STAMP)" ] && grep -q "version=$(YQ_VERSION)" "$(YQ_STAMP)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt 1 ] || echo "⏩ yq $(YQ_VERSION) unchanged (hash+stamp OK)"; \
+		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "⏩ yq $(YQ_VERSION) unchanged (hash+stamp OK)"; \
 	else \
-		echo "⚙️ Installing/updating yq to $(YQ_VERSION)..."; \
+		$(VLOG) "⚙️ Installing/updating yq to $(YQ_VERSION)..."; \
 		$(call install_github_asset,$(YQ_URL),$(INSTALL_PATH)/yq,$(YQ_SHA256),$(YQ_STAMP)); \
 		$(call write_stamp,$(YQ_STAMP),$(YQ_VERSION),$(INSTALL_PATH)/yq); \
-		echo "🟢 yq $(YQ_VERSION) installed and stamped successfully"; \
+		$(VLOG) "🟢 yq $(YQ_VERSION) installed and stamped successfully"; \
 	fi
 
 .PHONY: remove-pkg-yq
@@ -594,7 +589,7 @@ remove-pkg-yq:
 # ------------------------------------------------------------
 
 install-pkg-rclone:
-	@$(call verbose_echo,ℹ️ rclone already ensured by core apt group)
+	@$(VLOG) "ℹ️ rclone already ensured by core apt group"
 
 remove-pkg-rclone:
 	@$(call apt_remove,rclone)
@@ -606,15 +601,15 @@ remove-pkg-rclone:
 .PHONY: install-pkg-kopia remove-pkg-kopia
 install-pkg-kopia: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 kopia $(KOPIA_VERSION)); \
+	$(VLOG) "📦 kopia $(KOPIA_VERSION"); \
 	if [ -f "$(KOPIA_STAMP)" ] && grep -q "version=$(KOPIA_VERSION)" "$(KOPIA_STAMP)" 2>/dev/null && [ -f "$(INSTALL_PATH)/kopia" ]; then \
-		$(call verbose_echo,⏩ kopia $(KOPIA_VERSION) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ kopia $(KOPIA_VERSION" unchanged (hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing kopia $(KOPIA_VERSION)); \
+	$(VLOG) "🚀 installing kopia $(KOPIA_VERSION"); \
 	$(call install_github_asset,$(KOPIA_URL),$(INSTALL_PATH)/kopia,$(KOPIA_SHA256),$(KOPIA_STAMP)); \
 	$(call write_stamp,$(KOPIA_STAMP),$(KOPIA_VERSION),$(INSTALL_PATH)/kopia); \
-	$(call verbose_echo,✅ kopia ready)
+	$(VLOG) "✅ kopia ready"
 
 remove-pkg-kopia:
 	@$(call remove_binary_with_stamp,$(INSTALL_PATH)/kopia,$(KOPIA_STAMP),kopia)
@@ -624,7 +619,7 @@ remove-pkg-kopia:
 # ------------------------------------------------------------
 
 enable-ndppd:
-	@$(call verbose_echo,📦 Enabling ndppd service)
+	@$(VLOG) "📦 Enabling ndppd service"
 	@$(call ensure_service,ndppd)
 
 # ------------------------------------------------------------
@@ -636,18 +631,18 @@ STAMP_CHECKMAKE := $(call STAMP_PATH_FROM_KEY,checkmake)
 .PHONY: install-pkg-checkmake
 install-pkg-checkmake: $(STAMP_GO) ensure-state-dirs
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 checkmake $(CHECKMAKE_VERSION)); \
+	$(VLOG) "📦 checkmake $(CHECKMAKE_VERSION"); \
 	if [ -f "$(STAMP_CHECKMAKE)" ] && grep -q "version=$(CHECKMAKE_VERSION)" "$(STAMP_CHECKMAKE)" 2>/dev/null && [ -f "$(CHECKMAKE_BIN)" ]; then \
-		$(call verbose_echo,⏩ checkmake $(CHECKMAKE_VERSION) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ checkmake $(CHECKMAKE_VERSION" unchanged (hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing checkmake $(CHECKMAKE_VERSION)); \
+	$(VLOG) "🚀 installing checkmake $(CHECKMAKE_VERSION"); \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install -trimpath github.com/checkmake/checkmake/cmd/checkmake@v$(CHECKMAKE_VERSION); \
 	$(call ifc_install_dir,$$TMP_BIN,$(INSTALL_PATH)); \
 	$(call write_stamp,$(STAMP_CHECKMAKE),$(CHECKMAKE_VERSION),$(CHECKMAKE_BIN)); \
-	$(call verbose_echo,✅ checkmake ready)
+	$(VLOG) "✅ checkmake ready"
 
 ensure-git-detachedhead-silenced:
 	@git config --global advice.detachedHead false || true
@@ -660,7 +655,7 @@ remove-pkg-checkmake:
 # ------------------------------------------------------------
 
 install-pkg-strace:
-	@$(call verbose_echo,ℹ️ strace already ensured by core apt group)
+	@$(VLOG) "ℹ️ strace already ensured by core apt group"
 
 remove-pkg-strace:
 	@$(call apt_remove,strace)
@@ -672,18 +667,18 @@ remove-pkg-strace:
 .PHONY: headscale-build remove-pkg-headscale
 headscale-build: $(STAMP_GO) ensure-host-default-route ensure-state-dirs
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 headscale $(HEADSCALE_VERSION)); \
+	$(VLOG) "📦 headscale $(HEADSCALE_VERSION"); \
 	if [ -f "$(STAMP_HEADSCALE)" ] && grep -q "version=$(HEADSCALE_VERSION)" "$(STAMP_HEADSCALE)" 2>/dev/null && [ -f "$(INSTALL_PATH)/headscale" ]; then \
-		$(call verbose_echo,⏩ headscale $(HEADSCALE_VERSION) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ headscale $(HEADSCALE_VERSION" unchanged (hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing headscale $(HEADSCALE_VERSION)); \
+	$(VLOG) "🚀 installing headscale $(HEADSCALE_VERSION"); \
 	TMP_BIN=$$(mktemp -p /dev/shm -d homelab.XXXXXX); \
 	trap 'rm -rf "$$TMP_BIN"' EXIT; \
 	GOBIN=$$TMP_BIN $(GO_MODERN_BIN) install -trimpath github.com/juanfont/headscale/cmd/headscale@$(HEADSCALE_VERSION); \
 	$(call ifc_install_dir,$$TMP_BIN,$(INSTALL_PATH)); \
 	$(call write_stamp,$(STAMP_HEADSCALE),$(HEADSCALE_VERSION),$(INSTALL_PATH)/headscale); \
-	$(call verbose_echo,✅ headscale $(HEADSCALE_VERSION) installed)
+	$(VLOG) "✅ headscale $(HEADSCALE_VERSION" installed)
 
 remove-pkg-headscale:
 	@$(call remove_binary_with_stamp,$(INSTALL_PATH)/headscale,$(STAMP_HEADSCALE),headscale)
@@ -697,15 +692,15 @@ STAMP_PANDOC := $(call STAMP_PATH_FROM_KEY,pandoc)
 .PHONY: install-pkg-pandoc upgrade-pkg-pandoc remove-pkg-pandoc
 install-pkg-pandoc: ensure-state-dirs
 	@set -euo pipefail; \
-	$(call verbose_echo,📦 pandoc $(PANDOC_VERSION)); \
+	$(VLOG) "📦 pandoc $(PANDOC_VERSION"); \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_PANDOC),$(INSTALL_PATH)/pandoc,$(PANDOC_VERSION)); then \
-		$(call verbose_echo,⏩ pandoc $(PANDOC_VERSION) unchanged (version+hash+stamp OK)); \
+		$(VLOG) "⏩ pandoc $(PANDOC_VERSION" unchanged (version+hash+stamp OK)); \
 		exit 0; \
 	fi; \
-	$(call verbose_echo,🚀 installing pandoc $(PANDOC_VERSION)); \
+	$(VLOG) "🚀 installing pandoc $(PANDOC_VERSION"); \
 	$(call install_github_asset,$(PANDOC_DEB_URL),$(INSTALL_PATH)/pandoc,$(PANDOC_SHA256),$(STAMP_PANDOC)) || { echo "❌ pandoc installation failed"; exit 1; }; \
 	$(call write_stamp,$(STAMP_PANDOC),$(PANDOC_VERSION),$(INSTALL_PATH)/pandoc); \
-	$(call verbose_echo,✅ pandoc $(PANDOC_VERSION) installed)
+	$(VLOG) "✅ pandoc $(PANDOC_VERSION" installed)
 
 remove-pkg-pandoc:
 	@$(call remove_binary_with_stamp,$(INSTALL_PATH)/pandoc,$(STAMP_PANDOC),pandoc)
@@ -716,11 +711,11 @@ remove-pkg-pandoc:
 
 deps-probes: ensure-state-dirs | $(run_as_root)
 	@if [ -f "$(PROBES_STAMP)" ]; then \
-		$(call verbose_echo,⏩ deps-probes unchanged (fast-path OK)); \
+		$(VLOG) "⏩ deps-probes unchanged (fast-path OK"); \
 		exit 0; \
 	fi
 
-	@$(call verbose_echo,🔍 Running full dependency probes (parallel)...)
+	@$(VLOG) "🔍 Running full dependency probes (parallel"...)
 
 	@bash -c '$(call check_bootstrap_dns)' & \
 	bash -c '$(call verify_tailscale_repo)' & \
@@ -731,17 +726,17 @@ deps-probes: ensure-state-dirs | $(run_as_root)
 	@$(run_as_root) mkdir -p "$(dir $(PROBES_STAMP))"
 	@echo "ok" | $(run_as_root) tee "$(PROBES_STAMP)" >/dev/null
 
-	@$(call verbose_echo,✅ deps-probes complete (parallel))
+	@$(VLOG) "✅ deps-probes complete (parallel")
 
 $(eval $(call STAMPED_PROBE,watchdog-ok,\
-	echo "🔍 Ensuring watchdog service..." && \
+	$(VLOG) "🔍 Ensuring watchdog service..." && \
 	bash -c '$(call ensure_service,router-prefix-watchdog)',\
 	watchdog-ok,\
 	1))
 
 $(eval $(call STAMPED_PROBE,vnstat-ok,\
 	if [ "$(USE_TAILSCALED)" = "1" ]; then \
-		echo "🔍 Verifying vnstat service..." && \
+		$(VLOG) "🔍 Verifying vnstat service..." && \
 		$(call ensure_service,vnstat); \
 	fi,\
 	vnstat-ok,\
@@ -752,12 +747,12 @@ $(STAMP_GITLEAKS): install-pkg-gitleaks
 .PHONY: install-pkg-gitleaks remove-pkg-gitleaks
 
 install-pkg-gitleaks: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
-	@$(call verbose_echo,📦 gitleaks $(GITLEAKS_VERSION))
+	@$(VLOG) "📦 gitleaks $(GITLEAKS_VERSION")
 	@if [ -f "$(STAMP_GITLEAKS)" ] && \
 	     grep -q "version=$(GITLEAKS_VERSION)" "$(STAMP_GITLEAKS)" 2>/dev/null; then \
-		$(call verbose_echo,⏩ gitleaks $(GITLEAKS_VERSION) unchanged (hash+stamp OK)); \
+		$(VLOG) "⏩ gitleaks $(GITLEAKS_VERSION" unchanged (hash+stamp OK)); \
 	else \
-		$(call verbose_echo,🚀 installing gitleaks $(GITLEAKS_VERSION)); \
+		$(VLOG) "🚀 installing gitleaks $(GITLEAKS_VERSION"); \
 		RC=0; \
 		$(call install_github_asset,$(GITLEAKS_URL),$(GITLEAKS_BIN),$(GITLEAKS_SHA256),$(STAMP_GITLEAKS)) \
 		|| RC=$$?; \
@@ -766,7 +761,7 @@ install-pkg-gitleaks: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
 		*) exit "$$RC" ;; \
 		esac; \
 		$(call write_stamp,$(STAMP_GITLEAKS),$(GITLEAKS_VERSION),$(GITLEAKS_BIN)); \
-		$(call verbose_echo,✅ gitleaks ready); \
+		$(VLOG) "✅ gitleaks ready"; \
 	fi
 
 remove-pkg-gitleaks:
