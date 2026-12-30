@@ -47,16 +47,21 @@ getPool(""):setCache(pc)
 -- ------------------------------------------------------------
 -- ACL: internal networks only. Public DoH reaches dnsdist via
 -- Caddy (loopback/LAN), never directly from the internet, so no
--- /0 entries. Tailscale clients (CGNAT) are listed explicitly.
+-- /0 entries. VPN client ranges are listed explicitly:
+--   100.64.0.0/10 + fd7a:115c:a1e0::/48  = Headscale/Tailscale
+--   100.107.0.0/16 + fd8c:b731:7def:17e7::/64 = NetBird peers
+-- (verified against live wt0 and the NetBird store.db, 2026-12-30)
 -- ------------------------------------------------------------
 setACL({
   "127.0.0.0/8",
   "::1/128",
   "10.0.0.0/8",
   "100.64.0.0/10",
+  "100.107.0.0/16",
   "${LAN_SUBNET}",
   "${ULA_PREFIX}",
-  "fd7a:115c:a1e0::/48"
+  "fd7a:115c:a1e0::/48",
+  "fd8c:b731:7def:17e7::/64"
 })
 
 -- ------------------------------------------------------------
