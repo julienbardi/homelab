@@ -106,7 +106,7 @@ bardi-web: \
 		*) exit "$$rc" ;; \
 		esac; \
 	done; \
-	if [ "$$changed" -eq 1 ] then \
+	if [ "$$changed" -eq 1 ]; then \
 		$(VLOG) "✅ bardi.ch web content updated"; \
 	fi
 
