@@ -188,7 +188,7 @@ jellyfin-deploy: jellyfin-gpu-host-configure jellyfin-service-verify jellyfin-gp
 
 .PHONY: jellyfin-status
 jellyfin-status: | $(run_as_root)
-	@echo "📺 Jellyfin status"
+	@$(VLOG) "📺 Jellyfin status"
 	@$(run_as_root) pct config $(JELLYFIN_CT) >/dev/null 2>&1 || { \
 		echo "❌ CT $(JELLYFIN_CT) does not exist"; \
 		exit 1; \

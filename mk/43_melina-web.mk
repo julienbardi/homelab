@@ -113,7 +113,7 @@ melina-web: \
 		*) exit "$$rc" ;; \
 		esac; \
 	done; \
-	if [ "$$changed" -eq 1 ] then \
+	if [ "$$changed" -eq 1 ]; then \
 		$(VLOG) "✅ melina.bardi.ch content updated"; \
 	fi
 

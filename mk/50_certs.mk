@@ -277,7 +277,7 @@ validate-qnap:
 # DSM uses RSA certificates because Synology's upload API
 # does not support ECC certificate uploads.
 validate-diskstation:
-	$(VLOG) "🔍 [validate][dsm] Checking certificate on $(LAN_SYNOLOGY):5001..."; \
+	@$(VLOG) "🔍 [validate][dsm] Checking certificate on $(LAN_SYNOLOGY):5001..."; \
 	expected_fp=$$(openssl x509 \
 		-in $(SSL_CANONICAL_DIR)/fullchain_rsa.pem \
 		-noout -fingerprint -sha256); \
@@ -340,15 +340,15 @@ setup-cert-watch-%: scripts/systemd/cert-reload@.service scripts/systemd/$*-cert
 setup-cert-watch-all: setup-cert-watch-caddy setup-cert-watch-dnsdist setup-cert-watch-headscale
 
 bootstrap-caddy: setup-cert-watch-caddy all-caddy
-	$(VLOG) "🚀 caddy bootstrapped"; \
+	@$(VLOG) "🚀 caddy bootstrapped"; \
 
 bootstrap-headscale: setup-cert-watch-headscale all-headscale
-	$(VLOG) "🚀 headscale bootstrapped"; \
+	@$(VLOG) "🚀 headscale bootstrapped"; \
 
 bootstrap-diskstation: setup-cert-watch-diskstation all-diskstation
-	$(VLOG) "🚀 diskstation bootstrapped"; \
+	@$(VLOG) "🚀 diskstation bootstrapped"; \
 
 bootstrap-qnap: setup-cert-watch-qnap all-qnap
-	$(VLOG) "🚀 qnap bootstrapped"; \
+	@$(VLOG) "🚀 qnap bootstrapped"; \
 
 bootstrap-all: setup-cert-watch-caddy all-caddy setup-cert-watch-headscale all-headscale
