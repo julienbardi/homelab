@@ -16,3 +16,4 @@ ddf1a7f62de567ea  2026-12-28T09:57:24Z  acer-julie-full rotated
 a91a2aba2fdfb25a  2026-12-28T09:57:24Z  acer-julie-split rotated
 4de67de865a384c1  2026-12-28T09:57:25Z  omen-julie-full rotated
 5a4840dffd8102ce  2026-12-28T09:57:26Z  omen-julie-split rotated
+400e5bcb19f232fa  2026-12-30T07:51:21Z  wg7 — unused test profile
