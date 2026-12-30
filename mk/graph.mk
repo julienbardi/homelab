@@ -33,11 +33,13 @@ INTERNAL_HOSTS := \
 # --- Includes (order matters, therefore prefix) ---
 
 # Step 1 — Core constants and prerequisites
+# 10_stamps.mk must precede 00_prereqs.mk: prereqs-variables.mk and
+# prereqs-knot.mk expand STAMP_PATH_FROM_KEY with := at parse time.
 include $(REPO_ROOT)/mk/00_icons.mk
-include $(REPO_ROOT)/mk/00_prereqs.mk
-include $(REPO_ROOT)/mk/01_core.mk
 include $(REPO_ROOT)/mk/10_stamps_prompt.mk
 include $(REPO_ROOT)/mk/10_stamps.mk
+include $(REPO_ROOT)/mk/00_prereqs.mk
+include $(REPO_ROOT)/mk/01_core.mk
 include mk/common/core.mk
 include mk/common/scripts.mk
 include mk/common/macros.mk
