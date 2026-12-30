@@ -45,7 +45,7 @@ age-key-restore: $(run_as_root)
 	@set -e; \
 	$(VLOG) "🔐 Checking homelab Age identity at $(SOPS_AGE_KEY_FILE)"; \
 	if [ -f "$(SOPS_AGE_KEY_FILE)" ]; then \
-		pub="$$(age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
+		pub="$$( $(run_as_root) age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
 		if [ "$$pub" != "UNKNOWN" ]; then \
 			$(VLOG) "🟢 Age key with public key $$pub already exists — recovery not required"; \
 			exit 0; \
@@ -100,7 +100,7 @@ security-bootstrap-new-key: $(run_as_root)
 	\
 	$(run_as_root) install -d -o $(ROOT_UID) -g $(ROOT_GID) -m 700 "$(SOPS_AGE_KEY_DIR)"; \
 	$(run_as_root) age-keygen -o "$(SOPS_AGE_KEY_FILE)"; \
-	pub="$$(age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
+	pub="$$( $(run_as_root) age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
 	$(run_as_root) chmod 600 "$(SOPS_AGE_KEY_FILE)"; \
 	\
 	$(VLOG) "🟢 New Age identity created with public key $$pub"; \
