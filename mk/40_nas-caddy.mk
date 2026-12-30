@@ -54,9 +54,7 @@ nas-caddy-dirs: | $(run_as_root) $(ENSURE_DIRS)
 
 .PHONY: deploy-nas-caddyfile
 deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	@if [ "$(VERBOSE)" -ge "1" ]; then \
-		$(VLOG) "📋 Checking deployed Caddyfile drift..."; \
-	fi; \
+	@$(VLOG) "📋 Checking deployed Caddyfile drift..."; \
 	changed=0; \
 	rc=0; \
 	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
@@ -94,9 +92,7 @@ deploy-doh-simple-shim: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	# RFC 8484 §5.2); python3-h2 provides the client library. Idempotent: \
 	# apt_install_group only installs missing packages.
 	@$(call apt_install_group,python3-h2)
-	@if [ "$(VERBOSE)" -ge "1" ]; then \
-		$(VLOG) "📋 Checking DoH simple shim drift..."; \
-	fi; \
+	@$(VLOG) "📋 Checking DoH simple shim drift..."; \
 	changed=0; \
 	rc=0; \
 	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
@@ -233,10 +229,9 @@ nas-caddy: \
 	if [ "$$CHANGED" -eq 1 ]; then \
 		$(VLOG) "🔄 Restarting Caddy"; \
 		$(run_as_root) systemctl restart caddy; \
-		echo "✅ Restarted successfully"; \
+		echo "✅ Caddy restarted successfully"; \
 	else \
-		[ "$(VERBOSE)" -lt 1 ] || \
-			$(VLOG) "⏩ Caddy already converged"; \
+		$(VLOG) "⏩ Caddy already converged"; \
 	fi
 
 .PHONY: nas-caddy-validate nas-caddy-fmt

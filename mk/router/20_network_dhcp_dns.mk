@@ -47,7 +47,7 @@ router-dhcp-static-validate: secrets-ready
 			echo "$$mac_dups"; \
 			exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 STATIC_DHCP validation passed"; fi; \
+		$(VLOG) "🟢 STATIC_DHCP validation passed"; \
 	')
 
 # ------------------------------------------------------------
@@ -56,7 +56,7 @@ router-dhcp-static-validate: secrets-ready
 
 .PHONY: router-dhcp-range-ensure
 router-dhcp-range-ensure: secrets-ready | ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Enforcing DHCP pool range via NVRAM (no commit, no restart)"; fi; \
+	@$(VLOG) "🛡️ Enforcing DHCP pool range via NVRAM (no commit, no restart)"; \
 	ssh "$(SSH_HOST_ROUTER)" 'set -e; \
 cur_start="$$(nvram get dhcp_start 2>/dev/null || echo)"; \
 cur_end="$$(nvram get dhcp_end 2>/dev/null || echo)"; \
@@ -80,7 +80,7 @@ if [ "$$changed" -eq 1 ]; then \
 	$(VLOG) "🟢 DHCP pool NVRAM updated (pending commit)"; \
 	touch /jffs/homelab_nvram_dirty; \
 else \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "ℹ️ DHCP pool already converged"; fi; \
+	$(VLOG) "ℹ️ DHCP pool already converged"; \
 fi'
 
 # ------------------------------------------------------------
@@ -89,7 +89,7 @@ fi'
 
 .PHONY: router-dhcp-static-ensure
 router-dhcp-static-ensure: router-dhcp-static-validate secrets-ready | ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Enforcing DHCP static leases via NVRAM (no commit, no restart)"; fi; \
+	@$(VLOG) "🛡️ Enforcing DHCP static leases via NVRAM (no commit, no restart)"; \
 	$(call WITH_SECRETS, LC_CTYPE=en_US.UTF-8 bash -c '\
 		desired="$$( $(DHCP_AGGREGATE) )"; \
 		if [ -z "$$desired" ]; then \
@@ -106,7 +106,7 @@ router-dhcp-static-ensure: router-dhcp-static-validate secrets-ready | ensure-ro
 				echo \"🟢 DHCP static leases NVRAM updated (pending commit)\"; \
 				touch /jffs/homelab_nvram_dirty; \
 			else \
-				if [ "$(VERBOSE)" -ge 1 ]; then echo \"ℹ️ DHCP static leases already converged\"; fi; \
+				$(VLOG) \"ℹ️ DHCP static leases already converged\"; \
 			fi" \
 	')
 
@@ -135,7 +135,7 @@ router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-boo
 		$(VLOG) "🔄 DNS configuration changes detected (pending test and restart)"; \
 		ssh "$(SSH_HOST_ROUTER)" "touch /jffs/homelab_dnsmasq_changed"; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ DNS configuration files up-to-date"; fi;\
+		$(VLOG) "✅ DNS configuration files up-to-date";\
 	fi
 
 .PHONY: router-dnsmasq-validate
@@ -188,8 +188,8 @@ router-dnsmasq-validate: router-dnsmasq-sync
 
 .PHONY: router-dnsmasq-test
 router-dnsmasq-test: router-dnsmasq-validate
-	@echo "🧪 Running dnsmasq syntax check on router..."
-	@ssh "$(SSH_HOST_ROUTER)" "dnsmasq --test"
+	@$(VLOG) "🧪 Running dnsmasq syntax check on router..."
+	@ssh "$(SSH_HOST_ROUTER)" "dnsmasq --test --conf-file=/etc/dnsmasq.conf"
 
 .PHONY: router-dnsmasq-restart
 router-dnsmasq-restart: router-dnsmasq-test
@@ -246,7 +246,7 @@ router-dhcp-list-static-format: secrets-ready router-ssh-check
 
 .PHONY: router-dnsmasq-invariants
 router-dnsmasq-invariants: router-ssh-check router-install-scripts
-	@if [ "$(or $(VERBOSE),0)" -ge 1 ]; then $(VLOG) "🛡️ Validating dnsmasq invariants on router"; fi; \
+	@$(VLOG) "🛡️ Validating dnsmasq invariants on router"; \
 	ssh "$(SSH_HOST_ROUTER)" '\
 		set -e; \
 		pidof dnsmasq >/dev/null || { echo "❌ dnsmasq not running"; exit 1; }; \
@@ -282,4 +282,4 @@ router-dnsmasq-invariants: router-ssh-check router-install-scripts
 			exit 1; \
 		fi; \
 	'; \
-	if [ "$(or $(VERBOSE),0)" -ge 1 ]; then $(VLOG) "🟢 dnsmasq invariants satisfied"; fi
+	$(VLOG) "🟢 dnsmasq invariants satisfied"

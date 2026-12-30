@@ -57,7 +57,7 @@ fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
 	|| rc=$$?; \
 	case "$$rc" in \
 	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
-		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "ℹ️ root.hints is already up to date in repository source"; \
+		$(VLOG) "ℹ️ root.hints is already up to date in repository source"; \
 		;; \
 	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
 		echo "✅ root.hints successfully verified and updated in repository source"; \
@@ -67,7 +67,7 @@ fetch-root-hints: $(INSTALL_URL_FILE_IF_CHANGED) | $(run_as_root)
 	esac
 
 update-root-hints: fetch-root-hints | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🌐 Installing static root hints"; fi; \
+	@$(VLOG) "🌐 Installing static root hints"; \
 	$(run_as_root) install -d -m 0750 -o root -g unbound /var/lib/unbound; \
 	rc=0; \
 	$(call install_file,$(REPO_ROOT)/config/unbound/root.hints,/var/lib/unbound/root.hints,root,unbound,0664) || rc=$$?; \
@@ -132,11 +132,11 @@ deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 # Unbound health (read-only, no lifecycle control)
 # ------------------------------------------------------------
 unbound-health: | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🔍 Unbound health check"; fi; \
+	@$(VLOG) "🔍 Unbound health check"; \
 	\
 	# 1. Process check \
 	if pgrep -x unbound >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ process: unbound running"; fi; \
+		echo "✅ process: unbound running"; \
 	else \
 		echo "❌ process: unbound NOT running"; \
 		exit 1; \
@@ -144,7 +144,7 @@ unbound-health: | $(run_as_root)
 	\
 	# 2. Control socket check \
 	if $(run_as_root) unbound-control -c /etc/unbound/unbound.conf status >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ control socket: responding"; fi; \
+		echo "✅ control socket: responding"; \
 	else \
 		echo "❌ control socket: not responding"; \
 		exit 1; \
@@ -152,7 +152,7 @@ unbound-health: | $(run_as_root)
 	\
 	# 3.DNS functional check (internal) \
 	if [ "$$(dig +short @127.0.0.1 -p $(UNBOUND_PORT) $(DOMAIN) CNAME)" = "" ]; then \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ internal DNS OK"; fi; \
+		echo "✅ internal DNS OK"; \
 	else \
 		echo "❌ internal DNS FAILED"; \
 		exit 1; \
@@ -160,17 +160,17 @@ unbound-health: | $(run_as_root)
 	\
 	# 4. DNS functional check (external) \
 	if dig +short @127.0.0.1 cloudflare.com A >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ external DNS OK"; fi; \
+		echo "✅ external DNS OK"; \
 	else \
 		echo "❌ external DNS FAILED"; \
 		exit 1; \
 	fi; \
 	\
-	if [ "$(VERBOSE)" -ge "1" ]; then echo "🎉 Unbound health: ALL CHECKS PASSED"; fi
+	echo "🎉 Unbound health: ALL CHECKS PASSED"
 
 .PHONY: enable-homelab-unbound
 enable-homelab-unbound: deploy-homelab-unbound-service
-	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🚀 Enabling homelab-unbound.service"; fi; \
+	@$(VLOG) "🚀 Enabling homelab-unbound.service"; \
 	message=""; \
 	if ! systemctl is-enabled --quiet homelab-unbound.service 2>/dev/null; then \
 		$(run_as_root) systemctl enable homelab-unbound.service; \
@@ -185,7 +185,7 @@ enable-homelab-unbound: deploy-homelab-unbound-service
 	else \
 		message="$$message and already active"; \
 	fi; \
-	if [ "$$message" != "already enabled and already active" -o "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🟢 homelab-unbound $$message"; fi \
+	if [ "$$message" != "already enabled and already active" ]; then $(VLOG) "🟢 homelab-unbound $$message"; fi \
 
 deploy-homelab-unbound-service: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@rc=0; \
@@ -235,7 +235,7 @@ deploy-unbound: deploy-unbound-config deploy-homelab-unbound-service deploy-unbo
 		$(VLOG) "🔄 Re-running boot-to-recursion transition after restart"; \
 		$(run_as_root) /usr/local/bin/unbound-recursion-transition.sh || echo "⚠️ recursion transition failed; boot forwarders restored"; \
 	else \
-		if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🟢 Unbound configuration layout holds no drift"; fi;\
+		$(VLOG) "🟢 Unbound configuration layout holds no drift";\
 	fi
 
 .PHONY: enable-unbound
@@ -245,9 +245,9 @@ enable-unbound: enable-homelab-unbound
 # Read-only: no enable-unbound prerequisite. service-phase enables
 # unbound before invoking this target; standalone runs only query it.
 verify-internal-dns:
-	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "🔍 Verifying internal DNS"; fi; \
+	@$(VLOG) "🔍 Verifying internal DNS"; \
 	if [ "$$(dig +short @127.0.0.1 -p $(UNBOUND_PORT) $(DOMAIN) CNAME)" = "" ]; then \
-		if [ "$(VERBOSE)" -ge "1" ]; then echo "✅ internal DNS OK"; fi; \
+		echo "✅ internal DNS OK"; \
 	else \
 		echo "❌ internal DNS FAILED"; \
 		exit 1; \

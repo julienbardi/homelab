@@ -68,7 +68,7 @@ wg-converge-runtime: runtime-snapshot-before runtime-snapshot-after runtime-diff
 runtime-snapshot-before runtime-snapshot-after: | install-all
 
 runtime-snapshot-before: | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || echo "📸 Capturing runtime network state (before)"
+	@$(VLOG) "📸 Capturing runtime network state (before)"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		tmpdir="$$(mktemp -d /run/homelab-net.before.XXXXXX 2>/dev/null || true)"; \
 		if [ -z "$$tmpdir" ]; then \
@@ -81,7 +81,7 @@ runtime-snapshot-before: | $(run_as_root)
 		mv "$$tmpdir" "$(RUNTIME_SNAP_BEFORE)"'
 
 runtime-snapshot-after: | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || echo "📸 Capturing runtime network state (after)"
+	@$(VLOG) "📸 Capturing runtime network state (after)"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		tmpdir="$$(mktemp -d /run/homelab-net.after.XXXXXX 2>/dev/null || true)"; \
 		if [ -z "$$tmpdir" ]; then \
@@ -112,7 +112,7 @@ check-forwarding: | $(run_as_root)
 			[ "$$v6" != "1" ] && echo "❌ IPv6 forwarding disabled ($$v6)"; \
 			exit 1; \
 		fi; \
-		[ "$(VERBOSE)" -lt 1 ] || echo "♻️ Kernel forwarding already enabled"'
+		$(VLOG) "♻️ Kernel forwarding already enabled"'
 
 .PHONY: converge-forwarding
 converge-forwarding: | $(run_as_root)
@@ -128,14 +128,14 @@ converge-forwarding: | $(run_as_root)
 			if [ "$${1:-0}" != "1" ] || [ "$${2:-0}" != "1" ]; then echo "❌ Verification failed after fix"; exit 1; fi; \
 			echo "✅ Forwarding enabled and verified"; \
 		else \
-			[ "$(VERBOSE)" -lt 1 ] || echo "♻️ Kernel forwarding already enabled"; \
+			$(VLOG) "♻️ Kernel forwarding already enabled"; \
 		fi'
 
 network-status: | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Kernel forwarding"
+	@$(VLOG) "🔍 Kernel forwarding"
 	@$(run_as_root) $(SYSCTL_BIN) net.ipv4.ip_forward net.ipv6.conf.all.forwarding
-	@[ "$(VERBOSE)" -lt 1 ] || echo
-	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 nftables ruleset"
+	@$(VLOG)
+	@$(VLOG) "🔍 nftables ruleset"
 	@$(run_as_root) sh -c '\
 		if nft list tables | grep -q "inet homelab_filter"; then \
 			nft list table inet homelab_filter; \
@@ -151,7 +151,7 @@ network-status: | $(run_as_root)
 		fi'
 
 nft-verify: check-forwarding | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Verifying nftables applied state"
+	@$(VLOG) "🔍 Verifying nftables applied state"
 	@$(run_as_root) sh -c 'set -euo pipefail; \
 		if [ ! -f "$(HOMELAB_NFT_RULESET)" ]; then \
 			echo "❌ nftables ruleset not present on disk"; \
@@ -182,4 +182,4 @@ nft-verify: check-forwarding | $(run_as_root)
 			$(VLOG) "➡️ Review and run: make nft-apply && make nft-confirm"; \
 			exit 1; \
 		fi; \
-		[ "$(VERBOSE)" -lt 1 ] || echo "♻️ nftables ruleset matches recorded applied state"'
+		$(VLOG) "♻️ nftables ruleset matches recorded applied state"'

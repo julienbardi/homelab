@@ -145,7 +145,7 @@ install-infomaniak-ddns: \
 	ddns-runtime \
 	ensure-state-dirs \
 	$(INSTALL_PATH)/homelab-infomaniak-ddns.sh | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🛠️ Installing Infomaniak DDNS services" || true; fi; \
+	@$(VLOG) "🛠️ Installing Infomaniak DDNS services"; \
 	CHANGED=0; \
 	\
 	tmp="$$(umask 077 && mktemp -p "$(RUNTIME_DIR)" tmp.ddns.service.XXXXXX)"; \
@@ -205,7 +205,7 @@ install-infomaniak-ddns: \
 		    $(run_as_root) systemctl start homelab-infomaniak-ddns.timer >/dev/null 2>&1 || true; \
 	fi; \
 	\
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Infomaniak DDNS timer active" || true; fi
+	$(VLOG) "🟢 Infomaniak DDNS timer active"
 
 .PHONY: ddns-now
 ddns-now: | $(run_as_root)

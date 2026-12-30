@@ -29,9 +29,7 @@ verify-ipv6-invariants: verify-ipv6-invariants-local
 .PHONY: verify-ipv6-invariants-local
 verify-ipv6-invariants-local:
 	@set -eu; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 Verifying IPv6 invariants..."; \
-	fi; \
+	$(VLOG) "🔍 Verifying IPv6 invariants..."; \
 	\
 	ULA_OK=no; \
 	for _ in $$(seq 1 $(IPV6_CONVERGENCE_TIMEOUT)); do \
@@ -66,13 +64,9 @@ verify-ipv6-invariants-local:
 	done; \
 	\
 	if [ "$$GUA_GONE" = "yes" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
-		fi; \
+		$(VLOG) "ℹ️ $(HOST_IPV6_IFACE) has no global IPv6 — skipping default route check (router not delegating prefix)"; \
 	elif [ "$$ROUTE_OK" = "yes" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "✅ $(HOST_IPV6_IFACE): GUA + default IPv6 route OK"; \
-		fi; \
+		echo "✅ $(HOST_IPV6_IFACE): GUA + default IPv6 route OK"; \
 	else \
 		echo "❌ $(HOST_IPV6_IFACE) has global IPv6 but no default IPv6 route after $(IPV6_CONVERGENCE_TIMEOUT)s"; \
 		echo "--- IPv6 addresses ---"; \
@@ -97,6 +91,4 @@ verify-ipv6-invariants-local:
 		fi; \
 	done; \
 	\
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ IPv6 invariants OK"; \
-	fi
+		echo "✅ IPv6 invariants OK"

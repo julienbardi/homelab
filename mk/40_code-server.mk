@@ -54,8 +54,7 @@ $(CODE_SERVER_CONFIG_DST): |  $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	rm -f "$$tmp"
 
 $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	@[ "$(VERBOSE)" -ge 1 ] && \
-		echo "🛠️ Ensuring systemd override for code-server" || true
+	@$(VLOG) "🛠️ Ensuring systemd override for code-server" || true
 	@tmp_override="$$(mktemp)"; \
 	printf '%s\n' \
 		'[Service]' \
@@ -73,8 +72,7 @@ $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(IN
 	|| rc=$$?; \
 	rm -f "$(CODE_SERVER_SYSTEMD_OVERRIDE).new"; \
 	if [ $$rc -eq $(INSTALL_IF_CHANGED_EXIT_UNCHANGED) ]; then \
-		[ "$(VERBOSE)" -ge 1 ] && \
-			$(VLOG) "📝 systemd override unchanged" || true; \
+		$(VLOG) "📝 systemd override unchanged" || true; \
 	elif [ $$rc -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
 		echo "🛠️ Updating systemd override"; \
 		systemctl daemon-reload; \
@@ -85,9 +83,7 @@ $(CODE_SERVER_SYSTEMD_OVERRIDE): $(CODE_SERVER_CONFIG_DST) | $(run_as_root) $(IN
 
 code-server-install:
 	@if command -v code-server >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 code-server already installed"; \
-		fi; \
+		$(VLOG) "🟢 code-server already installed"; \
 	else \
 		$(VLOG) "📦 Installing code-server"; \
 		curl -fsSL https://code-server.dev/install.sh | sh; \
@@ -118,16 +114,12 @@ code-server-ensure-running: code-server-enable | $(run_as_root)
 		echo "❌ code-server failed to start"; \
 		exit 1; \
 	}; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ code-server active"; \
-	fi; \
+	echo "✅ code-server active"; \
 	'
 
 code-server-enable: $(CODE_SERVER_CONFIG_DST) $(CODE_SERVER_SYSTEMD_OVERRIDE) | $(run_as_root)
 	@if $(run_as_root) systemctl is-enabled --quiet code-server@$(USER) 2>/dev/null; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 code-server already enabled"; \
-		fi; \
+		$(VLOG) "🟢 code-server already enabled"; \
 	else \
 		$(VLOG) "🔧 Enabling code-server for user $(USER)"; \
 		$(run_as_root) systemctl enable --now code-server@$(USER); \

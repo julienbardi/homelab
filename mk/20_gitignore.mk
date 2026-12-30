@@ -45,14 +45,14 @@ repo-preflight: $(RUNTIME_SCRIPTS) mcp-preflight
 		echo "❌ repo-preflight FAILED"; \
 		exit 1; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ repo-preflight OK"; fi
+	$(VLOG) "✅ repo-preflight OK"
 
 .PHONY: gitcheck update
 gitcheck:
 	@$(call git_clone_or_fetch,$(REPO_ROOT),$(HOMELAB_REPO),main); \
-	echo "📜 homelab repo at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
+	$(VLOG) "📜 homelab repo at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
 
 update: gitcheck
 	@$(VLOG) "⬆️ Updating homelab repo"; \
 	git -C $(REPO_ROOT) pull --rebase || true; \
-	$(VLOG) "🔧 Repo now at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
+	$(VLOG) "🔧 homelab repo now at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"

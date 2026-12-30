@@ -106,8 +106,8 @@ bardi-web: \
 		*) exit "$$rc" ;; \
 		esac; \
 	done; \
-	if [ "$$changed" -eq 1 ] && [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ bardi.ch web content updated"; \
+	if [ "$$changed" -eq 1 ] then \
+		$(VLOG) "✅ bardi.ch web content updated"; \
 	fi
 
 .PHONY: bardi-web-lint

@@ -160,9 +160,7 @@ assert-dnsdist-certs: | $(run_as_root)
 	@$(run_as_root) sh -eu -c 'for f in "$(DNSDIST_CERT)" "$(DNSDIST_KEY)"; do \
 		[ -r "$$f" ] || { echo "❌ Missing/unreadable: $$f"; exit 1; }; \
 	done'
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ TLS material present"; \
-	fi
+	@echo "✅ TLS material present"; \
 
 # --------------------------------------------------------------------
 # Implementation Details (Idempotent)
@@ -202,23 +200,17 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 	old=""; [ -f "$(CANONICAL_SUM)" ] && old=$$($(run_as_root) cat "$(CANONICAL_SUM)" 2>/dev/null || true); \
 	if [ "$$sum" = "$$old" ]; then \
 		if [ -r "$(DNSDIST_CERT)" ] && [ -r "$(DNSDIST_KEY)" ]; then \
-			if [ "$(VERBOSE)" -ge 1 ]; then \
-				echo "🔁 canonical store unchanged; skipping deploy"; \
-			fi; \
+			echo "🔁 canonical store unchanged; skipping deploy"; \
 		else \
 			$(VLOG) "📦 canonical unchanged but dnsdist certs missing; forcing deploy"; \
 			$(run_as_root) sh -c "exec 9>/var/lock/homelab-deploy.lock; flock -x 9; SSL_CANONICAL_DIR=\"$(SSL_CANONICAL_DIR)\" $(CERTS_DEPLOY) deploy dnsdist"; \
 			tmp=$$($(run_as_root) mktemp -p /run homelab.dnsdist.tmp.XXXXXX); \
 			$(run_as_root) sh -c 'printf "%s\n" "$$1" > "$$2"' sh "$$sum" "$$tmp"; \
 			$(run_as_root) mv "$$tmp" "$(CANONICAL_SUM)"; \
-			if [ "$(VERBOSE)" -ge 1 ]; then \
-				echo "✅ deploy-dnsdist-certs complete"; \
-			fi; \
+			echo "✅ deploy-dnsdist-certs complete"; \
 		fi; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "📦 Deploying certificates to dnsdist"; \
-		fi; \
+		$(VLOG) "📦 Deploying certificates to dnsdist"; \
 		$(run_as_root) sh -c "exec 9>/var/lock/homelab-deploy.lock; flock -x 9; SSL_CANONICAL_DIR=\"$(SSL_CANONICAL_DIR)\" $(CERTS_DEPLOY) deploy dnsdist"; \
 		tmp=$$($(run_as_root) mktemp -p /run homelab.dnsdist.tmp.XXXXXX); \
 		$(run_as_root) sh -c 'printf "%s\n" "$$1" > "$$2"' sh "$$sum" "$$tmp"; \
@@ -232,15 +224,11 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 # Read-only: --check-config only. Cert deployment is a converge step
 # (dnsdist-config / dnsdist-enable), not a validation prerequisite.
 dnsdist-validate: | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 Validating dnsdist configuration"; \
-	fi
+	@$(VLOG) "🔍 Validating dnsdist configuration"; \
 	@$(run_as_root) $(DNSDIST_BIN) --check-config
 
 dnsdist-enable: deploy-dnsdist-certs
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "⚙️  Enabling dnsdist service"; \
-	fi
+	@$(VLOG) "⚙️  Enabling dnsdist service"; \
 	@$(run_as_root) systemctl enable $(DNSDIST_UNIT)
 
 check-dnsdist-doh-local: | $(run_as_root)
@@ -292,9 +280,7 @@ dnsdist-converge: install-kdig dnsdist-enable assert-dnsdist-running check-dnsdi
 
 # Master umbrella depends on the final verification and setup leaves
 dnsdist: dnsdist-converge
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🚀 dnsdist DoH frontend ready"; \
-	fi
+	@$(VLOG) "🚀 dnsdist DoH frontend ready"; \
 
 ci-doh-check:
 	@RAND=$$(date +%s); \
@@ -317,9 +303,7 @@ check-dnsdist-systemd: | $(run_as_root)
 		$(run_as_root) systemctl --no-pager status $(DNSDIST_UNIT) || true; \
 		exit 1; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ $(DNSDIST_UNIT) active"; \
-	fi
+	echo "✅ $(DNSDIST_UNIT) active"; \
 
 check-dnsdist-doh-listener: | $(run_as_root)
 	@if ! $(run_as_root) ss -ltn "sport = :$(DOH_PORT)" | grep -q LISTEN; then \
@@ -327,14 +311,10 @@ check-dnsdist-doh-listener: | $(run_as_root)
 		$(run_as_root) ss -ltn | sed -n '1,120p' || true; \
 		exit 1; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ DoH listener present on :$(DOH_PORT)"; \
-	fi
+	echo "✅ DoH listener present on :$(DOH_PORT)"; \
 
 assert-dnsdist-running: check-dnsdist-systemd check-dnsdist-doh-listener dnsdist-validate
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ dnsdist service and listener OK"; \
-	fi
+	@echo "✅ dnsdist service and listener OK"; \
 
 dnsdist-pre-reboot-check: | $(run_as_root)
 	@$(VLOG) "🔍 Validating dnsdist before reboot"
@@ -346,9 +326,7 @@ dnsdist-pre-reboot-check: | $(run_as_root)
 # Read-only: the installed script is a file prerequisite (installed by
 # install-all); this target only executes it, never installs it.
 check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 Checking dnsdist listeners"; \
-	fi
+	@$(VLOG) "🔍 Checking dnsdist listeners"; \
 	@$(run_as_root) $(INSTALL_PATH)/dnsdist-validate-listeners.sh
 
 # ------------------------------------------------------------
@@ -364,9 +342,7 @@ install-pkg-dnsdist: ensure-state-dirs | $(run_as_root)
 		_INST_VER="$$(dpkg-query -W -f='$${Version}' dnsdist 2>/dev/null || echo "")"; \
 		_S_VER="$$(grep '^version=' "$(STAMP_DNSDIST)" 2>/dev/null | cut -d= -f2- || echo "")"; \
 		if [ -n "$$_INST_VER" ] && [ "$$_S_VER" = "$$_INST_VER" ]; then \
-			if [ "$(VERBOSE)" -ge 1 ]; then \
-				$(VLOG) "⏩ dnsdist unchanged (fast-path OK)"; \
-			fi; \
+			$(VLOG) "⏩ dnsdist unchanged (fast-path OK)"; \
 			exit 0; \
 		fi; \
 	fi; \
@@ -400,8 +376,6 @@ verify-pkg-dnsdist:
 		echo "❌ dnsdist is not installed"; \
 		exit 1; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ dnsdist package verified"; \
-	fi
+	echo "✅ dnsdist package verified"; \
 
 dnsdist-install: install-pkg-dnsdist verify-pkg-dnsdist

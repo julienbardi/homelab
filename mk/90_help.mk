@@ -30,15 +30,13 @@ help-docs-install: install-all | $(run_as_root)
 # Help rendering (always unprivileged)
 .PHONY: help-render
 help-render:
-	@if [ "$(VERBOSE)" -ne 0 ]; then \
-		$(VLOG) "ℹ️  Pretty Markdown rendering is optional."; \
-		$(VLOG) "ℹ️  Install 'mdr', 'glow', or 'mdcat' for nicer output."; \
-	fi
-	@if [ ! -f "$(DOCS_DIR)/help.md" ]; then \
+	@$(VLOG) "ℹ️  Pretty Markdown rendering is optional."; \
+	$(VLOG) "ℹ️  Install 'mdr', 'glow', or 'mdcat' for nicer output."; \
+	if [ ! -f "$(DOCS_DIR)/help.md" ]; then \
 		echo "❌ Help file missing at $(DOCS_DIR)/help.md. Run 'make help-docs-install' first."; \
 		exit 1; \
-	fi
-	@if command -v mdr >/dev/null 2>&1; then \
+	fi; \
+	if command -v mdr >/dev/null 2>&1; then \
 		mdr "$(DOCS_DIR)/help.md"; \
 	elif command -v glow >/dev/null 2>&1; then \
 		glow "$(DOCS_DIR)/help.md"; \

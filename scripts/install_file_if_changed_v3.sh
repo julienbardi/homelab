@@ -227,5 +227,5 @@ else
     fi
 fi
 
-vlog "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift src:$SRC_HASH dst:$DST_HASH)"
+vlog "🚀 installed $DST_PATH (content:$content_drift owner:$owner_drift group:$group_drift mode:$mode_drift)"
 exit "${INSTALL_IF_CHANGED_EXIT_CHANGED}"

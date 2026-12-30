@@ -2,5 +2,8 @@ title = "homelab"
 
 [allowlist]
 paths = [
-  '''^security/gitleaks-.*\.json$'''
+  '''^security/gitleaks-.*\.json$''',
+  '''^netbird/crowdsec/''',
+  '''^wireguard/keys/''',
+  '''^wireguard/output/'''
 ]

@@ -18,11 +18,7 @@ validate-mcp-node:
 		echo "   Run: make install-node24"; \
 		exit 1; \
 	fi; \
-	if [ "$${VERBOSE:-0}" -ge 1 ]; then \
-		echo "✅ Node.js $$(node --version) satisfies MCP requirements"; \
-	fi
+	$(VLOG) "✅ Node.js $$(node --version) satisfies MCP requirements"
 
 mcp-preflight: validate-mcp-node
-	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
-		echo "✅ MCP runtime prerequisites satisfied"; \
-	fi
+	@$(VLOG) "✅ MCP runtime prerequisites satisfied";

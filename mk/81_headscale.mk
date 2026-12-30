@@ -111,9 +111,7 @@ headscale-bin: \
 	$(INSTALL_FILE_IF_CHANGED) \
 	$(INSTALL_PATH)/install_github_asset.sh \
 	| $(HEADSCALE_STAMP)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "📦 Ensuring Headscale binary"; \
-	fi
+	@$(VLOG) "📦 Ensuring Headscale binary"
 	@$(run_as_root) $(INSTALL_PATH)/install_github_asset.sh \
 			$(HEADSCALE_URL) \
 			$(HEADSCALE_BIN) \
@@ -127,9 +125,7 @@ $(HEADSCALE_UNIT_SHADOW): config/systemd/headscale.service | headscale-bin
 	@OLD_HASH=$$(sha256sum "/etc/systemd/system/headscale.service" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "config/systemd/headscale.service" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "⚙️ Syncing Headscale systemd unit"; \
-		fi; \
+		$(VLOG) "⚙️ Syncing Headscale systemd unit"; \
 		$(run_as_root) sh -c '\
 			install -m 0644 config/systemd/headscale.service /etc/systemd/system/headscale.service && \
 			systemctl daemon-reload && systemctl enable headscale \
@@ -142,9 +138,7 @@ $(HEADSCALE_OVERRIDE_SHADOW): config/systemd/headscale.service.d/override.conf |
 	@OLD_HASH=$$(sha256sum "/etc/systemd/system/headscale.service.d/override.conf" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "config/systemd/headscale.service.d/override.conf" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "⚙️ Syncing Headscale systemd drop-in override"; \
-		fi; \
+		$(VLOG) "⚙️ Syncing Headscale systemd drop-in override"; \
 		$(run_as_root) sh -c '\
 			install -d -m 0755 /etc/systemd/system/headscale.service.d && \
 			install -m 0644 config/systemd/headscale.service.d/override.conf /etc/systemd/system/headscale.service.d/override.conf && \
@@ -158,9 +152,7 @@ $(HEADSCALE_CONFIG_SHADOW): $(HEADSCALE_CONFIG_SRC) | headscale-bin
 	@OLD_HASH=$$(sha256sum "$(HEADSCALE_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$(HEADSCALE_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔧 Syncing Headscale system configuration"; \
-		fi; \
+		$(VLOG) "🔧 Syncing Headscale system configuration"; \
 		$(call install_file,$(HEADSCALE_CONFIG_SRC),$(HEADSCALE_CONFIG_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 	  fi
@@ -170,9 +162,7 @@ $(HEADSCALE_DERP_SHADOW): $(HEADSCALE_DERP_CONFIG_SRC) | headscale-bin
 	@OLD_HASH=$$(sha256sum "$(HEADSCALE_DERP_CONFIG_DST)" 2>/dev/null | awk '{print $$1}') || OLD_HASH=""; \
 	NEW_HASH=$$(sha256sum "$(HEADSCALE_DERP_CONFIG_SRC)" 2>/dev/null | awk '{print $$1}') || NEW_HASH=""; \
 	if [ "$$OLD_HASH" != "$$NEW_HASH" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔧 Syncing Headscale DERP configuration"; \
-		fi; \
+		$(VLOG) "🔧 Syncing Headscale DERP configuration"; \
 		$(call install_file,$(HEADSCALE_DERP_CONFIG_SRC),$(HEADSCALE_DERP_CONFIG_DST),$(HEADSCALE_USER),$(HEADSCALE_GROUP),0640) && \
 		touch "$(HEADSCALE_CHANGED_STAMP)"; \
 	  fi
@@ -192,8 +182,7 @@ headscale-restart: headscale-user headscale-dirs
 		$(run_as_root) systemctl restart headscale; \
 		rm -f "$(HEADSCALE_CHANGED_STAMP)"; \
 	else \
-		[ "$(VERBOSE)" -lt 1 ] || \
-			$(VLOG) "⏩ Headscale already converged"; \
+		$(VLOG) "⏩ Headscale already converged"; \
 	fi
 
 # --------------------------------------------------------------------
@@ -202,14 +191,10 @@ headscale-restart: headscale-user headscale-dirs
 # Define a function instead of a target
 define HEADSCALE_VERIFY_FN
 	/bin/sh -c '\
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "[verify] 🔍 Verifying Headscale"; \
-	fi; \
+	$(VLOG) "[verify] 🔍 Verifying Headscale"; \
 	\
 	$(run_as_root) systemctl is-active --quiet headscale || exit 1; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "[verify] ✅ Headscale service running"; \
-	fi; \
+	$(VLOG) "[verify] ✅ Headscale service running"; \
 	'
 endef
 

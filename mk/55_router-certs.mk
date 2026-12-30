@@ -100,9 +100,7 @@ router-certs-prepare: install-all acme-issue-sync certs-create router-certs-depl
 
 .PHONY: router-certs-deploy
 router-certs-deploy: router-bootstrap-primitives install-all router-certs-prereqs-ssh router-certs-prepare $(STAMP_SOPS)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔐 Deploying ECC TLS to router"; \
-	fi; \
+	@$(VLOG) "🔐 Deploying ECC TLS to router"; \
 	$(call WITH_SECRETS, \
 		if [ -f /etc/homelab/acme-env.sh ]; then \
 			set -a; \

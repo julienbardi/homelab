@@ -35,7 +35,7 @@ ensure-host-default-route: ensure-state-dirs | $(run_as_root)
 			$(run_as_root) ip route add default via "$(LAN_ROUTER)" dev "$$IFACE" || true; \
 			echo "✅ Default route via $(LAN_ROUTER) on $$IFACE added"; \
 		else \
-			if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Default route already via $(LAN_ROUTER) on $$IFACE"; fi; \
+			$(VLOG) "🟢 Default route already via $(LAN_ROUTER) on $$IFACE"; \
 		fi; \
 	}
 
@@ -53,7 +53,7 @@ ensure-hub01-default-route: install-ssh-config secrets-ready
 # NAS
 nas-bootstrap: install-ssh-config ensure-host-default-route
 	@if ping -c1 $(LAN_NAS) >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 NAS $(LAN_NAS) reachable"; fi; \
+		$(VLOG) "🟢 NAS $(LAN_NAS) reachable"; \
 	else \
 		echo "⚠️ NAS $(LAN_NAS) unreachable"; \
 		exit 0; \
@@ -62,7 +62,7 @@ nas-bootstrap: install-ssh-config ensure-host-default-route
 # Synology
 synology-bootstrap: install-ssh-config ensure-host-default-route
 	@if ping -c1 $(LAN_SYNOLOGY) >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge 1 ]; $(VLOG) "🟢 NAS $(LAN_SYNOLOGY) reachable"; fi; \
+		$(VLOG) "🟢 NAS $(LAN_SYNOLOGY) reachable"; \
 	else \
 		echo "⚠️ NAS $(LAN_SYNOLOGY) unreachable"; \
 		exit 0; \
@@ -75,7 +75,7 @@ qnap-bootstrap: install-ssh-config ensure-host-default-route
 		echo "⚠️ QNAP unreachable — skipping qnap-bootstrap"; \
 		exit 0; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔧 QNAP reachable — healing route…"; fi; \
+	$(VLOG) "🔧 QNAP reachable — healing route…"; \
 	$(call REMOTE_DEFAULT_ROUTE_HEALER,$(SSH_HOST_QNAP),$(QNAP_LAN_IFACE))
 
 # hub01
@@ -85,5 +85,5 @@ hub01-bootstrap: install-ssh-config ensure-hub01-default-route
 		echo "⚠️ hub01 unreachable — skipping hub01-bootstrap"; \
 		exit 0; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔧 hub01 reachable — healing route…"; fi; \
+	$(VLOG) "🔧 hub01 reachable — healing route…"; \
 	$(call REMOTE_DEFAULT_ROUTE_HEALER,$(SSH_HOST_HUB01),$(HUB01_LAN_IFACE))

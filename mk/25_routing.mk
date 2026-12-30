@@ -35,7 +35,7 @@ ensure-default-route: \
 		router-ipv6-converge \
 		homelab-prefix-converge | $(run_as_root)
 	@set -euo pipefail; \
-	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Ensuring IPv4 default route via $(LAN_ROUTER)"; \
+	$(VLOG) "🔍 Ensuring IPv4 default route via $(LAN_ROUTER)"; \
 	current_gw=$$(ip route show default | awk '/default/ {print $$3}'); \
 	current_dev=$$(ip route show default | awk '/default/ {print $$5}'); \
 	\
@@ -68,7 +68,7 @@ ensure-default-route: \
 	# the previous RA and arrival of the next periodic RA the route table can \
 	# transiently have no default. Wait longer (30s), then actively solicit \
 	# one RS before failing, so a healthy router never flakes the converge. \
-	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Waiting for IPv6 default route..."; \
+	$(VLOG) "🔍 Waiting for IPv6 default route..."; \
 	route6_ready=0; \
 	for i in 1 2 3 4 5 6; do \
 			if ip -6 route show default | grep -q .; then \
@@ -94,7 +94,7 @@ ensure-default-route: \
 			ip -6 route show || true; \
 			exit 1; \
 	fi; \
-	[ "$(VERBOSE)" -lt 1 ] || echo "✅ IPv6 default route present"; \
+	echo "✅ IPv6 default route present"; \
 	\
 	# 2. Require global IPv6 address (2xxx::/3) — needed for NAT66 masquerade source \
 	if ! ip -6 addr show dev $(NAS_LAN_IFACE) | grep -q 'inet6 2'; then \
@@ -102,11 +102,11 @@ ensure-default-route: \
 		echo "   NAT66 will fallback to IPv4-only egress."; \
 		echo "   This is non-fatal: see docs/network-contract.md IPv6 Internet section."; \
 	else \
-		[ "$(VERBOSE)" -lt 1 ] || echo "✅ Global IPv6 address present on $(NAS_LAN_IFACE) (NAT66 masquerade source ready)"; \
+		echo "✅ Global IPv6 address present on $(NAS_LAN_IFACE) (NAT66 masquerade source ready)"; \
 	fi; \
 	\
 	# 3+4. Require ULA IPv6 on $(NAS_LAN_IFACE) AND router ULA advertisement \
-	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Waiting for ULA IPv6 address on $(NAS_LAN_IFACE)..."; \
+	$(VLOG) "🔍 Waiting for ULA IPv6 address on $(NAS_LAN_IFACE)..."; \
 	ula_found=0; \
 	for i in 1 2 3 4 5; do \
 		if ip -6 addr show dev $(NAS_LAN_IFACE) | grep -q 'inet6 fd'; then \
@@ -122,7 +122,7 @@ ensure-default-route: \
 	fi; \
 	\
 	# 5. WG clients must NOT receive delegated global IPv6 (enforced in wg-generate-configs.sh) \
-	[ "$(VERBOSE)" -lt 1 ] || echo "✅ IPv6 routing invariants checked (ULA + global + default route)"
+	echo "✅ IPv6 routing invariants checked (ULA + global + default route)"
 
 # ------------------------------------------------------------
 # IPv6 default route — learned via RA from the router.
@@ -133,7 +133,7 @@ ensure-default-route: \
 
 ensure-ipv6-default-route:
 	@set -euo pipefail; \
-	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Ensuring IPv6 default route (via router RA on $(NAS_LAN_IFACE))"; \
+	$(VLOG) "🔍 Ensuring IPv6 default route (via router RA on $(NAS_LAN_IFACE))"; \
 	current_gw6=$$(ip -6 route show default | awk '/default/ {print $$3; exit}'); \
 	\
 	if [ -z "$$current_gw6" ]; then \
@@ -143,9 +143,9 @@ ensure-ipv6-default-route:
 		exit 1; \
 	fi; \
 	\
-	[ "$(VERBOSE)" -lt 1 ] || echo "♻️  IPv6 default route present via $$current_gw6"
+	$(VLOG) "♻️  IPv6 default route present via $$current_gw6"
 
 .PHONY: homelab-prefix-converge
 homelab-prefix-converge: secrets-ready | $(run_as_root)
-	@[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🔍 Running homelab-prefix-converge..."
+	@$(VLOG) "🔍 Running homelab-prefix-converge..."
 	@$(run_as_root) env HOME="$(ACTUAL_HOME)" REPO_ROOT="$(REPO_ROOT)" NAS_LAN_IFACE="$(NAS_LAN_IFACE)" $(INSTALL_PATH)/homelab-prefix-converge.sh

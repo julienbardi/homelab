@@ -25,9 +25,7 @@ $(if $(wildcard $(IP6TABLES)),,$(error ip6tables not found at $(IP6TABLES)))
 ifneq ($(strip $(ROUTER_WG_SUBNET6)),)
 
 firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔓 Allowing router-terminated WireGuard clients to access NAS"; \
-	fi
+	@$(VLOG) "🔓 Allowing router-terminated WireGuard clients to access NAS"; \
 
 	@if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT 2>/dev/null; then \
 		  $(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT; \
@@ -50,15 +48,11 @@ else
 # Skip IPv4 rules if WG IPv4 subnet is empty
 ifeq ($(strip $(ROUTER_WG_SUBNET)),)
 firewall-nas:
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "⏭️ Skipping NAS IPv4 firewall rules: ROUTER_WG_SUBNET is empty"; \
-	fi
+	@$(VLOG) "⏭️ Skipping NAS IPv4 firewall rules: ROUTER_WG_SUBNET is empty"; \
 else
 
 firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🔓 Allowing router-terminated WireGuard clients to access NAS (IPv4 only)"; \
-	fi
+	@$(VLOG) "🔓 Allowing router-terminated WireGuard clients to access NAS (IPv4 only)"; \
 
 	@if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT 2>/dev/null; then \
 		  $(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT; \
@@ -93,14 +87,10 @@ nft-sync: $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 
 nft-apply: install-nft-apply nft-sync
 	@$(run_as_root) sh -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔧 Applying nftables ruleset"; \
-		fi; \
+		$(VLOG) "🔧 Applying nftables ruleset"; \
 		$(INSTALL_PATH)/homelab-nft-apply.sh >/dev/null 2>&1 || true; \
 		sha256sum "$(HOMELAB_NFT_RULESET)" | awk "{print \$$1}" > "$(HOMELAB_NFT_HASH_FILE)"; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "📋 Recorded nftables ruleset hash"; \
-		fi; \
+		$(VLOG) "📋 Recorded nftables ruleset hash"; \
 	'
 
 nft-confirm: | $(run_as_root)
@@ -114,9 +104,7 @@ nft-confirm: | $(run_as_root)
 
 nft-install: install-nft-apply | $(run_as_root)
 	@$(run_as_root) sh -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🛡️ Installing homelab nftables firewall"; \
-		fi; \
+		$(VLOG) "🛡️ Installing homelab nftables firewall"; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 $(REPO_ROOT)/scripts/homelab-nft-confirm.sh $(INSTALL_PATH)/homelab-nft-confirm.sh; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 $(REPO_ROOT)/scripts/homelab-nft-rollback.sh $(INSTALL_PATH)/homelab-nft-rollback.sh; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0644 $(REPO_ROOT)/config/systemd/homelab-nft.service /etc/systemd/system/homelab-nft.service; \
@@ -124,9 +112,7 @@ nft-install: install-nft-apply | $(run_as_root)
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0644 $(REPO_ROOT)/config/systemd/homelab-nft-rollback.timer /etc/systemd/system/homelab-nft-rollback.timer; \
 		systemctl daemon-reload >/dev/null 2>&1; \
 		systemctl enable homelab-nft.service homelab-nft-rollback.timer >/dev/null 2>&1 || true; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "✅ Firewall units installed (not yet applied)"; \
-		fi; \
+		echo "✅ Firewall units installed (not yet applied)"; \
 	'
 
 nft-status: | $(run_as_root)
@@ -134,14 +120,10 @@ nft-status: | $(run_as_root)
 
 nft-install-rollback: | $(run_as_root)
 	@$(run_as_root) sh -c '\
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "⏪ Installing homelab nft rollback units"; \
-		fi; \
+		$(VLOG) "⏪ Installing homelab nft rollback units"; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0644 $(REPO_ROOT)/config/systemd/homelab-nft-rollback.service /etc/systemd/system/homelab-nft-rollback.service; \
 		install -o $(ROOT_UID) -g $(ROOT_GID) -m 0644 $(REPO_ROOT)/config/systemd/homelab-nft-rollback.timer /etc/systemd/system/homelab-nft-rollback.timer; \
 		systemctl daemon-reload >/dev/null 2>&1; \
 		systemctl enable homelab-nft-rollback.timer >/dev/null 2>&1 || true; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "✅ nft rollback units installed"; \
-		fi; \
+		echo "✅ nft rollback units installed"; \
 	'

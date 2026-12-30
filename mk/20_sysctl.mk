@@ -36,15 +36,11 @@ endef
 
 define set_ipv6_token
 { \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 Checking IPv6 ULA address convergence ($(NAS_LAN_IP6))..."; \
-	fi; \
+	$(VLOG) "🔍 Checking IPv6 ULA address convergence ($(NAS_LAN_IP6))..."; \
 	for iface in $(NAS_LAN_IFACE); do \
 		if [ -d "/sys/class/net/$$iface" ]; then \
 			if ip -6 addr show dev $$iface scope global | grep -q " $(NAS_LAN_IP6)/"; then \
-				if [ "$(VERBOSE)" -ge 1 ]; then \
-					echo "✅ $$iface: ULA IPv6 address already converged to $(NAS_LAN_IP6)."; \
-				fi; \
+				$(VLOG) "✅ $$iface: ULA IPv6 address already converged to $(NAS_LAN_IP6)."; \
 			else \
 				$(VLOG) "🔄 $$iface: ULA IPv6 not found. Adding $(NAS_LAN_IP6)..."; \
 				$(run_as_root) ip -6 addr add $(NAS_LAN_IP6)/64 dev $$iface 2>/dev/null || true; \
@@ -89,10 +85,10 @@ ensure-accept-ra:
 
 install-homelab-sysctl: set-ipv6-token | $(run_as_root)
 	@set -eu; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; fi; \
+	$(VLOG) "🔄 Rendering sysctl config for NAS_LAN_IFACE=$(NAS_LAN_IFACE) ..."; \
 	tmpfile=$$(mktemp); \
 	envsubst < "$(SYSCTL_SRC)" > $$tmpfile; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Validating rendered sysctl..."; fi; \
+	$(VLOG) "🔍 Validating rendered sysctl..."; \
 	if ! grep -q "net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2" $$tmpfile; then \
 		echo "❌ ERROR: Rendered sysctl missing net.ipv6.conf.$(NAS_LAN_IFACE).accept_ra = 2"; \
 		rm -f $$tmpfile; exit 1; \

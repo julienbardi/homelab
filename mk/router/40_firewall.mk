@@ -142,19 +142,19 @@ router-nat-install: router-install-scripts
 	@$(VLOG) "🔧 Rendering and deploying NAT rules"
 	@if [ ! -f "$(WG_INTERFACES_TSV)" ]; then \
 		echo "❌ Topology file missing at $(WG_INTERFACES_TSV)"; exit 1; \
-	fi
-
-	# 0a) Validate TSV header contract
-	@awk -F'\t' 'NR==1 { \
+	fi; \
+	\
+	# 0a) Validate TSV header contract \
+	awk -F'\t' 'NR==1 { \
 		if ($$1!="iface" || $$2!="host" || $$3!="port" || $$7!="enabled") { \
 			print "❌ wg-interfaces.tsv: unexpected column layout"; \
 			print "   expected: iface, host, port, ..., enabled"; \
 			exit 1; \
 		} \
-	}' "$(WG_INTERFACES_TSV)"
-
-	# 0b) Validate all rows (syntax, semantics, collisions)
-	@awk -F'\t' -v lan_nas="$(LAN_NAS)" -v r_ssh="$$ROUTER_SSH_PORT" ' \
+	}' "$(WG_INTERFACES_TSV)"; \
+	\
+	# 0b) Validate all rows (syntax, semantics, collisions) \
+	awk -F'\t' -v lan_nas="$(LAN_NAS)" -v r_ssh="$$ROUTER_SSH_PORT" ' \
 		BEGIN { \
 			synology_ports["5006"]=1; \
 			synology_ports["6690"]=1; \
@@ -225,14 +225,14 @@ router-nat-install: router-install-scripts
 				exit 1; \
 			} \
 		} \
-	' "$(WG_INTERFACES_TSV)"
-
-	# 1) Write base script via native Make I/O
-	@mkdir -p $(dir $(TMP_ROUTER_NAT))
-	$(file >$(TMP_ROUTER_NAT),$(ROUTER_NAT_SCRIPT))
-
-	# 2) Append WG-derived NAT rules safely isolating shell scope variables
-	@awk -F'\t' -v lan_nas="$(LAN_NAS)" '\
+	' "$(WG_INTERFACES_TSV)"; \
+	\
+	# 1) Write base script via native Make I/O \
+	mkdir -p $(dir $(TMP_ROUTER_NAT)) \
+	$(file >$(TMP_ROUTER_NAT),$(ROUTER_NAT_SCRIPT)); \
+	\
+	# 2) Append WG-derived NAT rules safely isolating shell scope variables \
+	awk -F'\t' -v lan_nas="$(LAN_NAS)" '\
 		NR==1 { next } \
 		$$0 ~ /^#/ { next } \
 		$$0 ~ /^[[:space:]]*$$/ { next } \
@@ -256,15 +256,15 @@ router-nat-install: router-install-scripts
 				printf "ip6tables -A HOMELAB_INPUT -p udp --dport %s -j ACCEPT\n", port; \
 			} \
 		} \
-	' "$(WG_INTERFACES_TSV)" >> "$(TMP_ROUTER_NAT)"
-
-	# 2b) Global WG NAT rules are emitted by the generated wg-firewall.sh
-	# (per-peer MASQUERADE in wg-generate-configs.sh); no static rules here.
-	# Legacy 10.89.101.0/24 MASQUERADE/FORWARD rules were removed — the live
-	# wgs1 subnet is 10.101.0.0/24 and wg-firewall.sh cleans up old rules.
-
-	# 3) Execute synchronization pipeline wrapping cleanup actions into immediate continuation
-	@{ \
+	' "$(WG_INTERFACES_TSV)" >> "$(TMP_ROUTER_NAT)"; \
+	\
+	# 2b) Global WG NAT rules are emitted by the generated wg-firewall.sh \
+	# (per-peer MASQUERADE in wg-generate-configs.sh); no static rules here. \
+	# Legacy 10.89.101.0/24 MASQUERADE/FORWARD rules were removed — the live \
+	# wgs1 subnet is 10.101.0.0/24 and wg-firewall.sh cleans up old rules. \
+	\
+	# 3) Execute synchronization pipeline wrapping cleanup actions into immediate continuation \
+	{ \
 		rc=0; \
 		$(INSTALL_FILE_IF_CHANGED) \
 			"" "" "$(TMP_ROUTER_NAT)" \
@@ -344,7 +344,7 @@ router-nat-dump: | router-ssh-check
 
 .PHONY: router-firewall-started
 router-firewall-started: router-install-scripts router-nat-install
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🔁 Reloading router firewall (firewall-start)"; fi
+	@$(VLOG) "🔁 Reloading router firewall (firewall-start)"
 
 	# NOTE:
 	#   This SSH call MUST remain raw (no SSH_HOST_ROUTER alias).

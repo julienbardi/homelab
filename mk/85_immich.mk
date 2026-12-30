@@ -52,17 +52,17 @@ deploy-immich-config: ensure-state-dirs secrets-ready | $(run_as_root)
 	changed=0; \
 	\
 	if ! cmp -s "$$tmp_compose" "$(IMMICH_COMPOSE_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 docker-compose.yml changed"; \
+		$(VLOG) "🔄 docker-compose.yml changed"; \
 		changed=1; \
 	fi; \
 	\
 	if ! cmp -s "$$tmp_env" "$(IMMICH_ENV_SHADOW)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 .env changed"; \
+		$(VLOG) "🔄 .env changed"; \
 		changed=1; \
 	fi; \
 	\
 	if [ $$changed -eq 1 ]; then \
-		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🔄 Immich configuration changed"; \
+		$(VLOG) "🔄 Immich configuration changed"; \
 		\
 		$(run_as_root) pct exec $(IMMICH_CT) -- \
 			install -d -m 0755 "$(IMMICH_REMOTE_DIR)"; \
@@ -92,8 +92,7 @@ deploy-immich-config: ensure-state-dirs secrets-ready | $(run_as_root)
 
 configure-immich-ct: | $(run_as_root)
 	@if ! $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
-		[ "$(VERBOSE)" -lt "1" ] || \
-			$(VLOG) "🔧 Enabling Immich LXC auto-start..."; \
+		$(VLOG) "🔧 Enabling Immich LXC auto-start..."; \
 		$(run_as_root) pct set $(IMMICH_CT) --onboot 1; \
 	fi
 
@@ -111,14 +110,14 @@ immich-deploy: configure-immich-ct deploy-immich-config | $(run_as_root)
 			exit 1; \
 		fi; \
 	else \
-		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 Immich already up-to-date"; \
+		$(VLOG) "🟢 Immich already up-to-date"; \
 	fi
 
 .PHONY: immich-verify
 
 immich-verify: | $(run_as_root)
 	@if $(run_as_root) pct config $(IMMICH_CT) | grep -q '^onboot: 1$$'; then \
-		echo "✅ Immich auto-start enabled"; \
+		$(VLOG) "✅ Immich auto-start enabled"; \
 	else \
 		echo "❌ Immich auto-start disabled"; \
 		$(VLOG) "💡 Fix: make immich-deploy"; \
