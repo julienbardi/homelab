@@ -874,8 +874,6 @@ for root in "$MOVIES" "$JAM" "$MP3S"; do
     vlog "Completed: $root"
 done
 
-if [ "$VERBOSE" -ge 1 ]; then
-    printf '✅ Jellyfin media ACL %s complete\n' "$MODE"
-fi
+printf '✅ Jellyfin media ACL %s complete\n' "$MODE"
 
 exit 0

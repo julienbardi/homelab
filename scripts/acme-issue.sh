@@ -364,6 +364,4 @@ printf '✅ RSA certificate valid (%s days remaining)\n' "${RSA_DAYS:-0}"
 	vlog "│ RSA SANs ${RSA_SANS:-N/A}"
 	vlog "│ RSA fingerprint ${RSA_FP:-N/A}"
 
-if [ "${VERBOSE:-0}" -ge 1 ]; then
-	echo "✅ ACME validation complete"
-fi
+echo "✅ ACME validation complete"

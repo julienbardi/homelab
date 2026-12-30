@@ -21,6 +21,8 @@ Forbidden:
   - raw `VERBOSE -ge 1` gates wrapping echo/log/printf in scripts/*.sh —
     use vlog() instead (the shell-side $(VLOG); verdict icons ✅/❌/⚠️
     and gates inside vlog() itself are exempt)
+  - `VERBOSE -ge 1` gates wrapping verdict echoes (✅/❌/⚠️) in
+    scripts/*.sh — verdicts always print, unconditionally
 
 Exit 0: all VERBOSE uses are canonical. Exit 1: violations listed.
 Read-only: parses Makefile, mk/**/*.mk, and scripts/*.sh; never modifies state.
@@ -91,8 +93,13 @@ def check_shell_gates(path):
         return
     for m in SHELL_VERBOSE_GATE.finditer(text):
         args = m.group("args")
-        # Verdict echoes always print — exempt.
+        # Verdict echoes always print — a gate around one is a violation.
         if any(icon in args for icon in ("✅", "❌", "⚠️")):
+            lineno = text.count("\n", 0, m.start()) + 1
+            yield lineno, (
+                "verdict echo gated by VERBOSE — verdicts (✅/❌/⚠️) "
+                "always print unconditionally"
+            )
             continue
         # The gate inside a vlog() definition itself — exempt: the nearest
         # preceding function definition is vlog() and its closing `}` has
