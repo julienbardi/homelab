@@ -141,7 +141,7 @@ jellyfin-ct-configure: jellyfin-mounts-configure
 	groupadd $(JELLYFIN_ADMIN_GROUP); \
 	for user in '"$$admins_members"'; do \
 		id "$$user" >/dev/null 2>&1 || \
-		useradd -m -s /bin/bash -G $(JELLYFIN_ADMIN_GROUP) "$$user"; \
+		useradd -N -m -s /bin/bash -G $(JELLYFIN_ADMIN_GROUP) "$$user" < /dev/null; \
 	done'
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
 	if ! locale -a | grep -qi "^en_US\.utf8$$"; then \
