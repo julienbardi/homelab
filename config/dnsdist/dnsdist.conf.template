@@ -50,18 +50,29 @@ getPool(""):setCache(pc)
 -- /0 entries. VPN client ranges are listed explicitly:
 --   100.64.0.0/10 + fd7a:115c:a1e0::/48  = Headscale/Tailscale
 --   100.107.0.0/16 + fd8c:b731:7def:17e7::/64 = NetBird peers
--- (verified against live wt0 and the NetBird store.db, 2026-12-30)
+--   10.7.0.0/24 + fd89:7a3b:42c0:7::/64       = WireGuard wg7 (NAS)
+--   10.101.0.0/24 + fd89:7a3b:42c0:101::/64   = WireGuard wgs1 (router)
+-- (Headscale/NetBird verified against live wt0 and the NetBird
+-- store.db; WireGuard ranges from wireguard/input/wg-interfaces.tsv
+-- and live wg7 on PVE, 2026-12-30. The WireGuard IPv4 ranges are
+-- also inside 10.0.0.0/8 and the IPv6 ranges inside ${ULA_PREFIX};
+-- listed explicitly, as in the Caddyfile, so narrowing either broad
+-- entry cannot silently cut off WireGuard clients.)
 -- ------------------------------------------------------------
 setACL({
   "127.0.0.0/8",
   "::1/128",
   "10.0.0.0/8",
+  "10.7.0.0/24",
+  "10.101.0.0/24",
   "100.64.0.0/10",
   "100.107.0.0/16",
   "${LAN_SUBNET}",
   "${ULA_PREFIX}",
   "fd7a:115c:a1e0::/48",
-  "fd8c:b731:7def:17e7::/64"
+  "fd8c:b731:7def:17e7::/64",
+  "fd89:7a3b:42c0:7::/64",
+  "fd89:7a3b:42c0:101::/64"
 })
 
 -- ------------------------------------------------------------
