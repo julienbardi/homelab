@@ -48,17 +48,33 @@ ensure-state-dirs: | $(run_as_root)
 # Bootstrap: Privilege Wrapper + IFC Engines
 # --------------------------------------------------------------------
 
+# Bootstrap rules cannot use $(run_as_root) yet (they install it), so
+# they authenticate directly. Serialize the interactive prompt under
+# flock so parallel bootstrap rules do not race on the TTY: the first
+# caller runs sudo -v once, the rest hit the warm timestamp cache.
+define SUDO_AUTH
+	if ! sudo -n true 2>/dev/null; then \
+		if command -v flock >/dev/null 2>&1; then \
+			flock "${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'sudo -n true 2>/dev/null || sudo -v'; \
+		else \
+			sudo -v; \
+		fi; \
+	fi
+endef
+
 # 1. Privilege Boundary
 $(run_as_root): $(RUN_ROOT_SRC)
 	@$(VLOG) "🚀 Bootstrapping $(run_as_root) ..."
-	@sudo mkdir -p $(INSTALL_SBIN_PATH)
-	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
+	@$(call SUDO_AUTH)
+	@sudo -n mkdir -p $(INSTALL_SBIN_PATH)
+	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 # 2. IFC v3 (single-file engine)
 $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
 	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILE_IF_CHANGED) ..."
-	@sudo mkdir -p $(INSTALL_PATH)
-	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
+	@$(call SUDO_AUTH)
+	@sudo -n mkdir -p $(INSTALL_PATH)
+	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 # 3. IFC v3 (vector engine)
 # Note: no order-only prereq — INSTALL_FILE_IF_CHANGED_V3 is undefined
@@ -66,7 +82,8 @@ $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
 # no ordering benefit here.
 $(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC)
 	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILES_IF_CHANGED) ..."
-	@sudo install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
+	@$(call SUDO_AUTH)
+	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 
 # --------------------------------------------------------------------
