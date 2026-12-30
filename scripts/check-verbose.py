@@ -16,13 +16,15 @@ Forbidden:
   - hardcodes: VERBOSE=1 / VERBOSE=2 in recipes, VERBOSE:-1 / VERBOSE:-2
   - duplicate VERBOSE ?= definitions (Makefile is the single source)
   - raw `echo` of progress icons in recipes — use $(VLOG) "msg" instead
-    (verdict icons ✅/❌/⚠️ stay plain echo and always print)
+    (final verdicts ✅/❌/⚠️ stay plain echo and always print;
+    intermediate/step-level ✅ results are progress and may use $(VLOG))
   - $(call verbose_echo,...) — superseded by $(VLOG)
   - raw `VERBOSE -ge 1` gates wrapping echo/log/printf in scripts/*.sh —
-    use vlog() instead (the shell-side $(VLOG); verdict icons ✅/❌/⚠️
-    and gates inside vlog() itself are exempt)
-  - `VERBOSE -ge 1` gates wrapping verdict echoes (✅/❌/⚠️) in
-    scripts/*.sh — verdicts always print, unconditionally
+    use vlog() instead (the shell-side $(VLOG); gates inside vlog()
+    itself are exempt)
+  - `VERBOSE -ge 1` gates wrapping final verdict echoes (✅/❌/⚠️) in
+    scripts/*.sh — final verdicts always print, unconditionally
+    (intermediate/step-level ✅ results are progress and use vlog())
 
 Exit 0: all VERBOSE uses are canonical. Exit 1: violations listed.
 Read-only: parses Makefile, mk/**/*.mk, and scripts/*.sh; never modifies state.
@@ -61,7 +63,8 @@ BARE_VERBOSE = re.compile(r'\$(?:\{VERBOSE\}|VERBOSE\b)(?!\s*:-)')
 
 # Progress icons: informational echoes that must go through $(VLOG) so they
 # are suppressed at VERBOSE=0. Verdict icons (✅/❌/⚠️) are deliberately
-# absent — they always print via plain echo.
+# absent — final verdicts always print via plain echo, while
+# intermediate/step-level ✅ results are progress and may use $(VLOG).
 PROGRESS_ICONS = "🔍🚀📦🔧📝📋📊🔐🛡️⚙️💡🔑🌐🗑️⬇️⬆️⏩🔄ℹ️➡️🟢🚨📡"
 # A raw `echo` (not $(VLOG)) printing a progress icon, in command position:
 # after tabs/@, `;`, `&&`, `||`, `then`, `do`, or `else`.
@@ -73,8 +76,8 @@ RAW_PROGRESS_ECHO = re.compile(
 VERBOSE_ECHO_CALL = re.compile(r'\$\(call\s+verbose_echo\b')
 
 # A raw `VERBOSE -ge 1` gate wrapping an echo/log/printf in a shell script.
-# Progress output must go through vlog() (the shell-side $(VLOG)); the gate
-# inside a vlog() definition itself is exempt, as are verdict echoes
+# Progress output must go through vlog() (the. Gates wrapping commands
+# is exempt, as are verdict echoes
 # (✅/❌/⚠️). Gates wrapping commands (e.g. acme-issue.sh's --set-default-ca)
 # and escaped gates inside embedded shell strings (deploy_certificates.sh's
 # heredoc) do not match this pattern and are not flagged.
@@ -93,12 +96,14 @@ def check_shell_gates(path):
         return
     for m in SHELL_VERBOSE_GATE.finditer(text):
         args = m.group("args")
-        # Verdict echoes always print — a gate around one is a violation.
-        if any(icon in args for icon in ("✅", "❌", "⚠️")):
+        # Final verdict echoes always print — a gate around one is a
+        # violation. Intermediate/step-level ✅ results are progress and
+        # belong in vlog(), so they are flagged by the generic rule below.
+        if any(icon in args for icon in ("❌", "⚠️")):
             lineno = text.count("\n", 0, m.start()) + 1
             yield lineno, (
-                "verdict echo gated by VERBOSE — verdicts (✅/❌/⚠️) "
-                "always print unconditionally"
+                "final verdict echo gated by VERBOSE — final verdicts "
+                "(❌/⚠️) always print unconditionally"
             )
             continue
         # The gate inside a vlog() definition itself — exempt: the nearest
