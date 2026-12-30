@@ -30,7 +30,7 @@ wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 				if [ "$$EC" != "0" ] && [ "$$EC" != "3" ]; then exit "$$EC"; fi; \
 				$(WG_SUDO) rm -f "$(WG_NAS_DIRTY_STAMP)"; \
 		else \
-				echo "✨ NAS interfaces match runtime expectations (skipping processing)"; \
+				$(VLOG) "ℹ️ NAS interfaces match runtime expectations (skipping processing)"; \
 		fi
 
 wg-up-nas: wg-install-nas

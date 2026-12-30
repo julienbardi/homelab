@@ -21,7 +21,7 @@ router-bootstrap-wg-keys:
 		priv="$$(nvram get wgs1_priv 2>/dev/null || true)"; \
 		pub="$$(nvram get wgs1_pub 2>/dev/null || true)"; \
 		if [ -n "$$priv" ] && [ -n "$$pub" ]; then \
-			echo "🔒 Existing WireGuard identity found in NVRAM (wgs1)."; \
+			$(VLOG) "ℹ️ Existing WireGuard identity found in NVRAM (wgs1)."; \
 			exit 0; \
 		fi; \
 		$(VLOG) "🔐 Generating new WireGuard identity for wgs1 in NVRAM..."; \
