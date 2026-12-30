@@ -272,11 +272,19 @@ dnsdist-config: dnsdist-systemd-caps deploy-dnsdist-certs
 # dnsdist-validate stays pure-inspect (--check-config only); the
 # converge chain deploys config before validating via dnsdist-enable.
 dnsdist-enable: dnsdist-config dnsdist-validate
-install-kdig: check-dnsdist-doh-local
 
-# Converge chain: install kdig, enable dnsdist, then verify.
+# Converge chain: install kdig, enable dnsdist, then verify. Each
+# verification check carries an order-only prerequisite on
+# dnsdist-enable so it runs only after dnsdist-enable has installed
+# the config and restarted the service; listing the checks as plain
+# siblings of dnsdist-enable would let them race the restart under -j.
+# install-kdig is a package install only (mk/prereqs-knot.mk); the
+# DoH probe is a verification step, not an install prerequisite.
 .PHONY: dnsdist-converge
 dnsdist-converge: install-kdig dnsdist-enable assert-dnsdist-running check-dnsdist-doh-local check-dnsdist-listeners
+assert-dnsdist-running: | dnsdist-enable
+check-dnsdist-doh-local: | dnsdist-enable
+check-dnsdist-listeners: | dnsdist-enable
 
 # Master umbrella depends on the final verification and setup leaves
 dnsdist: dnsdist-converge
