@@ -143,12 +143,18 @@ vlog() {
 
 # Privilege boundary:
 #   - If already root, run directly
-#   - Otherwise escalate via sudo
+#   - Otherwise escalate via sudo, serializing the interactive
+#     prompt under flock so parallel callers do not race on the TTY
 run_as_root() {
 	if [[ $EUID -eq 0 ]]; then
 		"$@"
+	elif sudo -n true 2>/dev/null; then
+		sudo -- "$@"
+	elif command -v flock >/dev/null 2>&1; then
+		flock "${TMPDIR:-/tmp}/run-as-root.lock" sudo -v
+		sudo -- "$@"
 	else
-		sudo "$@"
+		sudo -- "$@"
 	fi
 }
 

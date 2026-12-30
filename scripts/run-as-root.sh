@@ -83,11 +83,33 @@ fi
 # --------------------------------------------------------------------
 # BRANCH B — Escalation via sudo
 # --------------------------------------------------------------------
-# Replaces the process image using sudo. Preserves designated keys
-# without forcing non-interactive failure mode (-n is omitted).
+# Replaces the process image using sudo. Preserves designated keys.
+# Authentication is serialized: a warm sudo timestamp cache is used
+# when available; otherwise the interactive prompt is taken under a
+# flock so parallel invocations (make -j) do not race on the TTY.
+# The first caller authenticates once; the rest hit the warm cache.
 # --------------------------------------------------------------------
 if command -v sudo >/dev/null 2>&1; then
 	export PATH="$ROOT_PATH"
+	if sudo -n true 2>/dev/null; then
+		exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+	fi
+	if command -v flock >/dev/null 2>&1; then
+		exec 9>"${TMPDIR:-/tmp}/run-as-root.lock"
+		flock -x 9
+		if sudo -n true 2>/dev/null; then
+			exec 9>&-
+			exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+		fi
+		if [ ! -t 0 ]; then
+			exec 9>&-
+			echo "run-as-root: sudo authentication required but stdin is not a TTY" >&2
+			exit 77
+		fi
+		sudo -v
+		exec 9>&-
+		exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+	fi
 	exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
 fi
 
