@@ -135,6 +135,7 @@ if [ "$TYPE" = "raw" ]; then
 	case "$RC" in
 		"${INSTALL_IF_CHANGED_EXIT_UNCHANGED}") exit "$RC";;
 		"${INSTALL_IF_CHANGED_EXIT_CHANGED}")
+			mkdir -p "$(dirname "$STAMP")"
 			touch "$STAMP"
 			vlog "🚀 Installed raw binary: $DEST"
 
@@ -195,7 +196,7 @@ RC=0
 
 case "$RC" in
 	"${INSTALL_IF_CHANGED_EXIT_UNCHANGED}") exit "$RC";;
-	"${INSTALL_IF_CHANGED_EXIT_CHANGED}") touch "$STAMP";
+	"${INSTALL_IF_CHANGED_EXIT_CHANGED}") mkdir -p "$(dirname "$STAMP")"; touch "$STAMP";
 		vlog "🚀 Installed/updated $DEST";exit "$RC";;
 	*) exit "$RC";;
 esac
