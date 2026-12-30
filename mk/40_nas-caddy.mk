@@ -260,7 +260,7 @@ nas-caddy-validate: nas-caddy-certs nas-caddy-fmt | $(run_as_root)
 # Formats the repo source in place; the source is operator-owned, so no
 # privilege escalation is needed. Idempotent: a no-op when already formatted.
 nas-caddy-fmt:
-	@$(VLOG) " Formatting Caddyfile"
+	@$(VLOG) "✨ Formatting Caddyfile"
 	@"$(NAS_CADDY_BIN)" fmt --overwrite "$(SRC_NAS_CADDYFILE)"
 
 .PHONY: free-web-ports
