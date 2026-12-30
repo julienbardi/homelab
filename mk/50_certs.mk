@@ -57,9 +57,7 @@ certs-deploy: \
         certs-deploy-proxmox \
         certs-deploy-router \
         certs-deploy-qnap
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔐 Certificates deployed"; \
-	fi
+	$(VLOG) "🔐 Certificates deployed"; \
 
 certs-deploy-caddy: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy caddy
@@ -80,9 +78,7 @@ certs-deploy-qnap: | $(run_as_root)
 	@$(run_as_root) $(CERTS_DEPLOY) deploy qnap
 
 certs-ensure: certs-deploy
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔄 certificates ensured"; \
-	fi
+	$(VLOG) "🔄 certificates ensured"; \
 
 certs-status:
 	@echo "CA private: $(CA_KEY)"; ls -l "$(CA_KEY)" || true
@@ -126,9 +122,7 @@ install-helpers: $(INSTALL_PATH)/common.sh \
 	$(INSTALL_PATH)/deploy_dsm.sh \
 	$(INSTALL_PATH)/dsm-cert-probe.sh \
 	$(INSTALL_PATH)/deploy_qnap.sh
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "🛠️ Helpers verified and synced"; \
-	fi
+	echo "🛠️ Helpers verified and synced"; \
 
 # ============================================================
 # prepare: run CERTS_DEPLOY prepare + compute canonical hash
@@ -186,22 +180,16 @@ deploy-caddy: \
 	router-install-scripts \
 	deploy-nas-caddyfile \
 	$(STAMP_SOPS)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔧 Deploying Caddy certificates"; \
-	fi; \
+	$(VLOG) "🔧 Deploying Caddy certificates"; \
 	if command -v caddy >/dev/null 2>&1; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔄 Reloading Caddy"; \
-		fi; \
+		$(VLOG) "🔄 Reloading Caddy"; \
 		$(run_as_root) sh -c 'caddy reload --config /etc/caddy/Caddyfile --force || systemctl reload caddy || systemctl restart caddy'; \
 	else \
 		echo "⚠️ Caddy not installed — skipping reload"; \
 	fi
 
 deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔧 Deploying Headscale certificates"; \
-	fi; \
+	$(VLOG) "🔧 Deploying Headscale certificates"; \
 	if systemctl is-active --quiet headscale; then \
 		$(VLOG) "🔄 Reloading Headscale"; \
 		$(run_as_root) systemctl restart headscale; \
@@ -210,9 +198,7 @@ deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP
 	fi
 
 deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔧 Deploying dnsdist certificates"; \
-	fi; \
+	$(VLOG) "🔧 Deploying dnsdist certificates"; \
 	@if systemctl is-active --quiet dnsdist; then \
 		$(VLOG) "🔄 Restarting dnsdist (reload unsupported)"; \
 		$(run_as_root) systemctl restart dnsdist; \
@@ -221,22 +207,16 @@ deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) | $(run_as_root)
 	fi
 
 deploy-qnap: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) $(INSTALL_PATH)/deploy_qnap.sh
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔧 Deploying QNAP certificates"; \
-	fi; \
+	$(VLOG) "🔧 Deploying QNAP certificates"; \
 	$(call WITH_SECRETS, \
 		$(INSTALL_PATH)/deploy_qnap.sh \
 		"$(LAN_QNAP)" \
 		"$(SSL_CANONICAL_DIR)"); \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔐 QNAP certificates deployed"; \
-	fi
+	$(VLOG) "🔐 QNAP certificates deployed"; \
 
 deploy-dsm: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) $(INSTALL_PATH)/deploy_dsm.sh
 	@$(call WITH_SECRETS, $(INSTALL_PATH)/deploy_dsm.sh "$(LAN_SYNOLOGY)" "$$DSM_USER" "" "$(SSL_CANONICAL_DIR)"); \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔐 DSM certificates deployed"; \
-	fi
+	$(VLOG) "🔐 DSM certificates deployed"; \
 
 deploy-diskstation: deploy-dsm
 	@true
@@ -286,9 +266,7 @@ validate-qnap:
 		exit 1; \
 	fi; \
 	if [ "$$expected_fp" = "$$observed_fp" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "✅ [validate][qnap] Validation complete"; \
-		fi; \
+		echo "✅ [validate][qnap] Validation complete"; \
 	else \
 		$(VLOG) "ℹ️ Expected: $$expected_fp"; \
 		$(VLOG) "ℹ️ Observed: $$observed_fp"; \
@@ -299,9 +277,7 @@ validate-qnap:
 # DSM uses RSA certificates because Synology's upload API
 # does not support ECC certificate uploads.
 validate-diskstation:
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 [validate][dsm] Checking certificate on $(LAN_SYNOLOGY):5001..."; \
-	fi; \
+	$(VLOG) "🔍 [validate][dsm] Checking certificate on $(LAN_SYNOLOGY):5001..."; \
 	expected_fp=$$(openssl x509 \
 		-in $(SSL_CANONICAL_DIR)/fullchain_rsa.pem \
 		-noout -fingerprint -sha256); \
@@ -316,9 +292,7 @@ validate-diskstation:
 		exit 0; \
 	fi; \
 	if [ "$$expected_fp" = "$$observed_fp" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "✅ [validate][dsm] Validation complete"; \
-		fi; \
+		echo "✅ [validate][dsm] Validation complete"; \
 	else \
 		$(VLOG) "ℹ️ Expected: $$expected_fp"; \
 		$(VLOG) "ℹ️ Observed: $$observed_fp"; \
@@ -366,23 +340,15 @@ setup-cert-watch-%: scripts/systemd/cert-reload@.service scripts/systemd/$*-cert
 setup-cert-watch-all: setup-cert-watch-caddy setup-cert-watch-dnsdist setup-cert-watch-headscale
 
 bootstrap-caddy: setup-cert-watch-caddy all-caddy
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🚀 caddy bootstrapped"; \
-	fi
+	$(VLOG) "🚀 caddy bootstrapped"; \
 
 bootstrap-headscale: setup-cert-watch-headscale all-headscale
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🚀 headscale bootstrapped"; \
-	fi
+	$(VLOG) "🚀 headscale bootstrapped"; \
 
 bootstrap-diskstation: setup-cert-watch-diskstation all-diskstation
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🚀 diskstation bootstrapped"; \
-	fi
+	$(VLOG) "🚀 diskstation bootstrapped"; \
 
 bootstrap-qnap: setup-cert-watch-qnap all-qnap
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🚀 qnap bootstrapped"; \
-	fi
+	$(VLOG) "🚀 qnap bootstrapped"; \
 
 bootstrap-all: setup-cert-watch-caddy all-caddy setup-cert-watch-headscale all-headscale

@@ -35,7 +35,7 @@ router-ensure-scripts-dir:
 
 .PHONY: router-bootstrap-primitives
 router-bootstrap-primitives: secrets-ready ensure-host-default-route
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Bootstrapping router primitives"; fi; \
+	@$(VLOG) "🛡️ Bootstrapping router primitives"; \
 	\
 	# Ensure necessary directories exist for $(INSTALL_FILE_IF_CHANGED) \
 	$(SSH_ROUTER) "mkdir -p /jffs/scripts /etc/homelab"; \
@@ -82,7 +82,7 @@ router-bootstrap-primitives: secrets-ready ensure-host-default-route
 	\
 	# Step 3: fix known-hosts if missing \
 	if [ "$$REMOTE_KNOWN_HOST" = "MISSING" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔑 Adding NAS host key to router root context"; fi; \
+		$(VLOG) "🔑 Adding NAS host key to router root context"; \
 		NAS_KEY_LINES="$$(ssh-keyscan -p $(NAS_SSH_PORT) $(LAN_NAS) 2>/dev/null | grep -v '^#')" ; \
 		if [ -z "$$NAS_KEY_LINES" ]; then \
 			echo "❌ Failed to obtain NAS host key via ssh-keyscan" ; \
@@ -99,7 +99,7 @@ router-bootstrap-primitives: secrets-ready ensure-host-default-route
 	if [ "$$REMOTE_HASH_RUN_AS_ROOT" = "$$LOCAL_HASH_RUN_AS_ROOT" ] && \
 	   [ "$$REMOTE_HASH_INSTALL_CERT" = "$$LOCAL_HASH_INSTALL_CERT" ] && \
 	   [ "$$REMOTE_HASH_RESET_ROUTER" = "$$LOCAL_HASH_RESET_ROUTER" ] ; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Bootstrap primitives already up-to-date"; fi; \
+		$(VLOG) "🟢 Bootstrap primitives already up-to-date"; \
 		exit 0 ; \
 	else \
 		# Step 5: slow path — stream all three \
@@ -171,7 +171,7 @@ router-bootstrap: \
 
 .PHONY: ensure-router-ula
 ensure-router-ula: ensure-state-dirs secrets-ready router-bootstrap-primitives | $(INSTALL_FILES_IF_CHANGED) $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔧 Ensuring router ULA ($(ROUTER_ULA_VALUE))"; fi; \
+	@$(VLOG) "🔧 Ensuring router ULA ($(ROUTER_ULA_VALUE))"; \
 	$(call TMPFILE_BLOCK,"$(TMP_ROUTER_ULA)", \
 		$(call WITH_SECRETS, sh -c '\
 			TMPFILE="$(TMP_ROUTER_ULA)"; \
@@ -212,7 +212,7 @@ router-install-%: | router-bootstrap-primitives
 # 2026-12-27: ULA missing for hours, no heal cron present).
 router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 	| repo-preflight ensure-router-ula router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Installing scripts on router"; fi; \
+	@$(VLOG) "🔍 Installing scripts on router"; \
 	set -e; \
 	set --; \
 	for f in $(ROUTER_SCRIPT_FILES); do \
@@ -230,17 +230,17 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 	if [ "$$rc" -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; then \
 		$(VLOG) "📝 Router scripts updated"; \
 	elif [ "$$rc" -eq $(INSTALL_IF_CHANGED_EXIT_UNCHANGED) ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 Router scripts already up-to-date"; fi; \
+		$(VLOG) "🟢 Router scripts already up-to-date"; \
 	else \
 		echo "❌ Router scripts could not be installed (rc=$$rc)"; \
 		exit $$rc; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 All router scripts processed"; fi; \
+	$(VLOG) "🟢 All router scripts processed"; \
 	\
-	# --- Apply: enforce invariants and run the hooks on the router ---
-	# Inlined (not a prerequisite): must run after the push above, and
-	# a nested make would re-parse every makefile. Keep in sync with
-	# the standalone router-scripts-invariants target below.
+	# --- Apply: enforce invariants and run the hooks on the router --- \
+	# Inlined (not a prerequisite): must run after the push above, and \
+	# a nested make would re-parse every makefile. Keep in sync with \
+	# the standalone router-scripts-invariants target below. \
 	$(VLOG) "🛡️ Enforcing /jffs/scripts invariants + WAN bootstrap if IPv4 route missing"; \
 	$(SSH_ROUTER) '\
 		set -e; \
@@ -283,11 +283,11 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 		\
 		# --- FIX: Instantly apply firewall and service hooks --- \
 		if [ -x /jffs/scripts/firewall-start ]; then \
-			echo "Triggering firewall-start hook..."; \
+			$(VLOG) "Triggering firewall-start hook..."; \
 			/jffs/scripts/firewall-start || true; \
 		fi; \
 		if [ -x /jffs/scripts/services-start ]; then \
-			echo "Triggering services-start hook..."; \
+			$(VLOG) "Triggering services-start hook..."; \
 			/jffs/scripts/services-start || true; \
 		fi; \
 	'; \

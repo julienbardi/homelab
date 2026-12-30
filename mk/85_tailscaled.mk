@@ -23,16 +23,8 @@ HS_BIN ?= /usr/local/bin/headscale
 # Headscale user lookup:
 # Each device must authenticate using a Headscale preauth key.
 # LAN user = stable identity; WAN user = ephemeral identity.
-define headscale_user_id
-$(shell [ -x "$(HS_BIN)" ] && command -v jq >/dev/null 2>&1 && \
-	$(run_as_root) "$(HS_BIN)" users list --output json \
-	| jq -r '.[]? // empty | select(.name=="$(1)") | .id')
-endef
-#	| jq -r '.[] | select(.name=="$(1)") | .id' || true)
-
-
-HS_USER_LAN := $(call headscale_user_id,lan)
-HS_USER_WAN := $(call headscale_user_id,wan)
+# Resolved inside the enrollment recipes (not at parse time) so no
+# privileged command runs before run-as-root.sh is bootstrapped.
 
 SYSTEMD_SRC_DIR := $(REPO_ROOT)/config/systemd
 
@@ -62,16 +54,16 @@ tailscaled-check-deps:
 # - Rejects DNS hijack (homelab DNS must remain authoritative)
 # - Never uses another exit-node (--exit-node=false)
 # --------------------------------------------------------------------
-tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas
+tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ tailscaled-lan: USE_TAILSCALED=$(USE_TAILSCALED); skipping LAN enrollment"; \
-		fi; \
+		$(VLOG) "ℹ️ tailscaled-lan: USE_TAILSCALED=$(USE_TAILSCALED); skipping LAN enrollment"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "🔑 Enrolling LAN client (bardi-lan / lan)"; \
+	HS_USER_ID=$$($(run_as_root) "$(HS_BIN)" users list --output json \
+		| jq -er '[.[] | select(.name == "lan") | .id] | if length == 1 then .[0] else error("Expected exactly one lan user") end') || exit 1; \
 	AUTH_KEY=$$($(run_as_root) $(HS_BIN) preauthkeys create \
-		--user $(HS_USER_LAN) \
+		--user "$$HS_USER_ID" \
 		--output json | jq -r '.key'); \
 	$(run_as_root) $(TS_BIN) up --reset \
 		--login-server=https://vpn.bardi.ch \
@@ -98,14 +90,14 @@ tailscaled-lan: tailscaled-check-deps net-tunnel-preflight firewall-nas
 # --------------------------------------------------------------------
 tailscaled-wan: tailscaled-check-deps | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ tailscaled-wan: USE_TAILSCALED=$(USE_TAILSCALED); skipping WAN enrollment"; \
-		fi; \
+		$(VLOG) "ℹ️ tailscaled-wan: USE_TAILSCALED=$(USE_TAILSCALED); skipping WAN enrollment"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "🔑 Enrolling WAN client (bardi-wan / wan)"; \
+	HS_USER_ID=$$($(run_as_root) "$(HS_BIN)" users list --output json \
+		| jq -er '[.[] | select(.name == "wan") | .id] | if length == 1 then .[0] else error("Expected exactly one wan user") end') || exit 1; \
 	AUTH_KEY=$$($(run_as_root) $(HS_BIN) preauthkeys create \
-		--user $(HS_USER_WAN) \
+		--user "$$HS_USER_ID" \
 		--ephemeral=true \
 		--output json | jq -r '.key'); \
 	$(run_as_root) $(TS_BIN) up --reset \
@@ -122,9 +114,7 @@ tailscaled-wan: tailscaled-check-deps | $(run_as_root)
 # --------------------------------------------------------------------
 enable-tailscaled: $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ enable-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
-		fi; \
+		$(VLOG) "ℹ️ enable-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		exit 0; \
 	fi; \
 	rc=0; \
@@ -151,9 +141,7 @@ enable-tailscaled: $(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 # fails with "Unit tailscaled-lan.service does not exist" under -j.
 start-tailscaled: enable-tailscaled | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ start-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
-		fi; \
+		$(VLOG) "ℹ️ start-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		exit 0; \
 	fi; \
 	$(run_as_root) systemctl start tailscaled tailscaled-lan.service; \
@@ -161,9 +149,7 @@ start-tailscaled: enable-tailscaled | $(run_as_root)
 
 stop-tailscaled: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ stop-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
-		fi; \
+		$(VLOG) "ℹ️ stop-tailscaled: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		exit 0; \
 	fi; \
 	$(run_as_root) systemctl stop tailscaled tailscaled-lan.service; \
@@ -174,9 +160,7 @@ stop-tailscaled: | $(run_as_root)
 # --------------------------------------------------------------------
 tailscaled-status: install-pkg-vnstat | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ tailscaled-status: USE_TAILSCALED=$(USE_TAILSCALED); skipping status check"; \
-		fi; \
+		$(VLOG) "ℹ️ tailscaled-status: USE_TAILSCALED=$(USE_TAILSCALED); skipping status check"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "🔍 tailscaled health + stats"; \
@@ -193,9 +177,7 @@ tailscaled-status: install-pkg-vnstat | $(run_as_root)
 
 tailscaled-logs: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ tailscaled-logs: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
-		fi; \
+		$(VLOG) "ℹ️ tailscaled-logs: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		exit 0; \
 	fi; \
 	echo "📜 Tailing logs (Ctrl-C to exit)"; \
@@ -204,9 +186,7 @@ tailscaled-logs: | $(run_as_root)
 
 tailscale-check: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ tailscale-check: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
-		fi; \
+		$(VLOG) "ℹ️ tailscale-check: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "🔍 Checking Tailscale versions"; \
@@ -233,9 +213,7 @@ USE_TAILSCALED ?= 1
 .PHONY: net-tunnel-preflight
 net-tunnel-preflight: | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ net-tunnel-preflight: tailscaled disabled (USE_TAILSCALED=$(USE_TAILSCALED)); skipping tailscaled checks"; \
-		fi; \
+		$(VLOG) "ℹ️ net-tunnel-preflight: tailscaled disabled (USE_TAILSCALED=$(USE_TAILSCALED)); skipping tailscaled checks"; \
 		exit 0; \
 	fi; \
 	set -euo pipefail; \

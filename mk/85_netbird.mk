@@ -85,8 +85,7 @@ render-netbird-config: enforce-groups | $(run_as_root)
 				exit 1; \
 				;; \
 		esac; \
-		[ "$(VERBOSE)" -lt "1" ] || \
-			$(VLOG) "📝 Rendering NetBird config from template..."; \
+		$(VLOG) "📝 Rendering NetBird config from template..."; \
 		tmp="$$(mktemp)"; \
 		trap 'rm -f "$$tmp"' EXIT; \
 		export NB_AUTH_SECRET="$$netbird_auth_secret"; \
@@ -109,7 +108,7 @@ deploy-netbird-compose: \
 	render-netbird-config $(NETBIRD_COMPOSE_FILE) ensure-state-dirs enforce-groups | $(run_as_root)
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
 	@$(call require_file,$(NETBIRD_CONFIG_FILE))
-	@if [ "$(VERBOSE)" -ge "1" ]; then $(VLOG) "📦 Checking NetBird compose + config changes..."; fi; \
+	@$(VLOG) "📦 Checking NetBird compose + config changes..."; \
 	changed=0; rc=0; \
 	$(call install_file,$(NETBIRD_COMPOSE_FILE),$(NETBIRD_COMPOSE_SHADOW),$(USER_UID),admins,0644) || rc=$$?; \
 	case "$${rc:-0}" in \
@@ -143,7 +142,7 @@ netbird-deploy: docker-daemon deploy-nas-caddyfile deploy-netbird-compose
 	@$(call require_file,$(NETBIRD_COMPOSE_FILE))
 	@$(call require_file,$(NETBIRD_CONFIG_FILE))
 	@if [ ! -f "$(NETBIRD_RESTART_STAMP)" ]; then \
-		[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "🟢 NetBird already up-to-date"; \
+		$(VLOG) "🟢 NetBird already up-to-date"; \
 	else \
 		$(call WITH_SECRETS, \
 			echo " Cleaning up any existing NetBird stack..."; \
@@ -294,14 +293,13 @@ netbird-exitnode-template-verify:
 		echo "❌ Missing template $(NETBIRD_EXIT_TEMPLATE_DIR)/$(NETBIRD_EXIT_TEMPLATE)"; \
 		exit 1; \
 	}
-	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ Template available"
+	@echo "✅ Template available"
 
 .PHONY: netbird-exitnode-ct-create
 netbird-exitnode-ct-create: netbird-exitnode-template-verify | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || $(VLOG) "📦 Creating NetBird exit-node CT $(NETBIRD_EXIT_CT)..."
+	@$(VLOG) "📦 Creating NetBird exit-node CT $(NETBIRD_EXIT_CT)..."
 	@if $(run_as_root) pct config $(NETBIRD_EXIT_CT) >/dev/null 2>&1; then \
-		[ "$(VERBOSE)" -lt "1" ] || \
-			$(VLOG) "ℹ️ CT $(NETBIRD_EXIT_CT) already exists"; \
+		$(VLOG) "ℹ️ CT $(NETBIRD_EXIT_CT) already exists"; \
 	else \
 		$(run_as_root) pct create $(NETBIRD_EXIT_CT) \
 			$(NETBIRD_EXIT_TEMPLATE_DIR)/$(NETBIRD_EXIT_TEMPLATE) \
@@ -318,7 +316,7 @@ netbird-exitnode-ct-create: netbird-exitnode-template-verify | $(run_as_root)
 			--net0 name=eth0,bridge=vmbr0,ip=$(NETBIRD_EXIT_IPV4),gw=$(NETBIRD_EXIT_GATEWAY4),ip6=$(NETBIRD_EXIT_IPV6); \
 		echo "✅ CT $(NETBIRD_EXIT_CT) created"; \
 	fi
-	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ CT $(NETBIRD_EXIT_CT) ready"
+	@echo "✅ CT $(NETBIRD_EXIT_CT) ready"
 	@$(VLOG) "➡️ Next: make netbird-exitnode-install"
 
 .PHONY: netbird-exitnode-ct-verify
@@ -333,7 +331,7 @@ netbird-exitnode-ct-verify: | $(run_as_root)
 
 .PHONY: netbird-exitnode-install
 netbird-exitnode-install: netbird-exitnode-ct-verify | $(run_as_root)
-	@[ "$(VERBOSE)" -lt "1" ] || echo "🐧 Installing NetBird client in CT $(NETBIRD_EXIT_CT)..."
+	@$(VLOG) "🐧 Installing NetBird client in CT $(NETBIRD_EXIT_CT)..."
 	@$(run_as_root) pct start $(NETBIRD_EXIT_CT) >/dev/null 2>&1 || true
 	@# Fresh Debian templates ship without curl; install it first.
 	@$(run_as_root) pct exec $(NETBIRD_EXIT_CT) -- sh -eu -c '\
@@ -352,7 +350,7 @@ netbird-exitnode-install: netbird-exitnode-ct-verify | $(run_as_root)
 			install -d -m 0755 /etc/sysctl.d; \
 			printf "%s\n" "net.ipv4.ip_forward = 1" "net.ipv6.conf.all.forwarding = 1" > /etc/sysctl.d/99-netbird-exitnode.conf; \
 			sysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null'
-	@[ "$(VERBOSE)" -lt "1" ] || echo "✅ NetBird client installed and forwarding enabled"
+	@echo "✅ NetBird client installed and forwarding enabled"
 	@$(VLOG) "➡️ Next: make netbird-exitnode-enroll (interactive SSO required)"
 
 .PHONY: netbird-exitnode-enroll

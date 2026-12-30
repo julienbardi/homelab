@@ -18,7 +18,7 @@ ensure-state-dirs: | $(run_as_root)
 	@{ \
 	# --- ROOT STAMP --- \
 	if [ ! -d "$(STAMP_DIR_ROOT)" ]; then \
-		echo "📁 Creating STAMP_DIR_ROOT: $(STAMP_DIR_ROOT)"; \
+		$(VLOG) "📁 Creating STAMP_DIR_ROOT: $(STAMP_DIR_ROOT)"; \
 		$(run_as_root) install -d -m 0755 -o $(ROOT_UID) -g $(ROOT_GID) "$(STAMP_DIR_ROOT)"; \
 	else \
 		$(run_as_root) sh -c 'chown "$(ROOT_UID):$(ROOT_GID)" "$(STAMP_DIR_ROOT)" && chmod 0755 "$(STAMP_DIR_ROOT)"'; \
@@ -29,7 +29,7 @@ ensure-state-dirs: | $(run_as_root)
 	# ACTUAL_USER), never the effective uid: under sudo make the escalated \
 	# shell's id -u is 0, which would create a root-owned user stamp dir. \
 	if [ ! -d "$(STAMP_DIR_USER)" ]; then \
-			echo "📁 Creating STAMP_DIR_USER: $(STAMP_DIR_USER)"; \
+			$(VLOG) "📁 Creating STAMP_DIR_USER: $(STAMP_DIR_USER)"; \
 			$(run_as_root) install -d -m 0700 -o $(USER_UID) -g $(USER_GID) "$(STAMP_DIR_USER)"; \
 	else \
 			$(run_as_root) sh -c 'chown "$(USER_UID):$(USER_GID)" "$(STAMP_DIR_USER)" && chmod 700 "$(STAMP_DIR_USER)"'; \
@@ -37,7 +37,7 @@ ensure-state-dirs: | $(run_as_root)
 	\
 	# --- USER RUNTIME DIR --- \
 	if [ ! -d "$(RUNTIME_DIR)" ]; then \
-		echo "📁 Creating RUNTIME_DIR: $(RUNTIME_DIR)"; \
+		$(VLOG) "📁 Creating RUNTIME_DIR: $(RUNTIME_DIR)"; \
 		install -d -m 0700 -o $(USER_UID) -g $(USER_GID) "$(RUNTIME_DIR)"; \
 	else \
 		$(run_as_root) sh -c 'chown "$(USER_UID):$(USER_GID)" "$(RUNTIME_DIR)" && chmod 0700 "$(RUNTIME_DIR)"'; \
@@ -95,10 +95,7 @@ define install_file
 		|| rc=$$?; \
 	\
 	case "$$rc" in \
-	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)) \
-	;; \
-	$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
-	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "📝 Updated: $(2)"; \
+	$(INSTALL_IF_CHANGED_EXIT_UNCHANGED)|$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
 	;; \
 	''|*[!0-9]*) \
 	;; \

@@ -38,12 +38,12 @@ DNS_WARM_POLICY_DST     := $(INSTALL_PATH)/dns-warm-update-domains
 # $(INSTALL_FILE_IF_CHANGED) — both in $(BOOTSTRAP_CORE). No need for
 # install-all (all BIN_FILES + router watchdog) to install one file.
 install-dns-warm-policy: $(INSTALL_PATH)/common.sh | $(BOOTSTRAP_CORE)
-	@[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "📦 Deploying DNS warm policy script..." || true
+	@$(VLOG) "📦 Deploying DNS warm policy script..."
 	@$(call install_file,$(DNS_WARM_POLICY_SRC),$(DNS_WARM_POLICY_DST),root,root,0755)
 
 # Fix parallel ordering
 update-dns-warm-domains: install-dns-warm-policy dns-warm-dirs prereqs-dns-warm-verify
-	@[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "🌐 Updating dns-warm domain list" || true
+	@$(VLOG) "🌐 Updating dns-warm domain list"
 	@$(run_as_root) sh -c '\
 		"$(DNS_WARM_POLICY_DST)" && \
 		chown root:root "$(DOMAINS_FILE)" && \
@@ -126,7 +126,7 @@ dns-warm-dirs: | $(run_as_root)
 		install -d -m 0755 -o root -g root "$(DOMAINS_DIR)"'
 
 dns-warm-install-systemd: $(ROTATE_SCRIPT_PATH) dns-warm-async-install | $(run_as_root)
-	@[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "📦 Checking systemd service and timer..." || true
+	@$(VLOG) "📦 Checking systemd service and timer..."
 	@$(run_as_root) sh -c '\
 		mkdir -p "$(SYSTEMD_DIR)" && \
 		TMP_SVC=$$(mktemp) && TMP_TMR=$$(mktemp) && \

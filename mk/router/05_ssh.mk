@@ -15,11 +15,8 @@ export ROUTER_BOOTSTRAP ?=
 
 .PHONY: router-ssh-check
 router-ssh-check: install-ssh-config
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 Checking router SSH ($(SSH_USER_ROUTER)@$(ROUTER_ADDR):$(ROUTER_SSH_PORT))"; \
-		echo "  • Checking TCP reachability"; \
-	fi
-
+	@$(VLOG) "🔍 Checking router SSH ($(SSH_USER_ROUTER)@$(ROUTER_ADDR):$(ROUTER_SSH_PORT))";
+	@$(VLOG) "  • Checking TCP reachability";
 	@{ \
 		exec 3<>/dev/tcp/"$(ROUTER_ADDR)"/"$(ROUTER_SSH_PORT)" 2>/dev/null || { \
 			echo "❌ Router unreachable on $(ROUTER_ADDR):$(ROUTER_SSH_PORT)"; \
@@ -28,10 +25,7 @@ router-ssh-check: install-ssh-config
 		exec 3>&-; \
 	}
 
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "  • Checking SSH authentication"; \
-	fi
-
+	@$(VLOG) "  • Checking SSH authentication";
 	@ssh -q \
 		-o BatchMode=yes \
 		-o ConnectTimeout=5 \
@@ -41,20 +35,14 @@ router-ssh-check: install-ssh-config
 		exit 1; \
 	}
 
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🟢 Router SSH OK — authenticated as $(SSH_USER_ROUTER)"; \
-	fi
+	@$(VLOG) "🟢 Router SSH OK — authenticated as $(SSH_USER_ROUTER)";
 
 .PHONY: router-require-run-as-root
 router-require-run-as-root: | router-ssh-check
 	@if [ "$(ROUTER_BOOTSTRAP)" = "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔍 Skipping router run-as-root check (bootstrap mode)"; \
-		fi; \
+		$(VLOG) "🔍 Skipping router run-as-root check (bootstrap mode)"; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔍 Checking router run-as-root helper"; \
-		fi; \
+		$(VLOG) "🔍 Checking router run-as-root helper"; \
 		ssh "$(SSH_HOST_ROUTER)" \
 			'test -x /jffs/scripts/run-as-root' >/dev/null 2>&1 || { \
 				echo "❌ run-as-root missing on router"; \
@@ -62,17 +50,13 @@ router-require-run-as-root: | router-ssh-check
 				echo "   Recovery: make router-bootstrap"; \
 				exit 1; \
 			}; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 run-as-root OK — helper installed and executable"; \
-		fi; \
+		$(VLOG) "🟢 run-as-root OK — helper installed and executable"; \
 	fi
 
 
 .PHONY: get-router-root-identity
 get-router-root-identity: router-require-run-as-root
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔍 Checking router identity for $(SSH_USER_ROUTER) on $(ROUTER_ADDR)"; \
-	fi
+	@$(VLOG) "🔍 Checking router identity for $(SSH_USER_ROUTER) on $(ROUTER_ADDR)";
 
 	@# Ensure cache directory exists
 	@mkdir -p "$(dir $(ROUTER_ID_FILE))"
@@ -83,9 +67,7 @@ get-router-root-identity: router-require-run-as-root
 		mtime=$$(stat -c %Y "$(ROUTER_ID_FILE)" 2>/dev/null || stat -f %m "$(ROUTER_ID_FILE)" 2>/dev/null || echo 0); \
 		age=$$((now - mtime)); \
 		if [ $$age -lt "$(ROUTER_ID_TTL)" ]; then \
-			if [ "$(VERBOSE)" -ge 1 ]; then \
-				$(VLOG) "🟢 Router identity OK — (cached) $$(cat "$(ROUTER_ID_FILE)")"; \
-			fi; \
+			$(VLOG) "🟢 Router identity OK — (cached) $$(cat "$(ROUTER_ID_FILE)")"; \
 			exit 0; \
 		fi; \
 	fi
@@ -113,9 +95,7 @@ get-router-root-identity: router-require-run-as-root
 			rm -f "$(ROUTER_ID_FILE)"; \
 			exit 2; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 Router identity OK — $$R_ID"; \
-		fi; \
+		$(VLOG) "🟢 Router identity OK — $$R_ID"; \
 	}
 
 # Path to the interactive known_hosts installer
@@ -126,14 +106,10 @@ SKIP_KNOWN_HOSTS ?= 0
 
 .PHONY: ensure-known-hosts
 ensure-known-hosts: $(KNOWN_HOSTS_SCRIPT)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🔐 Ensuring known_hosts entries..."; \
-	fi
+	@$(VLOG) "🔐 Ensuring known_hosts entries...";
 
 	@if [ "$(SKIP_KNOWN_HOSTS)" = "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔐 Skipping known_hosts update (SKIP_KNOWN_HOSTS=1)"; \
-		fi; \
+		$(VLOG) "🔐 Skipping known_hosts update (SKIP_KNOWN_HOSTS=1)"; \
 		exit 0; \
 	fi
 

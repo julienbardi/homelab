@@ -79,15 +79,13 @@ age-key-restore: $(run_as_root)
 .PHONY: age-key-verify
 age-key-verify: $(run_as_root)
 	@set -e; \
-	[ "$${VERBOSE:-0}" -ge 1 ] && \
-		$(VLOG) "🔍 Verifying Age private key $(SOPS_AGE_KEY_FILE)..."; \
+	$(VLOG) "🔍 Verifying Age private key $(SOPS_AGE_KEY_FILE)..."; \
 	pub="$$($(run_as_root) age-keygen -y "$(SOPS_AGE_KEY_FILE)" 2>/dev/null || echo UNKNOWN)"; \
 	if [ "$$pub" = "UNKNOWN" ]; then \
 		echo "❌ Invalid Age private key — please paste the correct key into $(SOPS_AGE_KEY_FILE)"; \
 		exit 1; \
 	fi; \
-	[ "$${VERBOSE:-0}" -ge 1 ] && \
-		$(VLOG) "🟢 $(SOPS_AGE_KEY_FILE) is valid and has public key $$pub" || true
+	$(VLOG) "🟢 $(SOPS_AGE_KEY_FILE) is valid and has public key $$pub"
 
 # ------------------------------------------------------------
 # NEW KEYPAIR GENERATION (Explicit Operator Action)
@@ -122,5 +120,4 @@ bootstrap-sops-env: $(run_as_root)
 	$(file >$$tmp,$(value HOMELAB_SOPS_ENV_CONTENT)) \
 	$(run_as_root) install -D -o "$(ROOT_UID)" -g "$(ROOT_GID)" -m 0644 "$$tmp" "/etc/profile.d/homelab-sops.sh"; \
 	rm -f "$$tmp"; \
-	[ "$${VERBOSE:-0}" -ge 1 ] && \
-		$(VLOG) "🔐 installed /etc/profile.d/homelab-sops.sh" || true
+	$(VLOG) "🔐 installed /etc/profile.d/homelab-sops.sh"

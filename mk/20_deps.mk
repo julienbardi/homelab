@@ -398,7 +398,7 @@ install-pkg-go: | ensure-state-dirs $(run_as_root)
 	$(VLOG) "📦 go $(GO_MODERN_VERSION)"; \
 	if $(call fastpath_binary_with_stamp_version,$(STAMP_GO),$(GO_MODERN_BIN),$(GO_MODERN_VERSION)); then \
 		GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
-		echo "✅ /usr/local/bin/go → $$GO_VER (cached)"; \
+		$(VLOG) "✅ /usr/local/bin/go → $$GO_VER (cached)"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "🚀 installing go $(GO_MODERN_VERSION)"; \
@@ -438,7 +438,7 @@ install-pkg-go: | ensure-state-dirs $(run_as_root)
 	$(call install_symlink,$(GO_MODERN_BIN),/usr/local/bin/go); \
 	$(call write_stamp,$(STAMP_GO),$(GO_MODERN_VERSION),$(GO_MODERN_BIN)); \
 	GO_VER="$$(/usr/local/bin/go version | awk '{print $$3}')"; \
-	echo "✅ /usr/local/bin/go → $$GO_VER";
+	$(VLOG) "✅ /usr/local/bin/go → $$GO_VER";
 
 .PHONY: remove-pkg-go
 remove-pkg-go: | $(run_as_root)
@@ -455,9 +455,7 @@ remove-pkg-go: | $(run_as_root)
 .PHONY: install-pkg-vnstat remove-pkg-vnstat
 install-pkg-vnstat: prereqs-ok ensure-host-default-route | $(run_as_root)
 	@if [ "$(USE_TAILSCALED)" != "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "ℹ️ install-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
-		fi; \
+		$(VLOG) "ℹ️ install-pkg-vnstat: USE_TAILSCALED=$(USE_TAILSCALED); skipping"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "ℹ️ vnstat already ensured by core apt group"; \
@@ -572,7 +570,7 @@ $(YQ_STAMP): install-pkg-yq
 install-pkg-yq: ensure-state-dirs $(INSTALL_PATH)/install_github_asset.sh
 	@$(VLOG) "📦 yq $(YQ_VERSION)"
 	@if [ -f "$(YQ_STAMP)" ] && grep -q "version=$(YQ_VERSION)" "$(YQ_STAMP)" 2>/dev/null; then \
-		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "⏩ yq $(YQ_VERSION) unchanged (hash+stamp OK)"; \
+		$(VLOG) "⏩ yq $(YQ_VERSION) unchanged (hash+stamp OK)"; \
 	else \
 		$(VLOG) "⚙️ Installing/updating yq to $(YQ_VERSION)..."; \
 		$(call install_github_asset,$(YQ_URL),$(INSTALL_PATH)/yq,$(YQ_SHA256),$(YQ_STAMP)); \

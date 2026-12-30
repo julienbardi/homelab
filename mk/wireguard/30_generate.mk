@@ -245,7 +245,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 	ROUTER_NEW_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf $(WG_OUTPUT_SERVER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_NEW_HASH=""; \
 	if [ "$$ROUTER_OLD_HASH" != "$$ROUTER_NEW_HASH" ]; then \
 		$(VLOG) "🔄 WireGuard configuration mutation caught — marking runtime topologies dirty"; \
-		$(run_as_root) touch "$(WG_ROUTER_DIRTY_STAMP)" "$(WG_NAS_DIRTY_STAMP)"; \
+		$(run_as_root) sh -c 'mkdir -p "$$(dirname "$(WG_ROUTER_DIRTY_STAMP)")" "$$(dirname "$(WG_NAS_DIRTY_STAMP)")" && touch "$(WG_ROUTER_DIRTY_STAMP)" "$(WG_NAS_DIRTY_STAMP)"'; \
 	fi
 
 .PHONY: wg-clean-state

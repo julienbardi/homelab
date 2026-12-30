@@ -46,7 +46,7 @@ verify-var-log-rw: | $(run_as_root)
 		exit 1; \
 	}
 	@$(run_as_root) rm -f /var/log/.homelab-write-test
-	@echo "✅ /var/log writable"
+	@$(VLOG) "✅ /var/log writable"
 
 .PHONY: verify-pmxcfs
 verify-pmxcfs: | $(run_as_root)
@@ -58,7 +58,7 @@ verify-pmxcfs: | $(run_as_root)
 		echo "❌ Proxmox API unavailable"; \
 		exit 1; \
 	}
-	@echo "✅ pmxcfs healthy"
+	@$(VLOG) "✅ pmxcfs healthy"
 
 .PHONY: doctor-gh
 
@@ -88,7 +88,7 @@ doctor-gh:
 		echo "  Login with a web browser"; \
 		exit 1; \
 	fi
-	@echo "✅ GitHub CLI authenticated"
+	@$(VLOG) "✅ GitHub CLI authenticated"
 
 # HC-001
 # Root filesystem must be writable.
@@ -112,7 +112,7 @@ verify-root-rw: | $(run_as_root)
 		exit 1; \
 	}
 	@$(run_as_root) rm -f /.homelab-rw-test
-	@echo "✅ Root filesystem writable"
+	@$(VLOG) "✅ Root filesystem writable"
 
 .PHONY: verify-containerd
 verify-containerd: | $(run_as_root)
@@ -121,7 +121,7 @@ verify-containerd: | $(run_as_root)
 		$(run_as_root) systemctl is-active containerd || true; \
 		exit 1; \
 	}
-	@echo "✅ containerd active"
+	@$(VLOG) "✅ containerd active"
 
 .PHONY: verify-docker
 verify-docker: | $(run_as_root)
@@ -130,7 +130,7 @@ verify-docker: | $(run_as_root)
 		$(run_as_root) systemctl is-active docker || true; \
 		exit 1; \
 	}
-	@echo "✅ docker active"
+	@$(VLOG) "✅ docker active"
 
 .PHONY: verify-critical-units
 verify-critical-units: | $(run_as_root)
@@ -154,7 +154,7 @@ verify-critical-units: | $(run_as_root)
 				fi; \
 			fi; \
 		done; \
-		echo "✅ critical units healthy"
+	$(VLOG) "✅ critical units healthy"
 
 .PHONY: verify-local-dns
 # Query the unbound backend directly (port $(UNBOUND_PORT)), not dnsdist:53:
@@ -179,7 +179,7 @@ verify-local-dns:
 		dig +time=2 +tries=1 pve.bardi.ch @127.0.0.1 -p $(UNBOUND_PORT) 2>&1 | head -20 || true; \
 		exit 1; \
 	}
-	@echo "✅ Local DNS healthy"
+	@$(VLOG) "✅ Local DNS healthy"
 
 
 .PHONY: verify-pve-certs
@@ -207,7 +207,7 @@ verify-pve-certs: | $(run_as_root)
 		echo "Served:   $$served"; \
 		exit 1; \
 	}; \
-	echo "✅ Proxmox serving expected certificate"
+	$(VLOG) "✅ Proxmox serving expected certificate"
 
 # HC-006
 # e2scrub creates transient LVM snapshots of ext4 LVs; a fully-allocated VG
@@ -257,7 +257,7 @@ verify-boot-rw:
 		cat /proc/cmdline; \
 		exit 1; \
 	}
-	@echo "✅ Kernel cmdline requests rw"
+	@$(VLOG) "✅ Kernel cmdline requests rw"
 
 # HC-002
 # Persistent journald logging must be configured and verified.
@@ -289,7 +289,7 @@ journald-persistent-configure: verify-root-rw verify-var-log-rw | $(run_as_root)
 		fi; \
 		journalctl --flush; \
 	'
-	@[ "$(VERBOSE)" -lt 1 ] || echo "✅ Persistent journald configured"
+	@$(VLOG) "✅ Persistent journald configured"
 
 .PHONY: verify-journald-persistent
 # Read-only: no journald-persistent-configure prerequisite (that writes
@@ -309,4 +309,4 @@ verify-journald-persistent: | $(run_as_root)
 			exit 1; \
 		}; \
 	'
-	@echo "✅ Persistent journald healthy"
+	@$(VLOG) "✅ Persistent journald healthy"

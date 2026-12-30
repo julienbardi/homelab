@@ -22,9 +22,7 @@ router-ssh-invariants: router-ssh-check
 	cur_enable="$$1"; \
 	cur_pass="$$2"; \
 	if [ "$$cur_enable" = "2" ] && [ "$$cur_pass" = "1" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 Router SSH invariants already correct : sshd_enable=2, sshd_pass=1"; \
-		fi; \
+		$(VLOG) "🟢 Router SSH invariants already correct : sshd_enable=2, sshd_pass=1"; \
 	else \
 		ssh "$(SSH_HOST_ROUTER)" "nvram set sshd_enable=2; nvram set sshd_pass=1; nvram commit; service restart_ssh >/dev/null 2>&1"; \
 		vals=$$($(call NVRAM_GET_BOTH)); \
@@ -56,9 +54,7 @@ router-lan-domain: | router-ssh-check secret-vars-check
 	fi; \
 	cur_lan_domain="$$( ssh "$(SSH_HOST_ROUTER)" "nvram get lan_domain 2>/dev/null || true" )"; \
 	if [ "$$cur_lan_domain" = "$$LAN_DOMAIN" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🌐 LAN domain already converged ('$$LAN_DOMAIN')"; \
-		fi; \
+					$(VLOG) "🌐 LAN domain already converged ('$$LAN_DOMAIN')"; \
 		exit 0; \
 	fi; \
 	ssh "$(SSH_HOST_ROUTER)" "\
@@ -97,7 +93,7 @@ endef
 .PHONY: router-provision-nvram
 router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 	@set +u; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Syncing Router NVRAM (ULA only — DNS handled by dns-enforcer) (no commit)"; fi; \
+	$(VLOG) "🛡️ Syncing Router NVRAM (ULA only — DNS handled by dns-enforcer) (no commit)"; \
 	vals="$$( $(call NVRAM_GET_IPV6) )"; \
 	set -- $${vals:-unset unset unset}; \
 	cur_prefix="$$1"; \
@@ -108,9 +104,7 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 	   [ -z "$$cur_lan_addr" ] || [ "$$cur_lan_addr" = "unset" ] || \
 	   [ -z "$$cur_lan_prefix" ] || [ "$$cur_lan_prefix" = "unset" ]; then \
 		$(VLOG) "ℹ️ IPv6 is not active or uninitialized on the router NVRAM."; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "➡️ Please log into the router web interface, enable Native IPv6, and set the LAN prefix length to 64."; \
-		fi; \
+					$(VLOG) "➡️ Please log into the router web interface, enable Native IPv6, and set the LAN prefix length to 64."; \
 	fi; \
 	# --- Converge ipv6_ula_prefix --- \
 	if [ -z "$$cur_prefix" ] || [ "$$cur_prefix" = "unset" ] || [ "$$cur_prefix" != "$(ULA_PREFIX_NVRAM)" ]; then \
@@ -120,9 +114,7 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 			touch /jffs/homelab_nvram_dirty"; \
 		$(VLOG) "🟢 ULA prefix staged: ipv6_ula_prefix=$(ULA_PREFIX_NVRAM)"; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 ULA prefix already converged (ipv6_ula_prefix=$(ULA_PREFIX_NVRAM))"; \
-		fi; \
+					$(VLOG) "🟢 ULA prefix already converged (ipv6_ula_prefix=$(ULA_PREFIX_NVRAM))"; \
 	fi; \
 	\
 	# --- Converge ipv6_lan_addr --- \
@@ -132,9 +124,7 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 			touch /jffs/homelab_nvram_dirty"; \
 		$(VLOG) "🟢 ULA LAN addr staged: ipv6_lan_addr=$(LAN6_ROUTER)"; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 ULA LAN addr already converged (ipv6_lan_addr=$(LAN6_ROUTER))"; \
-		fi; \
+					$(VLOG) "🟢 ULA LAN addr already converged (ipv6_lan_addr=$(LAN6_ROUTER))"; \
 	fi; \
 	\
 	# --- Converge ipv6_lan_prefix --- \
@@ -144,9 +134,7 @@ router-provision-nvram: secrets-ready | ensure-router-ula router-ssh-check
 			touch /jffs/homelab_nvram_dirty"; \
 		$(VLOG) "🟢 ULA LAN prefix staged: ipv6_lan_prefix=$(LAN6_LAN_PREFIX_LEN)"; \
 	else \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 ULA LAN prefix already converged (ipv6_lan_prefix=$(LAN6_LAN_PREFIX_LEN))"; \
-		fi; \
+					$(VLOG) "🟢 ULA LAN prefix already converged (ipv6_lan_prefix=$(LAN6_LAN_PREFIX_LEN))"; \
 	fi; \
 	\
 	# --- Verify live ULA on br0 (NVRAM staging alone is not proof) --- \
@@ -188,16 +176,11 @@ router-ula-verify: router-ssh-check
 
 .PHONY: router-ra-policy
 router-ra-policy: router-bootstrap-primitives router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🛡️ Enforcing router RA policy (enable default route in RA) (no commit, no restart)"; \
-	fi
-
-	@cur="$$( ssh "$(SSH_HOST_ROUTER)" "nvram get ipv6_accept_ra 2>/dev/null || echo unset" )"; \
+	@$(VLOG) "🛡️ Enforcing router RA policy (enable default route in RA) (no commit, no restart)"; \
+	cur="$$( ssh "$(SSH_HOST_ROUTER)" "nvram get ipv6_accept_ra 2>/dev/null || echo unset" )"; \
 	\
 	if [ "$$cur" = "2" ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🟢 RA policy already converged (ipv6_accept_ra=2)"; \
-		fi; \
+					$(VLOG) "🟢 RA policy already converged (ipv6_accept_ra=2)"; \
 		exit 0; \
 	fi; \
 	\
@@ -219,9 +202,7 @@ router-ra-policy: router-bootstrap-primitives router-ssh-check
 .PHONY: router-ddns
 router-ddns: router-ssh-check
 	@ssh "$(SSH_HOST_ROUTER)" '$(ROUTER_SCRIPTS)/ddns-start'
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🟢 Router DDNS stub executed (PVE owns all public DNS records)"; \
-	fi
+	@$(VLOG) "🟢 Router DDNS stub executed (PVE owns all public DNS records)"
 
 # ------------------------------------------------------------
 # DHCPv6-PD hook
@@ -242,7 +223,7 @@ router-dhcp6c-hook-converge: router-install-scripts router-ssh-check
 		if ! grep -q "Configuring" /jffs/scripts/dhcp6c-state; then \
 			echo "❌ /jffs/scripts/dhcp6c-state is not the deployed homelab hook"; exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 dhcp6c-state hook present (deployed by router-install-scripts)"; fi \
+		$(VLOG) "🟢 dhcp6c-state hook present (deployed by router-install-scripts)" \
 	'
 
 # ------------------------------------------------------------
@@ -284,7 +265,7 @@ router-nvram-converge: \
 	router-ra-policy \
 	router-dnsmasq-sync \
 	router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ Committing NVRAM and restarting services (minimal restarts)"; fi; \
+	@$(VLOG) "🛡️ Committing NVRAM and restarting services (minimal restarts)"; \
 	ssh "$(SSH_HOST_ROUTER)" '\
 		set -e; \
 		RESTART=0; \
@@ -308,9 +289,9 @@ router-nvram-converge: \
 			$(VLOG) "🔄 restart radvd"; \
 			service restart_radvd || true; \
 		else \
-			if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ No changes ➡️ no restarts"; fi;\
+			echo "✅ No changes ➡️ no restarts";\
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 router-nvram-converge complete"; fi; \
+		$(VLOG) "🟢 router-nvram-converge complete"; \
 	'
 
 # ------------------------------------------------------------
@@ -318,7 +299,7 @@ router-nvram-converge: \
 # ------------------------------------------------------------
 .PHONY: router-ipv6-converge
 router-ipv6-converge: router-nvram-converge router-dhcp6c-hook-converge router-ssh-check
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🛡️ IPv6 converge: checking PD hook + dnsmasq RA"; fi; \
+	@$(VLOG) "🛡️ IPv6 converge: checking PD hook + dnsmasq RA"; \
 	ssh "$(SSH_HOST_ROUTER)" '\
 		set -e; \
 		OLD_PREFIX="$$(cat /jffs/scripts/.ipv6_current_prefix 2>/dev/null || echo)"; \
@@ -330,9 +311,9 @@ router-ipv6-converge: router-nvram-converge router-dhcp6c-hook-converge router-s
 			service restart_dnsmasq || true; \
 			service restart_radvd || true; \
 		else \
-			if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ IPv6 prefix unchanged ➡️ no restarts"; fi; \
+			echo "✅ IPv6 prefix unchanged ➡️ no restarts"; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 router-ipv6-converge complete"; fi; \
+		$(VLOG) "🟢 router-ipv6-converge complete"; \
 	'
 
 .PHONY: router-nvram-ipsec-off

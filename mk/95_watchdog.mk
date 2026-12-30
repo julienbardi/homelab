@@ -5,7 +5,7 @@ WATCHDOG_UNIT_SRC := $(REPO_ROOT)/config/systemd/router-prefix-watchdog.service.
 WATCHDOG_UNIT_DST := /etc/systemd/system/router-prefix-watchdog.service
 
 install-router-prefix-watchdog: ensure-state-dirs | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "🛠️ Installing router-prefix-watchdog service" || true; fi; \
+	@$(VLOG) "🛠️ Installing router-prefix-watchdog service"; \
 	tmp="$$(umask 077 && mktemp -p "$(RUNTIME_DIR)" tmp.watchdog.XXXXXX)"; \
 	ROOT_UID="$(ROOT_UID)" \
 	ROOT_GID="$(ROOT_GID)" \
@@ -33,5 +33,5 @@ install-router-prefix-watchdog: ensure-state-dirs | $(run_as_root)
 		fi; \
 	fi; \
 	\
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🟢 router-prefix-watchdog active" || true; fi
+	$(VLOG) "🟢 router-prefix-watchdog active"
 

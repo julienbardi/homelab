@@ -23,7 +23,7 @@ prereqs-network-verify: prereqs-run
 # old: cname=$$(printf "%s" "$$out" | sed "s/\.$//");
 .PHONY: prereqs-public-dns-verify
 prereqs-public-dns-verify: | ensure-host-default-route
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Verifying public DNS CNAME for apt.bardi.ch"; fi; \
+	@$(VLOG) "🔍 Verifying public DNS CNAME for apt.bardi.ch"; \
 	sh -c '\
 		out=$$(dig +short @$(PUBLIC_DNS) apt.bardi.ch CNAME 2>&1); \
 		case "$$out" in \
@@ -46,12 +46,12 @@ prereqs-public-dns-verify: | ensure-host-default-route
 			echo "❌ ERROR: Public DNS misconfiguration detected"; \
 			exit 1; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ Public DNS CNAME is correct"; fi; \
+		echo "✅ Public DNS CNAME is correct"; \
 	'
 
 .PHONY: prereqs-tailscale-repo-verify
 prereqs-tailscale-repo-verify: | ensure-host-default-route
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Verifying Tailscale repo hygiene"; fi; \
+	@$(VLOG) "🔍 Verifying Tailscale repo hygiene"; \
 	if [ -f $(TAILSCALE_REPO_FILE) ]; then \
 		bad=$$(grep -Rl "pkgs.tailscale.com" /etc/apt/sources.list.d \
 			| xargs -r grep -L "signed-by=$(TAILSCALE_KEYRING)"); \
@@ -60,11 +60,11 @@ prereqs-tailscale-repo-verify: | ensure-host-default-route
 			exit 1; \
 		fi; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ Tailscale repo hygiene check passed"; fi
+	echo "✅ Tailscale repo hygiene check passed"
 
 .PHONY: ensure-bootstrap-dns
 ensure-bootstrap-dns: | $(run_as_root)
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Checking bootstrap DNS..."; fi; \
+	@$(VLOG) "🔍 Checking bootstrap DNS..."; \
 	set -euo pipefail; \
 	ready=0; \
 	for i in 1 2 3 4 5 6 7 8 9 10; do \
@@ -73,7 +73,7 @@ ensure-bootstrap-dns: | $(run_as_root)
 		sleep 0.5; \
 	done; \
 	if [ "$$ready" -eq 1 ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then echo "✅ Bootstrap DNS reachable via router ($(LAN_ROUTER))"; fi;\
+		echo "✅ Bootstrap DNS reachable via router ($(LAN_ROUTER))";\
 		exit 0; \
 	fi; \
 	echo "⚠️ Bootstrap DNS unreachable, checking fallback..."; \
@@ -103,5 +103,5 @@ ensure-bootstrap-dns: | $(run_as_root)
 
 .PHONY: ensure-dnsmasq-ready
 ensure-dnsmasq-ready:
-	@if [ "$(VERBOSE)" -ge 1 ]; then echo "⏳ Waiting for dnsmasq..."; fi; \
+	@$(VLOG) "⏳ Waiting for dnsmasq..."; \
 	ssh $(SSH_HOST_ROUTER) '/jffs/scripts/dnsmasq-ready.sh' || echo "⚠️ dnsmasq-ready probe skipped or inactive"

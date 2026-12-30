@@ -44,14 +44,12 @@ lmstudio-windows-check:
 	@python3 $(LMSTUDIO_WINDOWS_SCRIPT) \
 		--descriptor $(LMSTUDIO_WINDOWS_DESCRIPTOR) \
 		--vscode-config $(LMSTUDIO_WINDOWS_VSCODE_CONFIG) \
-		--check $(LMSTUDIO_QUIET)
-	@if [ "$${VERBOSE:-0}" -ge 1 ]; then \
-		$(VLOG) "ℹ️ Windows host (10.89.12.50) — run locally, in order:"; \
-		echo "  1. Confirm Flash Attention is set to Auto in the LM Studio UI."; \
-		echo "  2. lms load --help"; \
-		echo "  3. .\\tools\\lmstudio\\load-muse-glimmer.ps1 -EstimateOnly"; \
-		echo "  4. .\\tools\\lmstudio\\load-muse-glimmer.ps1   (only with explicit approval)"; \
-	fi
+		--check $(LMSTUDIO_QUIET); \
+	$(VLOG) "ℹ️ Windows host (10.89.12.50) — run locally, in order:"; \
+	$(VLOG) "  1. Confirm Flash Attention is set to Auto in the LM Studio UI."; \
+	$(VLOG) "  2. lms load --help"; \
+	$(VLOG) "  3. .\\tools\\lmstudio\\load-muse-glimmer.ps1 -EstimateOnly"; \
+	$(VLOG) "  4. .\\tools\\lmstudio\\load-muse-glimmer.ps1   (only with explicit approval)"
 
 lmstudio-windows-verify-live:
 	@$(call WITH_SECRETS,python3 $(LMSTUDIO_WINDOWS_SCRIPT) \

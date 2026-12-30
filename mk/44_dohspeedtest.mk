@@ -85,6 +85,6 @@ dohspeedtest-web: \
 		*) exit "$$rc" ;; \
 		esac; \
 	done; \
-	if [ "$$changed" -eq 1 ] && [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ dnsspeedtest.bardi.ch content updated"; \
+	if [ "$$changed" -eq 1 ] then \
+		$(VLOG) "✅ dnsspeedtest.bardi.ch content updated"; \
 	fi

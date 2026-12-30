@@ -105,15 +105,13 @@ endef
 define apt_remove
 	PKGS="$(1)"; \
 	STAMP_PATH="$(2)"; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🗑️ Removing apt packages: $$PKGS"; \
-	fi; \
+	$(VLOG) "🗑️ Removing apt packages: $$PKGS"; \
 	INSTALLED=$$( \
 		dpkg-query -W -f='$${Status} $${Package}\n' $$PKGS 2>/dev/null || true \
 		| awk -F'\t' '$$1 == "install ok installed" {print $$2}' \
 	); \
 	if [ -n "$$INSTALLED" ]; then \
-		[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "ℹ️ Installed packages to remove: $$INSTALLED"; \
+			$(VLOG) "ℹ️ Installed packages to remove: $$INSTALLED"; \
 		$(run_as_root) sh -c ' \
 			export DEBIAN_FRONTEND=noninteractive; \
 			apt-get purge -y --allow-change-held-packages $$INSTALLED >/dev/null 2>&1; \
@@ -121,7 +119,7 @@ define apt_remove
 		'; \
 		$(VLOG) "🗑️ Removed: $$PKGS"; \
 	else \
-		[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "ℹ️ No packages to remove"; \
+			$(VLOG) "ℹ️ No packages to remove"; \
 	fi; \
 	if [ -n "$$STAMP_PATH" ] && [ -f "$$STAMP_PATH" ]; then \
 		$(run_as_root) rm -f "$$STAMP_PATH"; \
@@ -142,7 +140,7 @@ endef
 # --------------------------------------------------------------------
 define apt_install_group
 	PKGS="$(1)"; \
-	[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "📦 Installing apt package group: $$PKGS"; \
+	$(VLOG) "📦 Installing apt package group: $$PKGS"; \
 	MISSING=$$( \
 		for pkg in $$PKGS; do \
 			if ! dpkg-query -W -f='$${Status}' "$$pkg" 2>/dev/null | grep -q "ok installed"; then \
@@ -151,10 +149,10 @@ define apt_install_group
 		done \
 	); \
 	if [ -z "$$MISSING" ]; then \
-		[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "ℹ️ core apt group already satisfied"; \
+		$(VLOG) "ℹ️ core apt group already satisfied"; \
 		exit 0; \
 	fi; \
-	[ "$(VERBOSE)" -ge 1 ] && $(VLOG) "ℹ️ Missing packages: $$MISSING"; \
+	$(VLOG) "ℹ️ Missing packages: $$MISSING"; \
 	DEBIAN_FRONTEND=noninteractive $(run_as_root) apt-get install -y --no-install-recommends $$MISSING
 endef
 
@@ -166,7 +164,7 @@ define ensure_service_enabled
 	if ! systemctl is-enabled $(1) >/dev/null 2>&1; then \
 		$(run_as_root) systemctl enable --now $(1) >/dev/null 2>&1 || true; \
 		echo "✅ $(2) enabled"; \
-	elif [ "$(VERBOSE)" -ge 1 ]; then \
+	else \
 		$(VLOG) "ℹ️ $(2) already enabled"; \
 	fi
 endef

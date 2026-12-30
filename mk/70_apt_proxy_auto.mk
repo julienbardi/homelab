@@ -38,9 +38,7 @@ apt-cacher-ng-setup: | $(run_as_root)
 			exit 0; \
 		fi; \
 		APT_USER=$$(getent passwd apt-cacher-ng >/dev/null 2>&1 && echo apt-cacher-ng || (getent passwd apt-cng >/dev/null 2>&1 && echo apt-cng || (getent passwd apt-cacher >/dev/null 2>&1 && echo apt-cacher || echo root))); \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔧 Setting up apt-cacher-ng storage on /tank (user: $${APT_USER})"; \
-		fi; \
+		$(VLOG) "🔧 Setting up apt-cacher-ng storage on /tank (user: $${APT_USER})"; \
 		systemctl stop apt-cacher-ng || true; \
 		mkdir -p /tank/cache/apt-cacher-ng /tank/cache/apt-cacher-ng/_xstore /tank/log/apt-cacher-ng; \
 		if [ ! -L /var/cache/apt-cacher-ng ]; then \
@@ -76,9 +74,7 @@ apt-cacher-ng-setup: | $(run_as_root)
 				> /etc/apparmor.d/local/usr.sbin.apt-cacher-ng; \
 			apparmor_parser -r /etc/apparmor.d/usr.sbin.apt-cacher-ng 2>/dev/null || systemctl reload apparmor || true; \
 		fi; \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			$(VLOG) "🔧 Removing systemd TasksMax limitations"; \
-		fi; \
+		$(VLOG) "🔧 Removing systemd TasksMax limitations"; \
 		mkdir -p /etc/systemd/system/apt-cacher-ng.service.d; \
 		printf "[Service]\nTasksMax=infinity\nLimitNOFILE=65536\n" > /etc/systemd/system/apt-cacher-ng.service.d/limits.conf; \
 		systemctl daemon-reload; \
@@ -157,7 +153,7 @@ apt-proxy-auto-install: apt-cacher-ng-enable-https $(INSTALL_FILE_IF_CHANGED) | 
 		$(VLOG) "🔄 Unit files updated, reloading systemd"; \
 		$(run_as_root) systemctl daemon-reload; \
 	fi; \
-	[ "$(VERBOSE)" -lt 1 ] || echo "✅ apt-proxy-auto installed"
+	$(VLOG) "✅ apt-proxy-auto installed"
 
 apt-proxy-auto-enable: apt-proxy-auto-install | $(run_as_root)
 	@$(run_as_root) sh -eu -c '\

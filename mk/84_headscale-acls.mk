@@ -21,9 +21,7 @@ $(HEADSCALE_ACL_SHADOW): | $(STAMP_DIR_USER)
 headscale-acls: $(HEADSCALE_ACL_SHADOW)
 
 $(HEADSCALE_ACL_SHADOW): headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
-	@if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(VLOG) "🛡️ Ensuring Headscale daemon is running and socket is ready..."; \
-	fi; \
+	@$(VLOG) "🛡️ Ensuring Headscale daemon is running and socket is ready..."; \
 	$(run_as_root) systemctl start headscale || true; \
 	\
 	if [ "$(VERBOSE)" -ge 1 ]; then \
@@ -56,6 +54,4 @@ $(HEADSCALE_ACL_SHADOW): headscale-user headscale-dirs $(ACL_SRC) $(run_as_root)
 	esac; \
 	\
 	touch "$@"; \
-	if [ "$(VERBOSE)" -ge 1 ]; then \
-		echo "✅ Headscale ACL policy processed and validated"; \
-	fi
+	$(VLOG) "✅ Headscale ACL policy processed and validated"

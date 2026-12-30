@@ -128,7 +128,7 @@ sops-init:
 		$(VLOG) "⚙️ Updating $(REPO_ROOT)/.sops.yaml"; \
 		mv "$$tmp" "$(REPO_ROOT)/.sops.yaml"; \
 	else \
-		[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🟢 $(REPO_ROOT)/.sops.yaml already up-to-date"; \
+		$(VLOG) "🟢 $(REPO_ROOT)/.sops.yaml already up-to-date"; \
 		rm "$$tmp"; \
 	fi
 
@@ -281,7 +281,7 @@ secrets-ready: $(STAMP_SOPS) install-pkg-age
 		echo "❌ Failed to decrypt $(SECRETS_FILE)"; \
 		exit 1; \
 	fi; \
-	[ "$(VERBOSE)" -lt 1 ] || $(VLOG) "🟢 Secrets OK"
+	$(VLOG) "🟢 Secrets OK"
 
 .PHONY: secrets-init
 secrets-init:
@@ -388,7 +388,7 @@ ddns-runtime: \
 	$(INSTALL_PATH)/homelab-render-ddns-runtime.sh \
 	$(INSTALL_FILE_IF_CHANGED) | $(run_as_root)
 	@FORCE_RENDER=1 $(run_as_root) "$(INSTALL_PATH)/homelab-render-ddns-runtime.sh"
-	@if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔐 DDNS runtime file rendered at $(DDNS_RUNTIME_FILE)"; fi
+	@$(VLOG) "🔐 DDNS runtime file rendered at $(DDNS_RUNTIME_FILE)"
 
 .PHONY: test-infomaniak-token
 test-infomaniak-token: $(STAMP_SOPS)

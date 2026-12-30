@@ -108,7 +108,7 @@ $(strip $(1)): $(5) | ensure-state-dirs
 		$(VLOG) "⏩ $(strip $(1)) unchanged (fast-path OK)"; \
 		exit 0; \
 	fi; \
-	if [ "$(VERBOSE)" -ge 1 ]; then $(VLOG) "🔍 Running probe $(strip $(1))..."; fi; \
+	$(VLOG) "🔍 Running probe $(strip $(1))..."; \
 	$(2) || { echo "❌ $(strip $(1)) failed"; exit 1; }; \
 	$(call STAMP_WRITE,$(call STAMP_PATH_FROM_FILE,$(3)),$(strip $(4)),$(strip $(3))); \
 	echo "✅ $(strip $(1)) complete"

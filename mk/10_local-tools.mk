@@ -103,9 +103,7 @@ endef
 install-node24: | $(run_as_root)
 	@NODE_MAJOR="$(strip $(_mcp_node_major))"; \
 	if [ "$$NODE_MAJOR" -ge 24 ]; then \
-		if [ "$(VERBOSE)" -ge 1 ]; then \
-			echo "✅ Node.js $$(node --version) already satisfies MCP requirements"; \
-		fi; \
+		$(VLOG) "✅ Node.js $$(node --version) already satisfies MCP requirements"; \
 		exit 0; \
 	fi; \
 	$(VLOG) "📦 Installing Node.js 24..."; \
