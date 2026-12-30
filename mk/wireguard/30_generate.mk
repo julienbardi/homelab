@@ -218,7 +218,7 @@ wg-generate: ensure-state-dirs ensure-wg-key-dirs \
 		$(WG_INTERFACE_LIST_STAMP) \
 		wg-subnets router-bootstrap-wg-keys \
 		$(INSTALL_PATH)/wg-generate-configs.sh | $(run_as_root)
-	ROUTER_OLD_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf $(WG_OUTPUT_SERVER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_OLD_HASH=""; \
+	@ROUTER_OLD_HASH=$$(sha256sum $(WG_OUTPUT_ROUTER)/*.conf $(WG_OUTPUT_SERVER)/*.conf 2>/dev/null | sha256sum | awk '{print $$1}') || ROUTER_OLD_HASH=""; \
 	$(run_as_root) env \
 		RUNTIME_DIR="$(RUNTIME_DIR)" \
 		DNS_TOPDOMAIN_NAME="$$( $(call WITH_SECRETS, sh -c 'echo "$$ddns_topdomain"') )" \
