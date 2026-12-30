@@ -53,7 +53,7 @@ nas-caddy-dirs: | $(run_as_root) $(ENSURE_DIRS)
 	esac
 
 .PHONY: deploy-nas-caddyfile
-deploy-nas-caddyfile: nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
+deploy-nas-caddyfile: nas-caddy-fmt nas-caddy-dirs | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@$(VLOG) "📋 Checking deployed Caddyfile drift..."; \
 	changed=0; \
 	rc=0; \
@@ -244,9 +244,11 @@ nas-caddy-validate:
 	@$(VLOG) "🔍 Validating Caddyfile"
 	@sudo "$(NAS_CADDY_BIN)" validate --config "$(SRC_NAS_CADDYFILE)"
 
+# Formats the repo source in place; the source is operator-owned, so no
+# privilege escalation is needed. Idempotent: a no-op when already formatted.
 nas-caddy-fmt:
-	@echo " Formatting Caddyfile"
-	@sudo "$(NAS_CADDY_BIN)" fmt --overwrite "$(SRC_NAS_CADDYFILE)"
+	@$(VLOG) " Formatting Caddyfile"
+	@"$(NAS_CADDY_BIN)" fmt --overwrite "$(SRC_NAS_CADDYFILE)"
 
 .PHONY: free-web-ports
 free-web-ports:
