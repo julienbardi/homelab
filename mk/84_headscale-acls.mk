@@ -20,7 +20,7 @@ $(HEADSCALE_ACL_SHADOW): | $(STAMP_DIR_USER)
 
 headscale-acls: $(HEADSCALE_ACL_SHADOW)
 
-$(HEADSCALE_ACL_SHADOW): headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
+$(HEADSCALE_ACL_SHADOW): ensure-state-dirs headscale-user headscale-dirs $(ACL_SRC) $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@$(VLOG) "🛡️ Ensuring Headscale daemon is running and socket is ready..."; \
 	$(run_as_root) systemctl start headscale || true; \
 	\
