@@ -182,7 +182,5 @@ if [ "$errors" -ne 0 ]; then
     exit 1
 fi
 
-if [ "$VERBOSE" -ge 1 ]; then
-	echo "✅ No secret material found"
-fi
+echo "✅ No secret material found"
 exit 0

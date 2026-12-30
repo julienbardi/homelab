@@ -89,7 +89,5 @@ if [ "$violations" -ne 0 ]; then
 	exit 1
 fi
 
-if [ "$VERBOSE" -ge 1 ]; then
-	echo "✅ .gitignore validation OK"
-fi
+echo "✅ .gitignore validation OK"
 exit 0

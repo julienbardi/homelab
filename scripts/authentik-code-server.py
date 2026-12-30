@@ -31,6 +31,8 @@ Env:
   AUTHENTIK_BASE_URL   default http://127.0.0.1:19000
   CODE_SERVER_GROUP    default code-server
   CODE_SERVER_DOMAIN   default code.bardi.ch
+  VERBOSE              binary 0/1 (default 0): 0 = final verdict only,
+                       1 = progress/detail via vlog()
 """
 
 import json
@@ -46,6 +48,19 @@ DOMAIN = os.environ.get("CODE_SERVER_DOMAIN", "code.bardi.ch")
 GROUP = os.environ.get("CODE_SERVER_GROUP", "code-server")
 PROVIDER_NAME = f"code-server ({DOMAIN})"
 EMBEDDED_OUTPOST_NAME = "authentik Embedded Outpost"
+
+# VERBOSE is binary: 0 = verdicts only, 1 = progress/detail (shell-side
+# $(VLOG) equivalent). Non-numeric values fall back to 0.
+try:
+    VERBOSE = max(0, min(1, int(os.environ.get("VERBOSE", "0"))))
+except ValueError:
+    VERBOSE = 0
+
+
+def vlog(*args, **kwargs):
+    """Progress/detail output: suppressed unless VERBOSE=1."""
+    if VERBOSE >= 1:
+        print(*args, **kwargs)
 
 
 def api(method, path, body=None):
@@ -114,13 +129,13 @@ def ensure_policy(name, expression):
             "name": name,
             "expression": expression,
         })
-        print(f"created policy pk={policy['pk']}")
+        vlog(f"created policy pk={policy['pk']}")
     elif policy.get("expression") != expression:
         policy = api("PATCH", f"/policies/expression/{policy['pk']}/",
                      {"expression": expression})
-        print(f"updated policy pk={policy['pk']} expression")
+        vlog(f"updated policy pk={policy['pk']} expression")
     else:
-        print(f"reusing policy pk={policy['pk']}")
+        vlog(f"reusing policy pk={policy['pk']}")
     return policy
 
 
@@ -136,9 +151,9 @@ def ensure_binding(target, policy_pk):
             if not binding.get("enabled"):
                 api("PATCH", f"/policies/bindings/{binding['pk']}/",
                     {"enabled": True})
-                print(f"re-enabled policy binding pk={binding['pk']}")
+                vlog(f"re-enabled policy binding pk={binding['pk']}")
             else:
-                print("access policy already bound")
+                vlog("access policy already bound")
             return binding
     api("POST", "/policies/bindings/", {
         "target": target,
@@ -146,7 +161,7 @@ def ensure_binding(target, policy_pk):
         "order": 0,
         "enabled": True,
     })
-    print("access policy bound")
+    vlog("access policy bound")
 
 
 def main():
@@ -194,10 +209,10 @@ def main():
     existing = find_by_name("/providers/proxy/", PROVIDER_NAME)
     if existing:
         provider = api("PATCH", f"/providers/proxy/{existing['pk']}/", payload)
-        print(f"updated provider pk={provider['pk']}")
+        vlog(f"updated provider pk={provider['pk']}")
     else:
         provider = api("POST", "/providers/proxy/", payload)
-        print(f"created provider pk={provider['pk']}")
+        vlog(f"created provider pk={provider['pk']}")
 
     # 2. Application linked to the provider. Policy bindings target
     #    applications (by pbm_uuid), not providers.
@@ -208,16 +223,16 @@ def main():
         if app.get("provider") != provider["pk"]:
             app = api("PATCH", f"/core/applications/{app['pk']}/",
                       {"provider": provider["pk"]})
-            print(f"relinked application pk={app['pk']} to provider pk={provider['pk']}")
+            vlog(f"relinked application pk={app['pk']} to provider pk={provider['pk']}")
         else:
-            print(f"reusing application pk={app['pk']}")
+            vlog(f"reusing application pk={app['pk']}")
     else:
         app = api("POST", "/core/applications/", {
             "name": PROVIDER_NAME,
             "slug": app_slug,
             "provider": provider["pk"],
         })
-        print(f"created application pk={app['pk']}")
+        vlog(f"created application pk={app['pk']}")
 
     # 3. Access policy: only members of CODE_SERVER_GROUP. The group was
     #    resolved in step 0; if the policy or binding cannot be
@@ -238,9 +253,9 @@ def main():
     if provider["pk"] not in providers:
         providers.append(provider["pk"])
         api("PATCH", f"/outposts/instances/{outpost['pk']}/", {"providers": providers})
-        print(f"attached provider to embedded outpost pk={outpost['pk']}")
+        vlog(f"attached provider to embedded outpost pk={outpost['pk']}")
     else:
-        print("provider already attached to embedded outpost")
+        vlog("provider already attached to embedded outpost")
 
     print(f"OK: https://{DOMAIN} is gated by authentik (forward_auth -> {BASE}/outpost.goauthentik.io/auth/caddy)")
 
