@@ -98,6 +98,7 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-sema
 	check-verbose \
 	lint-sensitive \
 	lint-paths \
+	secrets-identity-check \
 	wireguard-exposed-fingerprints-verify
 	echo "✅ All checks passed (strict mode)."; \
 
