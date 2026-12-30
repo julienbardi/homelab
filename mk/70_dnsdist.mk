@@ -282,6 +282,10 @@ dnsdist-enable: dnsdist-config dnsdist-validate
 # DoH probe is a verification step, not an install prerequisite.
 .PHONY: dnsdist-converge
 dnsdist-converge: install-kdig dnsdist-enable assert-dnsdist-running check-dnsdist-doh-local check-dnsdist-listeners
+# dnsdist's backend is Unbound (127.0.0.1:$(UNBOUND_PORT)); deploy-unbound
+# restarts homelab-unbound.service on drift, so the DoH probe must not
+# run while Unbound is mid-restart under -j.
+dnsdist-converge: | deploy-unbound
 assert-dnsdist-running: | dnsdist-enable
 check-dnsdist-doh-local: | dnsdist-enable
 check-dnsdist-listeners: | dnsdist-enable
