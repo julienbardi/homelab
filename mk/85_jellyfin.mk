@@ -99,7 +99,7 @@ jellyfin-ct-create: jellyfin-template-verify jellyfin-storage-create | $(run_as_
 			--net0 name=eth0,bridge=vmbr0,ip=$(JELLYFIN_IPV4),gw=$(JELLYFIN_GATEWAY4),ip6=$(JELLYFIN_IPV6); \
 		echo "✅ CT $(JELLYFIN_CT) created"; \
 	fi
-	@echo "✅ CT $(JELLYFIN_CT) ready"
+	@$(VLOG) "✅ CT $(JELLYFIN_CT) ready"
 
 .PHONY: jellyfin-storage-create
 jellyfin-storage-create: | $(run_as_root)
@@ -115,7 +115,7 @@ jellyfin-storage-create: | $(run_as_root)
 		"$(JELLYFIN_MP_STATE)/config" \
 		"$(JELLYFIN_MP_STATE)/cache" \
 		"$(JELLYFIN_MP_STATE)/metadata"'
-	@echo "✅ Jellyfin storage ready"
+	@$(VLOG) "✅ Jellyfin storage ready"
 
 .PHONY: jellyfin-ct-configure
 jellyfin-ct-configure: jellyfin-mounts-configure
@@ -170,7 +170,7 @@ jellyfin-ct-configure: jellyfin-mounts-configure
 	$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
 	tee /etc/sudoers.d/$(JELLYFIN_ADMIN_GROUP) >/dev/null; \
 	chmod 440 /etc/sudoers.d/$(JELLYFIN_ADMIN_GROUP)'
-	@echo "✅ Jellyfin CT configured"
+	@$(VLOG) "✅ Jellyfin CT configured"
 
 .PHONY: jellyfin-ct-verify
 jellyfin-ct-verify: | $(run_as_root)
@@ -180,11 +180,11 @@ jellyfin-ct-verify: | $(run_as_root)
 		$(VLOG) "💡 Fix: make jellyfin-ct-create"; \
 		exit 1; \
 	}
-	@echo "✅ CT $(JELLYFIN_CT) exists"
+	@$(VLOG) "✅ CT $(JELLYFIN_CT) exists"
 
 .PHONY: jellyfin-deploy
 jellyfin-deploy: jellyfin-gpu-host-configure jellyfin-service-verify jellyfin-gpu-verify jellyfin-gpu-qsv-verify jellyfin-transcode-verify
-	@echo "✅ Jellyfin deployed (service + GPU/QSV)"
+	@$(VLOG) "✅ Jellyfin deployed (service + GPU/QSV)"
 
 .PHONY: jellyfin-status
 jellyfin-status: | $(run_as_root)
@@ -267,7 +267,7 @@ jellyfin-verify: jellyfin-ct-configure | $(run_as_root)
 			exit 1; \
 		}; \
 		[ "$$v" -lt 1 ] || echo "✅ State writable"' sh "$$verbose"
-	@echo "✅ Jellyfin verification complete"
+	@$(VLOG) "✅ Jellyfin verification complete"
 
 .PHONY: jellyfin-template-verify
 jellyfin-template-verify:
@@ -275,7 +275,7 @@ jellyfin-template-verify:
 		echo "❌ Missing template $(JELLYFIN_TEMPLATE)"; \
 		exit 1; \
 	}
-	@echo "✅ Template available"
+	@$(VLOG) "✅ Template available"
 
 .PHONY: jellyfin-mounts-configure
 jellyfin-mounts-configure: jellyfin-gpu-configure
@@ -289,7 +289,7 @@ jellyfin-mounts-configure: jellyfin-gpu-configure
 		$(run_as_root) pct set $(JELLYFIN_CT) -mp2 "$(JELLYFIN_MP2)"; \
 	echo "$$cfg" | grep -Fqx "mp3: $(JELLYFIN_MP3)" || \
 		$(run_as_root) pct set $(JELLYFIN_CT) -mp3 "$(JELLYFIN_MP3)"
-	@echo "✅ Jellyfin mounts configured"
+	@$(VLOG) "✅ Jellyfin mounts configured"
 
 .PHONY: jellyfin-docker-install
 jellyfin-docker-install: jellyfin-bootstrap
@@ -303,7 +303,7 @@ jellyfin-docker-install: jellyfin-bootstrap
 			systemctl enable docker; \
 			systemctl start docker; \
 		fi'
-	@echo "✅ Docker available"
+	@$(VLOG) "✅ Docker available"
 
 
 .PHONY: jellyfin-compose-render
@@ -367,7 +367,7 @@ jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge jellyfi
 		cd "$(JELLYFIN_COMPOSE_DIR)" && \
 		docker-compose config -q && \
 		docker-compose up -d'
-	@echo "✅ Jellyfin running"
+	@$(VLOG) "✅ Jellyfin running"
 
 
 .PHONY: jellyfin-service-verify
@@ -413,7 +413,7 @@ jellyfin-service-verify: jellyfin-compose-up
 		exit 1; \
 	}
 
-	@echo "✅ Jellyfin service verified"
+	@$(VLOG) "✅ Jellyfin service verified"
 
 # ------------------------------------------------------------
 # GPU passthrough (QSV)
@@ -460,7 +460,7 @@ jellyfin-gpu-qsv-verify: $(INSTALL_PATH)/jellyfin-gpu-qsv-verify.sh jellyfin-ct-
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
 		docker exec $(JELLYFIN_CONTAINER) \
 		test -c /dev/dri/renderD128
-	@echo "✅ Jellyfin GPU verified"
+	@$(VLOG) "✅ Jellyfin GPU verified"
 
 # End-to-end QSV transcode proof: h264_qsv + hevc_qsv encode a test pattern
 # via jellyfin-ffmpeg inside the container.
@@ -488,13 +488,13 @@ jellyfin-transcode-verify: $(INSTALL_PATH)/jellyfin-transcode-verify.sh jellyfin
 			echo "⏳ pct exec killed (129) during parallel churn — retrying ($$attempt/3)"; \
 			sleep 5; \
 		done'
-	@echo "✅ Jellyfin transcode verified"
+	@$(VLOG) "✅ Jellyfin transcode verified"
 
 .PHONY: jellyfin-gpu-configure
 jellyfin-gpu-configure: jellyfin-ct-create $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
 	@$(VLOG) "🎮 Configuring Jellyfin GPU passthrough..."
 	@$(run_as_root) $(INSTALL_PATH)/jellyfin-gpu-configure.sh configure $(JELLYFIN_CT)
-	@echo "✅ Jellyfin GPU configured"
+	@$(VLOG) "✅ Jellyfin GPU configured"
 
 .PHONY: jellyfin-gpu-verify
 jellyfin-gpu-verify: $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
@@ -503,7 +503,7 @@ jellyfin-gpu-verify: $(INSTALL_PATH)/jellyfin-gpu-configure.sh | $(run_as_root)
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
 		docker exec $(JELLYFIN_CONTAINER) \
 		test -c /dev/dri/renderD128
-	@echo "✅ Jellyfin GPU verified"
+	@$(VLOG) "✅ Jellyfin GPU verified"
 
 .PHONY: jellyfin-media-acl-configure
 jellyfin-media-acl-configure: $(INSTALL_PATH)/jellyfin-media-acl.sh | $(run_as_root)

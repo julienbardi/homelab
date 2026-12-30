@@ -379,12 +379,15 @@ iSCSI:
 - **Progress echoes use `$(VLOG)`**: decided once at parse time — `echo`
   when `VERBOSE=1`, the POSIX no-op `:` when `VERBOSE=0`. Recipes write
   `$(VLOG) "msg"` instead of runtime `[ "$(VERBOSE)" -ge 1 ]` tests.
-  Verdict echoes (`✅`/`❌`/`⚠️`) stay plain `echo` and always print.
+  Final verdict echoes (`✅`/`❌`/`⚠️`) stay plain `echo` and always
+  print; intermediate/step-level `✅` results are progress and may use
+  `$(VLOG)`.
 - **Shell scripts use `vlog()`**: the shell-side equivalent of `$(VLOG)`.
   Defined in `scripts/common.sh` (gated `log`) and locally in standalone
   scripts (gated `printf`/`echo`); progress output calls `vlog "msg"`
-  instead of a raw `[ "${VERBOSE:-0}" -ge 1 ]` gate. Verdicts stay on
-  unconditional `log()`/`echo` and always print. Enforced by
+  instead of a raw `[ "${VERBOSE:-0}" -ge 1 ]` gate. Final verdicts stay
+  on unconditional `log()`/`echo` and always print; intermediate/step-level
+  `✅` results are progress and use `vlog()`. Enforced by
   `make check-verbose`.
 - **Router targets** split deploy vs execute; aggregates compose explicitly.
 - **State is intent-driven** from TSV input; validation never mutates deployed state.
