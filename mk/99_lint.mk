@@ -103,7 +103,7 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-sema
 
 # Run shell syntax check and ShellCheck across all tracked .sh files (permissive)
 lint-scripts-partial:
-	$(VLOG) "🔍 Checking shell syntax for tracked .sh files..."; \
+	@$(VLOG) "🔍 Checking shell syntax for tracked .sh files..."; \
 	command -v bash >/dev/null 2>&1 || { \
 		echo "❌ bash not found (required for syntax check)"; exit 2; }; \
 	if [ -z "$(SH_FILES)" ]; then \
@@ -212,11 +212,15 @@ lint-makefile-strict: $(REPO_ROOT)/Makefile
 # headscale installs to /usr/local/bin, which is NOT in run-as-root's
 # hardened PATH (/usr/sbin:/usr/bin:/sbin:/bin) — resolve the absolute
 # path up front instead of relying on command lookup after escalation.
+# Always display warnings/errors; suppress informational logs on success.
+# On failure, display complete diagnostics and preserve the exit status.
 lint-headscale: | $(run_as_root)
-	$(VLOG) "🔍 Linting /etc/headscale/config.yaml"; \
+	@$(VLOG) "🔍 Linting /etc/headscale/config.yaml"; \
 	if [ -z "$(run_as_root)" ]; then \
 		$(VLOG) "🔍 run_as_root helper not defined; skipping headscale configtest"; \
-	elif command -v headscale >/dev/null 2>&1; then \
+		exit 0; \
+	fi; \
+	if command -v headscale >/dev/null 2>&1; then \
 		hs_bin="$$(command -v headscale)"; \
 	elif [ -x /usr/local/bin/headscale ]; then \
 		hs_bin="/usr/local/bin/headscale"; \
@@ -224,19 +228,25 @@ lint-headscale: | $(run_as_root)
 		$(VLOG) "🔍 headscale binary not found; skipping headscale configtest"; \
 		exit 0; \
 	fi; \
+	output="$$( $(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml 2>&1 )"; \
+	rc=$$?; \
+	if [ "$$rc" -ne 0 ]; then \
+		if [ -n "$$output" ]; then \
+			printf '%s\n' "$$output"; \
+		fi; \
+		echo "❌ Headscale config validation failed (exit $$rc)"; \
+		exit "$$rc"; \
+	fi; \
+	if [ -n "$$output" ]; then \
+		printf '%s\n' "$$output" | grep -E '(^|[[:space:]])(WRN|ERR|FTL)([[:space:]]|$$)' || true; \
+	fi; \
 	if [ "$(VERBOSE)" -ge 1 ]; then \
-		$(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml; \
 		echo "✅ Headscale config OK"; \
-	else \
-		$(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml >/dev/null 2>&1 || { \
-			echo "❌ Headscale config invalid"; \
-			exit 1; \
-		}; \
 	fi
 
 # Headscale config validation (strict)
 lint-headscale-strict: | $(run_as_root)
-	$(VLOG) "🔍 Linting /etc/headscale/config.yaml (strict)..."; \
+	@$(VLOG) "🔍 Linting /etc/headscale/config.yaml (strict)..."; \
 	if [ -z "$(run_as_root)" ]; then \
 		echo "❌ run_as_root helper not defined"; exit 2; \
 	elif command -v headscale >/dev/null 2>&1; then \
@@ -253,7 +263,7 @@ lint-headscale-strict: | $(run_as_root)
 .PHONY: check-control-plane-reasoning
 check-control-plane-reasoning:
 	@$(call require_tool,rg)
-	$(VLOG) "🔍 Checking for forbidden intent-level semantic reasoning in router shell scripts..."; \
+	@$(VLOG) "🔍 Checking for forbidden intent-level semantic reasoning in router shell scripts..."; \
 	set -eu; \
 	if rg -n --hidden --no-ignore-vcs \
 		-e '\|\s*uniq\s+-[cd]' \
@@ -269,22 +279,22 @@ check-control-plane-reasoning:
 
 .PHONY: check-run-as-root-order
 check-run-as-root-order:
-	$(VLOG) "🔍 Checking run_as_root order-only dependencies..."; \
+	@$(VLOG) "🔍 Checking run_as_root order-only dependencies..."; \
 	python3 "$(REPO_ROOT)/scripts/check-run-as-root-order.py"
 
 .PHONY: check-read-only
 check-read-only:
-	$(VLOG) "🔍 Checking read-only boundary..."; \
+	@$(VLOG) "🔍 Checking read-only boundary..."; \
 	python3 "$(REPO_ROOT)/scripts/check-read-only.py"
 
 .PHONY: check-verbose
 check-verbose:
-	$(VLOG) "🔍 Checking VERBOSE canonical usage..."; \
+	@$(VLOG) "🔍 Checking VERBOSE canonical usage..."; \
 	python3 "$(REPO_ROOT)/scripts/check-verbose.py"
 
 .PHONY: check-exec-surface
 check-exec-surface:
-	$(VLOG) "🔍 Checking executable surface..."; \
+	@$(VLOG) "🔍 Checking executable surface..."; \
 	violations=$$( \
 		find scripts -type f -perm -111 \
 			! -path 'scripts/legacy/*' \
@@ -307,7 +317,7 @@ check-exec-surface:
 	fi
 
 lint-dda:
-	$(VLOG) "🔍 Checking for DDA violations..."; \
+	@$(VLOG) "🔍 Checking for DDA violations..."; \
 	bad=$$(grep -RIn "/home/" scripts mk Makefile 2>/dev/null | grep -v "nolint" || true); \
 	if [ -n "$$bad" ]; then \
 		echo "❌ Found hardcoded home paths!"; \
@@ -318,7 +328,7 @@ lint-dda:
 
 .PHONY: lint-no-recursive-make
 lint-no-recursive-make:
-	$(VLOG) "🔍 Scanning for recursive make misuse"; \
+	@$(VLOG) "🔍 Scanning for recursive make misuse"; \
 	bad=$$( \
 		grep -RIn "^[[:space:]]*@\s*\$$(MAKE)[[:space:]]" mk --include="*.mk" --color=never 2>/dev/null || true \
 	); \
@@ -335,7 +345,7 @@ lint-sensitive:
 
 .PHONY: lint-paths
 lint-paths:
-	$(VLOG) "🔍 Lint: checking for double slashes in filesystem paths..."; \
+	@$(VLOG) "🔍 Lint: checking for double slashes in filesystem paths..."; \
 	if grep -R --exclude-dir=.git -nE '(^|[^:])/(/{2,})' Makefile mk \
 		| grep -vE 'https?://|http://|https://'; then \
 		echo "❌ Double slash detected in filesystem path"; \

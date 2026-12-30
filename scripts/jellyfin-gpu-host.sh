@@ -14,13 +14,19 @@
 
 set -euo pipefail
 
+VERBOSE="${VERBOSE:-0}"
+
 SUBGID_REQUIRED=('root:44:1' 'root:993:1' 'root:100000:65536')
 UDEV_RULE_PATH='/etc/udev/rules.d/65-jellyfin-gpu.rules'
 UDEV_RULE_CONTENT='KERNEL=="card0", SUBSYSTEM=="drm", OWNER="root", GROUP="video", MODE="0660"
 KERNEL=="renderD128", SUBSYSTEM=="drm", OWNER="root", GROUP="render", MODE="0660"'
 
 fail() { echo "❌ $*" >&2; exit 1; }
-info() { echo "ℹ️ $*"; }
+vlog() {
+    if [ "${VERBOSE:-0}" -ge 1 ]; then
+        printf '%s\n' "$*"
+    fi
+}
 ok() { echo "✅ $*"; }
 
 check_i915() {
@@ -53,7 +59,7 @@ check_ownership() {
 check_udev_rule() {
     [ -f "$UDEV_RULE_PATH" ] || fail "Missing udev rule $UDEV_RULE_PATH (ownership won't survive reboot)"
     # Rule content must produce the expected ownership
-    info "udev rule present: $UDEV_RULE_PATH"
+    vlog "udev rule present: $UDEV_RULE_PATH"
 }
 
 check_subgid() {
@@ -83,7 +89,7 @@ configure_all() {
     for m in "${SUBGID_REQUIRED[@]}"; do
         if ! grep -Fqx "$m" /etc/subgid; then
             echo "$m" >> /etc/subgid
-            echo "🔧 Added subgid: $m"
+            vlog "🔧 Added subgid: $m"
             changed=1
         fi
     done
@@ -95,23 +101,23 @@ configure_all() {
         udevadm control --reload-rules
         udevadm trigger --subsystem-match=drm
         sleep 1
-        echo "🔧 Installed udev rule: $UDEV_RULE_PATH"
+        vlog "🔧 Installed udev rule: $UDEV_RULE_PATH"
         changed=1
     fi
 
     # --- immediate ownership convergence (covers first boot / pre-udev) ---
     if [ "$(stat -c '%u:%g' /dev/dri/card0)" != '0:44' ]; then
         chown 0:44 /dev/dri/card0
-        echo "🔧 chowned /dev/dri/card0 to 0:44"
+        vlog "🔧 chowned /dev/dri/card0 to 0:44"
         changed=1
     fi
     if [ "$(stat -c '%u:%g' /dev/dri/renderD128)" != '0:993' ]; then
         chown 0:993 /dev/dri/renderD128
-        echo "🔧 chowned /dev/dri/renderD128 to 0:993"
+        vlog "🔧 chowned /dev/dri/renderD128 to 0:993"
         changed=1
     fi
 
-    [ "$changed" -eq 0 ] && info "GPU host prerequisites already converged"
+    [ "$changed" -eq 0 ] && vlog "GPU host prerequisites already converged"
     verify_all
 }
 
