@@ -101,9 +101,12 @@ if command -v sudo >/dev/null 2>&1; then
 			exec 9>&-
 			exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
 		fi
-		if [ ! -t 0 ]; then
+		# sudo prompts on /dev/tty, not stdin: under make -j some
+		# recipes get stdin from /dev/null, so test for a controlling
+		# terminal instead of [ -t 0 ].
+		if [ ! -t 0 ] && ! (exec 8<>/dev/tty) 2>/dev/null; then
 			exec 9>&-
-			echo "run-as-root: sudo authentication required but stdin is not a TTY" >&2
+			echo "run-as-root: sudo authentication required but no controlling terminal" >&2
 			exit 77
 		fi
 		sudo -v
