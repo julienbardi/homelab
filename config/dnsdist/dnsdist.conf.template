@@ -45,16 +45,18 @@ pc = newPacketCache(10000, {maxTTL=86400, minTTL=60, staleTTL=60})
 getPool(""):setCache(pc)
 
 -- ------------------------------------------------------------
--- ACL: Allow public testing probers alongside internal networks
+-- ACL: internal networks only. Public DoH reaches dnsdist via
+-- Caddy (loopback/LAN), never directly from the internet, so no
+-- /0 entries. Tailscale clients (CGNAT) are listed explicitly.
 -- ------------------------------------------------------------
 setACL({
   "127.0.0.0/8",
   "::1/128",
   "10.0.0.0/8",
+  "100.64.0.0/10",
   "${LAN_SUBNET}",
   "${ULA_PREFIX}",
-  "0.0.0.0/0",
-  "::/0"
+  "fd7a:115c:a1e0::/48"
 })
 
 -- ------------------------------------------------------------

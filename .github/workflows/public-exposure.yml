@@ -80,3 +80,89 @@ jobs:
               print('NOTE: timeouts indicate no TCP handshake from this runner, not proof of universal filtering.')
           print('SCOPE: IPv4 only; IPv6 and other host addresses are NOT tested.')
           PY
+
+  forbidden-dns-doh:
+    name: Forbidden DNS/DoH ports (IPv4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe public IPv4 DNS and DoH endpoints
+        shell: bash
+        env:
+          TARGET_HOST: bardi.ch
+        run: |
+          python3 - <<'PY'
+          import errno
+          import ipaddress
+          import os
+          import socket
+          import struct
+          import sys
+
+          host = os.environ['TARGET_HOST']
+          try:
+              addresses = sorted({item[4][0] for item in socket.getaddrinfo(
+                  host, None, socket.AF_INET, socket.SOCK_STREAM)})
+          except socket.gaierror as exc:
+              sys.exit(f'INCONCLUSIVE: IPv4 DNS lookup failed: {exc}')
+
+          if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+              sys.exit('INCONCLUSIVE: no exclusively public IPv4 A records')
+
+          print(f'Public IPv4 addresses for {host}: {", ".join(addresses)}', flush=True)
+          exposed = []
+          inconclusive = []
+
+          # UDP 53: send a minimal DNS query for example.com A; any
+          # response means a resolver is reachable from the internet.
+          query = struct.pack('!HHHHHH', 0x1234, 0x0100, 1, 0, 0, 0)
+          for label in b'example.com'.split(b'.'):
+              query += bytes([len(label)]) + label
+          query += b'\x00' + struct.pack('!HH', 1, 1)
+          for address in addresses:
+              with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                  sock.settimeout(3)
+                  try:
+                      sock.sendto(query, (address, 53))
+                      data, _ = sock.recvfrom(512)
+                  except socket.timeout:
+                      print(f'FILTERED/TIMEOUT: {address}:53/udp', flush=True)
+                      continue
+                  except OSError as exc:
+                      inconclusive.append(f'{address}:53/udp: {exc}')
+                      continue
+              if data:
+                  exposed.append(f'{address}:53/udp')
+                  print(f'EXPOSED: {address}:53/udp', flush=True)
+
+          # TCP 8053: direct DoH listener must not accept connections
+          # (public DoH is served via Caddy on 443 only).
+          for address in addresses:
+              with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                  sock.settimeout(3)
+                  try:
+                      result = sock.connect_ex((address, 8053))
+                  except socket.timeout:
+                      print(f'FILTERED/TIMEOUT: {address}:8053/tcp', flush=True)
+                      continue
+                  except OSError as exc:
+                      inconclusive.append(f'{address}:8053/tcp: {exc}')
+                      continue
+              if result == 0:
+                  exposed.append(f'{address}:8053/tcp')
+                  print(f'EXPOSED: {address}:8053/tcp', flush=True)
+              elif result == errno.ECONNREFUSED:
+                  print(f'REFUSED: {address}:8053/tcp', flush=True)
+              elif result in (errno.ETIMEDOUT, errno.EAGAIN, errno.EWOULDBLOCK):
+                  print(f'FILTERED/TIMEOUT: {address}:8053/tcp', flush=True)
+              else:
+                  inconclusive.append(f'{address}:8053/tcp: errno={result}')
+                  print(f'INCONCLUSIVE: {address}:8053/tcp errno={result}', flush=True)
+
+          if exposed:
+              sys.exit('FAIL: forbidden DNS/DoH ports reachable: ' + ', '.join(exposed))
+          if inconclusive:
+              sys.exit('INCONCLUSIVE: probe errors: ' + '; '.join(inconclusive))
+          print(f'PASS: UDP 53 and TCP 8053 not reachable on {len(addresses)} IPv4 address(es).')
+          print('SCOPE: IPv4 only; IPv6 and other host addresses are NOT tested.')
+          PY

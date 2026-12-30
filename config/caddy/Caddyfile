@@ -85,6 +85,20 @@ bardi.ch:8384 {
 			events 250
 			window 1m
 		}
+
+		# Public DoH (dns.bardi.ch/dns-query): unauthenticated recursive
+		# resolver. Per-source-IP cap generous for real clients (browsers
+		# batch queries) but strict enough to blunt abuse. Covers both
+		# the RFC 8484 path (@doh) and the friendly-GET shim (@doh_simple).
+		zone doh_zone {
+			match {
+				host dns.bardi.ch
+				path /dns-query
+			}
+			key {http.request.remote.host}
+			events 120
+			window 1m
+		}
 	}
 
 	# NetBird Relay WebSocket
