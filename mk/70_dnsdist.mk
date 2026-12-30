@@ -225,11 +225,11 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 # (dnsdist-config / dnsdist-enable), not a validation prerequisite.
 dnsdist-validate: | $(run_as_root)
 	@$(VLOG) "🔍 Validating dnsdist configuration"; \
-	@$(run_as_root) $(DNSDIST_BIN) --check-config
+	$(run_as_root) $(DNSDIST_BIN) --check-config
 
 dnsdist-enable: deploy-dnsdist-certs
 	@$(VLOG) "⚙️  Enabling dnsdist service"; \
-	@$(run_as_root) systemctl enable $(DNSDIST_UNIT)
+	$(run_as_root) systemctl enable $(DNSDIST_UNIT)
 
 check-dnsdist-doh-local: | $(run_as_root)
 	@[ -r "$(DOH_TLS_CA)" ] || { echo "❌ Missing CA bundle: $(DOH_TLS_CA)"; exit 1; }; \
@@ -339,7 +339,7 @@ dnsdist-pre-reboot-check: | $(run_as_root)
 # install-all); this target only executes it, never installs it.
 check-dnsdist-listeners: $(INSTALL_PATH)/dnsdist-validate-listeners.sh | $(run_as_root)
 	@$(VLOG) "🔍 Checking dnsdist listeners"; \
-	@$(run_as_root) $(INSTALL_PATH)/dnsdist-validate-listeners.sh
+	$(run_as_root) $(INSTALL_PATH)/dnsdist-validate-listeners.sh
 
 # ------------------------------------------------------------
 # dnsdist package management

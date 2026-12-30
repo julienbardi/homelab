@@ -199,7 +199,7 @@ deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP
 
 deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) | $(run_as_root)
 	$(VLOG) "🔧 Deploying dnsdist certificates"; \
-	@if systemctl is-active --quiet dnsdist; then \
+	if systemctl is-active --quiet dnsdist; then \
 		$(VLOG) "🔄 Restarting dnsdist (reload unsupported)"; \
 		$(run_as_root) systemctl restart dnsdist; \
 	else \
