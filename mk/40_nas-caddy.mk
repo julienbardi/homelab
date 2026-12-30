@@ -128,19 +128,12 @@ deploy-doh-simple-shim: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 		fi; \
 	fi
 
-.PHONY: nas-caddy
-nas-caddy: \
-	caddy-build-verify \
-	gitcheck \
-	nas-assert-caddy-ports-free \
-	acme-issue \
-	deploy-caddy \
-	nas-caddy-dirs \
-	deploy-nas-caddyfile \
-	deploy-doh-simple-shim \
-	| $(run_as_root) \
-	  $(INSTALL_FILE_IF_CHANGED) \
-	  $(ENSURE_DIRS)
+.PHONY: nas-caddy-certs
+# Creates the caddy system user/group and installs the ACME ECC lineage
+# into /etc/ssl/caddy. Idempotent: group/user creation is guarded and
+# install_file is a no-op when unchanged. Prerequisite of
+# nas-caddy-validate so validation always sees installed certs.
+nas-caddy-certs: acme-issue | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@set -euo pipefail; \
 	$(VLOG) "🔐 Ensuring Caddy system users/groups"; \
 	$(run_as_root) bash -c 'set -euo pipefail; \
@@ -154,8 +147,24 @@ nas-caddy: \
 	\
 	$(VLOG) "📋⬇️ Installing SSL Certificates"; \
 	$(call install_file,$(ACME_LINEAGE_ECC)/fullchain.cer,/etc/ssl/caddy/bardi.ch.cer,root,caddy,0640); \
-	$(call install_file,$(ACME_LINEAGE_ECC)/bardi.ch.key,/etc/ssl/caddy/bardi.ch.key,root,caddy,0640); \
-	\
+	$(call install_file,$(ACME_LINEAGE_ECC)/bardi.ch.key,/etc/ssl/caddy/bardi.ch.key,root,caddy,0640)
+
+.PHONY: nas-caddy
+nas-caddy: \
+	caddy-build-verify \
+	gitcheck \
+	nas-assert-caddy-ports-free \
+	acme-issue \
+	deploy-caddy \
+	nas-caddy-dirs \
+	deploy-nas-caddyfile \
+	deploy-doh-simple-shim \
+	nas-caddy-certs \
+	nas-caddy-validate \
+	| $(run_as_root) \
+	  $(INSTALL_FILE_IF_CHANGED) \
+	  $(ENSURE_DIRS)
+	@set -euo pipefail; \
 	CHANGED=0; \
 	SERVICE_CHANGED=0; \
 	IFC_STATUS=0; \
@@ -235,14 +244,18 @@ nas-caddy: \
 	fi
 
 .PHONY: nas-caddy-validate nas-caddy-fmt
-nas-caddy-validate:
-	@if ! sudo [ -f /etc/ssl/caddy/bardi.ch.cer ]; then \
+# Validates the (formatted) repo source against the deployed certs.
+# Depends on nas-caddy-certs so certs are installed before validation,
+# and on nas-caddy-fmt so the validated file is the one that deploys.
+# Prerequisite of nas-caddy: validation gates the deployment.
+nas-caddy-validate: nas-caddy-certs nas-caddy-fmt | $(run_as_root)
+	@if ! $(run_as_root) [ -f /etc/ssl/caddy/bardi.ch.cer ]; then \
 	  echo "⚠️ Certs missing (/etc/ssl/caddy/bardi.ch.cer); skipping full validation"; \
-	  $(VLOG) "➡️ Run 'make deploy-caddy' or 'make nas-caddy' once to install certs."; \
+	  $(VLOG) "➡️ Run 'make nas-caddy' once to install certs."; \
 	  exit 0; \
-	fi
-	@$(VLOG) "🔍 Validating Caddyfile"
-	@sudo "$(NAS_CADDY_BIN)" validate --config "$(SRC_NAS_CADDYFILE)"
+	fi; \
+	$(VLOG) "🔍 Validating Caddyfile"; \
+	$(run_as_root) "$(NAS_CADDY_BIN)" validate --config "$(SRC_NAS_CADDYFILE)"
 
 # Formats the repo source in place; the source is operator-owned, so no
 # privilege escalation is needed. Idempotent: a no-op when already formatted.
