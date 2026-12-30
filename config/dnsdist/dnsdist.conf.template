@@ -57,12 +57,17 @@ getPool(""):setCache(pc)
 -- and live wg7 on PVE, 2026-12-30. The WireGuard IPv4 ranges are
 -- also inside 10.0.0.0/8 and the IPv6 ranges inside ${ULA_PREFIX};
 -- listed explicitly, as in the Caddyfile, so narrowing either broad
--- entry cannot silently cut off WireGuard clients.)
+-- entry cannot silently cut off WireGuard clients. 172.16.0.0/12 is
+-- the Docker private range: containers resolve via 127.0.0.11 to
+-- 10.89.12.1, and the router DNATs port 53 to the NAS preserving
+-- the container's 172.x source IP — verified live from
+-- authentik-server (172.18.0.5), 2026-12-30.)
 -- ------------------------------------------------------------
 setACL({
   "127.0.0.0/8",
   "::1/128",
   "10.0.0.0/8",
+  "172.16.0.0/12",
   "10.7.0.0/24",
   "10.101.0.0/24",
   "100.64.0.0/10",
