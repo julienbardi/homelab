@@ -28,16 +28,16 @@ prereqs-operator-ssh-key:
 		fi
 
 .PHONY: install-ssh-config
-install-ssh-config: prereqs-operator-ssh-key
+install-ssh-config: prereqs-operator-ssh-key | $(run_as_root)
 	@sh -c '\
 		U_NAME=$$(id -un); \
 		G_NAME=$$(id -gn); \
 		U_HOME=$$HOME; \
-		sudo install -d -m 700 "$$U_HOME/.ssh"; \
+		$(run_as_root) install -d -m 700 "$$U_HOME/.ssh"; \
 		tmp=$$(mktemp); \
 		envsubst < $(REPO_ROOT)/config/ssh_config.tmpl > $$tmp; \
-		sudo mv $$tmp "$$U_HOME/.ssh/config"; \
-		sudo chmod 600 "$$U_HOME/.ssh/config"; \
+		$(run_as_root) mv $$tmp "$$U_HOME/.ssh/config"; \
+		$(run_as_root) chmod 600 "$$U_HOME/.ssh/config"; \
 	'
 
 .PHONY: prereqs-python-venv-verify
