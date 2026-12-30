@@ -259,6 +259,7 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			enable-unbound verify-internal-dns all-remote \
 			router-certs-prepare \
 			router-certs-deploy \
+			dnsdist-converge \
 			nas-caddy \
 			samba-converge \
 			websites \

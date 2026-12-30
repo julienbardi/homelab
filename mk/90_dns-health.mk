@@ -3,7 +3,8 @@
 .PHONY: dns-suite dns-health pre-reboot-check
 
 # Read-only: runs the installed suite only. Converge the stack first
-# via dns-suite-converge (or homelab-all / service-phase).
+# via dns-suite-converge. homelab-all / service-phase converges
+# dnsdist (dnsdist-converge) but does not run this suite.
 dns-health: /usr/local/bin/dns-suite.sh
 	@$(VLOG) "📊 Running full DNS suite"
 	@/usr/local/bin/dns-suite.sh
