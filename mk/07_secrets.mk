@@ -51,7 +51,9 @@ SECRETS_TARGETS := \
 	secrets-dump \
 	secrets-export \
 	secrets-verify \
+	secrets-identity-check \
 	secrets-edit \
+	secrets-set \
 	secrets-ready \
 	secrets-init \
 	check-age-key \
@@ -222,12 +224,22 @@ secrets-verify: $(YQ_STAMP)
 		| $(YQ) e 'keys' - >/dev/null || { echo "❌ Invalid YAML"; exit 1; }
 
 	@echo "  • Checking encryption identity..."
-	@$(SOPS_BIN) -d "$(SECRETS_FILE)" \
-		| $(YQ) e '.sops.age[].recipient' - \
-		| grep -Fq "$(SOPS_AGE_PUBKEY_EXPECTED)" \
-		|| { echo "❌ Secrets not encrypted with expected Age key"; exit 1; }
+	@$(call SECRETS_IDENTITY_CHECK)
 
 	@$(VLOG) "🟢 Secrets OK — decryptable, structurally valid, correct identity"
+
+# Identity check against the ENCRYPTED file: `sops -d` strips the sops:
+# metadata block, so the recipient must be read from the ciphertext.
+# grep -Fq only (no decryption, no yq) so this also runs in CI.
+define SECRETS_IDENTITY_CHECK
+grep -Fq "$(SOPS_AGE_PUBKEY_EXPECTED)" "$(SECRETS_FILE)" \
+	|| { echo "❌ Secrets not encrypted with expected Age key"; exit 1; }
+endef
+
+.PHONY: secrets-identity-check
+secrets-identity-check:
+	@$(call SECRETS_IDENTITY_CHECK)
+	@$(VLOG) "🟢 Secrets identity OK — encrypted with expected Age key"
 
 .PHONY: secrets-edit
 secrets-edit:
@@ -269,6 +281,60 @@ secrets-edit:
 			exit $$status; \
 		fi; \
 		true; \
+	}
+
+# Set one key without opening an editor: make secrets-set KEY=path.to.key
+# The value is read from stdin (never argv, so it stays out of process
+# listings and shell history). Nested keys use dot notation, e.g.
+# KEY=wireguard.psk_client. Same lock and RAM-only TMPDIR as secrets-edit.
+# sops --value-stdin expects a JSON-encoded value; encode via python3
+# (already a hard dependency of the lint suite) so quotes/backslashes
+# survive intact.
+.PHONY: secrets-set
+secrets-set:
+	@{ \
+		lock_dir="$(SECRETS_LOCK)"; \
+		lock_ts="$(SECRETS_LOCK_TS)"; \
+		now=$$(date +%s); \
+		if [ -d "$$lock_dir" ]; then \
+			if [ -f "$$lock_ts" ]; then \
+				ts=$$(cat "$$lock_ts" 2>/dev/null || echo 0); \
+				age=$$((now - ts)); \
+				if [ $$age -gt $(SECRETS_LOCK_MAX_AGE) ]; then \
+					echo "⚠️ Stale secrets lock detected (age $$age s > $(SECRETS_LOCK_MAX_AGE)s). Breaking it."; \
+					rm -rf "$$lock_dir"; \
+				fi; \
+			else \
+				echo "⚠️ Lock directory exists but no timestamp — breaking lock."; \
+				rm -rf "$$lock_dir"; \
+			fi; \
+		fi; \
+		while ! mkdir "$$lock_dir" 2>/dev/null; do \
+			echo "⏳ Waiting for secrets lock (use make secrets-break-lock to force-remove the lock) ..."; \
+			sleep 0.1; \
+		done; \
+		echo $$now > "$$lock_ts"; \
+		trap 'rm -rf "$$lock_dir" 2>/dev/null || true' EXIT; \
+		if [ -z "$${KEY:-}" ]; then \
+			echo "❌ Usage: make secrets-set KEY=path.to.key < value"; \
+			exit 2; \
+		fi; \
+		if [ ! -f "$(SECRETS_FILE)" ]; then \
+			echo "❌ Secrets file not found: $(SECRETS_FILE)"; \
+			exit 1; \
+		fi; \
+		$(VLOG) "🔐 Setting secrets key: $$KEY"; \
+		index=""; \
+		IFS='.'; \
+		for part in $$KEY; do \
+			index="$$index[\"$$part\"]"; \
+		done; \
+		unset IFS; \
+		python3 -c 'import json,sys; sys.stdout.write(json.dumps(sys.stdin.read()))' \
+			| TMPDIR="$(SECRETS_TMP_DIR)" $(SOPS_BIN) set --value-stdin --idempotent \
+				"$(SECRETS_FILE)" "$$index" \
+			|| { echo "❌ SOPS error setting $$KEY"; exit 1; }; \
+		echo "✅ Set $$KEY in $(SECRETS_FILE)"; \
 	}
 
 secrets-ready: $(STAMP_SOPS) install-pkg-age
