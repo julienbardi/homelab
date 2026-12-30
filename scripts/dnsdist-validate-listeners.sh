@@ -16,12 +16,18 @@ REQ_DOH=(
 
 fail=0
 
+# Capture ss output once. Piping ss into grep -q under pipefail is a
+# race: grep -q exits on the first match, ss gets SIGPIPE mid-write,
+# and pipefail reports the pipeline as failed -- a false "Missing"
+# listener. Grepping the captured text has no pipeline to break.
+SS_OUT="$(ss -lntup)"
+
 check_listener() {
   local proto="$1" addrport="$2"
   local pattern
   pattern="$(printf '%s' "$addrport" | sed 's/[][\.^$*+?{}|()]/\\&/g')"
 
-  if ! ss -lntup | grep -qE "${proto}[[:space:]].*${pattern}"; then
+  if ! grep -qE "${proto}[[:space:]].*${pattern}" <<<"$SS_OUT"; then
     echo "❌ Missing ${proto} listener on ${addrport}"
     fail=1
   else
