@@ -26,15 +26,17 @@ docker exec "$CONTAINER" test -x "$FFMPEG" 2>/dev/null || {
 }
 
 for codec in h264_qsv hevc_qsv; do
-    if docker exec "$CONTAINER" "$FFMPEG" -hide_banner -loglevel error \
+    if output=$(docker exec "$CONTAINER" "$FFMPEG" -hide_banner -loglevel error \
         -init_hw_device qsv=hw -filter_hw_device hw \
         -f lavfi -i testsrc=duration=2:size=1280x720:rate=30 \
         -vf format=nv12,hwupload=extra_hw_frames=16,scale_qsv=w=640:h=360 \
-        -c:v "$codec" -f null - 2>&1; then
+        -c:v "$codec" -f null - 2>&1); then
         echo "✅ $codec encode pipeline operational"
     else
+        status=$?
         echo "❌ $codec encode pipeline failed"
-        exit 1
+        printf '%s\n' "$output"
+        exit "$status"
     fi
 done
 

@@ -69,14 +69,23 @@ deploy-nas-caddyfile: nas-caddy-fmt nas-caddy-dirs | $(run_as_root) $(INSTALL_FI
 	\
 	if [ "$$changed" -eq 1 ]; then \
 		$(VLOG) "🔍 Validating Caddyfile"; \
-		$(run_as_root) "$(NAS_CADDY_BIN)" validate --config "$(NAS_CADDYFILE)"; \
+		if output=$$($(run_as_root) "$(NAS_CADDY_BIN)" validate --config "$(NAS_CADDYFILE)" 2>&1); then \
+			$(VLOG) "$$output"; \
+			echo "✅ Deployed Caddyfile valid"; \
+		else \
+			status=$$?; \
+			printf '%s\n' "$$output"; \
+			exit "$$status"; \
+		fi; \
 		\
 		if $(run_as_root) systemctl is-active --quiet caddy; then \
-			if ! $(run_as_root) "$(NAS_CADDY_BIN)" reload --config "$(NAS_CADDYFILE)"; then \
+			if output=$$($(run_as_root) "$(NAS_CADDY_BIN)" reload --config "$(NAS_CADDYFILE)" 2>&1); then \
+				$(VLOG) "$$output"; \
+				echo "✅ Reloaded Caddy successfully"; \
+			else \
+				printf '%s\n' "$$output"; \
 				echo "⚠️ Reload failed. Restarting service..."; \
 				$(run_as_root) systemctl restart caddy; \
-			else \
-				echo "✅ Reloaded Caddy successfully"; \
 			fi; \
 		else \
 			$(VLOG) "ℹ️ Caddy not running; skipping reload"; \
@@ -224,7 +233,8 @@ nas-caddy: \
 	}; \
 	\
 	VERSION=$$($(run_as_root) "$(NAS_CADDY_BIN)" version); \
-	echo "✅ Caddy verified with rate_limit plugin: $$VERSION"; \
+	echo "✅ Caddy verified with rate_limit plugin"; \
+	$(VLOG) "ℹ️ Caddy version: $$VERSION"; \
 	tmp_stamp="$$(mktemp)"; \
 	printf "version=%s\n" "$$VERSION" > "$$tmp_stamp"; \
 	$(call install_file,$$tmp_stamp,$(NAS_STAMP_CADDY),$(ROOT_UID),$(ROOT_GID),0644); \
@@ -249,13 +259,21 @@ nas-caddy: \
 # and on nas-caddy-fmt so the validated file is the one that deploys.
 # Prerequisite of nas-caddy: validation gates the deployment.
 nas-caddy-validate: nas-caddy-certs nas-caddy-fmt | $(run_as_root)
-	@if ! $(run_as_root) [ -f /etc/ssl/caddy/bardi.ch.cer ]; then \
+	@set -eu; \
+	if ! $(run_as_root) [ -f /etc/ssl/caddy/bardi.ch.cer ]; then \
 	  echo "⚠️ Certs missing (/etc/ssl/caddy/bardi.ch.cer); skipping full validation"; \
 	  $(VLOG) "➡️ Run 'make nas-caddy' once to install certs."; \
 	  exit 0; \
 	fi; \
 	$(VLOG) "🔍 Validating Caddyfile"; \
-	$(run_as_root) "$(NAS_CADDY_BIN)" validate --config "$(SRC_NAS_CADDYFILE)"
+	if output=$$($(run_as_root) "$(NAS_CADDY_BIN)" validate --config "$(SRC_NAS_CADDYFILE)" 2>&1); then \
+	  $(VLOG) "$$output"; \
+	  echo "✅ Caddyfile valid"; \
+	else \
+	  status=$$?; \
+	  printf '%s\n' "$$output"; \
+	  exit "$$status"; \
+	fi
 
 # Formats the repo source in place; the source is operator-owned, so no
 # privilege escalation is needed. Idempotent: a no-op when already formatted.
