@@ -321,12 +321,14 @@ check-dnsdist-systemd: | $(run_as_root)
 	echo "✅ $(DNSDIST_UNIT) active"; \
 
 check-dnsdist-doh-listener: | $(run_as_root)
-	@if ! $(run_as_root) ss -ltn "sport = :$(DOH_PORT)" | grep -q LISTEN; then \
-		echo "❌ DoH listener not present on :$(DOH_PORT)"; \
-		$(run_as_root) ss -ltn | sed -n '1,120p' || true; \
-		exit 1; \
-	fi; \
-	echo "✅ DoH listener present on :$(DOH_PORT)"; \
+	@listeners=$$($(run_as_root) ss -ltn "sport = :$(DOH_PORT)"); \
+	case "$$listeners" in \
+		*LISTEN*) echo "✅ DoH listener present on :$(DOH_PORT)";; \
+		*) \
+			echo "❌ DoH listener not present on :$(DOH_PORT)"; \
+			$(run_as_root) ss -ltn | sed -n '1,120p' || true; \
+			exit 1;; \
+	esac
 
 assert-dnsdist-running: check-dnsdist-systemd check-dnsdist-doh-listener dnsdist-validate
 	@echo "✅ dnsdist service and listener OK"; \
