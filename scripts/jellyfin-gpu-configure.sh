@@ -215,11 +215,11 @@ configure_gpu() {
 
     case "$result" in
         GPU_CONFIG_UNCHANGED)
-            printf '%s\n' "$result"
+            echo "◽ Jellyfin GPU configuration already converged"
             return 0
             ;;
         GPU_CONFIG_UPDATED)
-            printf '%s\n' "$result"
+            :
             ;;
         *)
             echo "❌ Unexpected GPU configuration result: $result" >&2
