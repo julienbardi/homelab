@@ -205,12 +205,12 @@ jellyfin-follow: jellyfin-ct-verify | $(run_as_root)
 	@$(run_as_root) pct exec $(JELLYFIN_CT) -- \
 		docker logs -f --tail 100 $(JELLYFIN_CONTAINER)
 
+# Host-side existence check runs as root: /tank/share/Backup subdirs are
+# root-only by design (mk/44_samba.mk, config/smb.conf); the CT-side
+# check_read below verifies readability for the CT UID via ACLs.
 .PHONY: jellyfin-verify
 jellyfin-verify: jellyfin-ct-configure | $(run_as_root)
 	@$(VLOG) "🔍 Verifying Jellyfin deployment..."
-	@# Host-side existence check runs as root: /tank/share/Backup subdirs are \
-	# root-only by design (mk/44_samba.mk, config/smb.conf); the CT-side \
-	# check_read below verifies readability for the CT UID via ACLs. \
 	@for d in \
 		"$(JELLYFIN_MP_MOVIES)" \
 		"$(JELLYFIN_MP_JAM)" \
