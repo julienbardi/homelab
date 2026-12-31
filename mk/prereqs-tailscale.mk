@@ -12,15 +12,15 @@ $(TAILSCALE_KEYRING):
 	'
 
 .PHONY: fix-tailscale-repo
-fix-tailscale-repo:
+fix-tailscale-repo: | $(run_as_root)
 	@sh -c '\
 		if [ ! -f "$(TAILSCALE_REPO_FILE)" ]; then \
-			printf "%s\n" "$(TAILSCALE_REPO_LINE)" | sudo tee "$(TAILSCALE_REPO_FILE)" >/dev/null; \
+			printf "%s\n" "$(TAILSCALE_REPO_LINE)" | $(run_as_root) tee "$(TAILSCALE_REPO_FILE)" >/dev/null; \
 			exit 0; \
 		fi; \
 		if ! grep -q "signed-by=$(TAILSCALE_KEYRING)" "$(TAILSCALE_REPO_FILE)"; then \
 			tmp=$$(mktemp); printf "%s\n" "$(TAILSCALE_REPO_LINE)" > $$tmp; \
-			sudo mv $$tmp "$(TAILSCALE_REPO_FILE)"; \
+			$(run_as_root) mv $$tmp "$(TAILSCALE_REPO_FILE)"; \
 		fi; \
 		echo "✅ Tailscale repo updated"; \
 	'

@@ -104,13 +104,15 @@ open-webui-docker-install: open-webui-ct-verify | $(run_as_root)
 	@$(VLOG) "🐳 Installing Docker in Open WebUI CT..."
 	@$(run_as_root) pct start $(OPEN_WEBUI_CT) >/dev/null 2>&1 || true
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
-			if ! command -v docker >/dev/null 2>&1 || \
-				! command -v docker-compose >/dev/null 2>&1 || \
-				! command -v curl >/dev/null 2>&1; then \
+			if ! command -v docker >/dev/null 2>&1; then \
 			apt-get update; \
-			apt-get install -y docker.io docker-compose curl; \
+			apt-get install -y docker.io curl; \
 			systemctl enable docker; \
 			systemctl start docker; \
+		fi; \
+		if ! command -v curl >/dev/null 2>&1; then \
+			apt-get update; \
+			apt-get install -y curl; \
 		fi'
 	@$(run_as_root) pct exec $(OPEN_WEBUI_CT) -- sh -eu -c '\
 			install -d -m 0755 "$(OPEN_WEBUI_REMOTE_DIR)" "$(OPEN_WEBUI_DATA_DIR)"'
