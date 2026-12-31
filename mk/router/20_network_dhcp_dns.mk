@@ -115,10 +115,12 @@ router-dhcp-static-ensure: router-dhcp-static-validate secrets-ready | ensure-ro
 # ------------------------------------------------------------
 
 .PHONY: router-dnsmasq-sync
-router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-bootstrap-primitives router-ssh-check
+# The vector engine reports changes via exit code 3; its VAR_NAME assignment
+# runs in a child process and cannot update this recipe's shell.
+router-dnsmasq-sync: router-install-scripts | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-bootstrap-primitives router-ssh-check
 	@$(VLOG) "📡 Syncing sovereign DNS and network configuration files..."; \
 	set -e; \
-	DNS_CHANGED=0; export DNS_CHANGED; \
+	rc=0; \
 	$(INSTALL_FILES_IF_CHANGED) DNS_CHANGED \
 		"" "" "$(REPO_ROOT)/router/jffs/configs/dnsmasq.conf.add" \
 			"$(ROUTER_ADDR)" "$(ROUTER_SSH_PORT)" "/jffs/configs/dnsmasq.conf.add" \
@@ -129,13 +131,17 @@ router-dnsmasq-sync: | $(HOMELAB_ENV_DST) $(INSTALL_FILES_IF_CHANGED) router-boo
 		"" "" "$(REPO_ROOT)/router/jffs/configs/profile.add" \
 			"$(ROUTER_ADDR)" "$(ROUTER_SSH_PORT)" "/jffs/profile.add" \
 			"$(ROUTER_SCRIPTS_OWNER)" "$(ROUTER_SCRIPTS_GROUP)" "0644" \
-		|| [ $$? -eq $(INSTALL_IF_CHANGED_EXIT_CHANGED) ]; \
-	\
-	if [ "$$DNS_CHANGED" -eq 1 ]; then \
-		$(VLOG) "🔄 DNS configuration changes detected (pending test and restart)"; \
-		ssh "$(SSH_HOST_ROUTER)" "touch /jffs/homelab_dnsmasq_changed"; \
-	else \
-		$(VLOG) "✅ DNS configuration files up-to-date";\
+		|| rc=$$?; \
+	case "$$rc" in \
+		0) ;; \
+		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) \
+			$(VLOG) "🔄 DNS configuration changes detected (pending test and restart)"; \
+			ssh "$(SSH_HOST_ROUTER)" "/jffs/scripts/dnsmasq-control.sh mark-changed"; \
+			;; \
+		*) exit "$$rc" ;; \
+	esac; \
+	if [ "$$rc" -eq 0 ]; then \
+		$(VLOG) "✅ DNS configuration files up-to-date"; \
 	fi
 
 .PHONY: router-dnsmasq-validate
@@ -166,6 +172,8 @@ router-dnsmasq-validate: router-dnsmasq-sync
 		'check_line_exact "address=/pve.$(LAN_DOMAIN)/$(LAN6_NAS)" "pve IPv6 mismatch"' \
 		'check_line_exact "ptr-record=$(LAN_NAS),pve.$(LAN_DOMAIN)" "pve IPv4 PTR mismatch"' \
 		'check_line_exact "ptr-record=$(LAN6_NAS),pve.$(LAN_DOMAIN)" "pve IPv6 PTR mismatch"' \
+		'check_line_exact "address=/registry.bardi.ch/$(LAN_NAS)" "registry IPv4 mismatch"' \
+		'check_line_exact "address=/registry.bardi.ch/$(LAN6_NAS)" "registry IPv6 mismatch"' \
 		'check_line_exact "address=/raspberrypi.$(LAN_DOMAIN)/$(LAN_RASPBERRYPI)" "raspberrypi IPv4 mismatch"' \
 		'check_line_exact "address=/raspberrypi.$(LAN_DOMAIN)/$(LAN6_RASPBERRYPI)" "raspberrypi IPv6 mismatch"' \
 		'check_line_exact "ptr-record=$(LAN_RASPBERRYPI),raspberrypi.$(LAN_DOMAIN)" "raspberrypi IPv4 PTR mismatch"' \
@@ -192,19 +200,11 @@ router-dnsmasq-test: router-dnsmasq-validate
 	@ssh "$(SSH_HOST_ROUTER)" "dnsmasq --test --conf-file=/etc/dnsmasq.conf"
 
 .PHONY: router-dnsmasq-restart
+# The router restart command returns before dnsmasq is accepting queries;
+# retain the change marker until an answer-section readiness probe succeeds.
 router-dnsmasq-restart: router-dnsmasq-test
 	@$(VLOG) "⚙️ Evaluating dnsmasq service restart status..."
-	@ssh "$(SSH_HOST_ROUTER)" '\
-		touch /jffs/dnsmasq-config.ready; \
-		if [ -f /jffs/homelab_dnsmasq_changed ]; then \
-			$(VLOG) "🔄 dnsmasq configuration changed — restarting dnsmasq service"; \
-			rm -f /jffs/homelab_dnsmasq_changed; \
-			service restart_dnsmasq; \
-			$(VLOG) "🟢 dnsmasq restarted cleanly"; \
-		else \
-			echo "✅ dnsmasq configuration unchanged — no restart required"; \
-		fi \
-	'
+	@ssh "$(SSH_HOST_ROUTER)" '/jffs/scripts/dnsmasq-control.sh restart-if-changed'
 
 # ------------------------------------------------------------
 # DHCP inspection helpers

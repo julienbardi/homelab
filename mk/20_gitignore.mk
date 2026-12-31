@@ -47,12 +47,27 @@ repo-preflight: $(RUNTIME_SCRIPTS) mcp-preflight
 	fi; \
 	$(VLOG) "✅ repo-preflight OK"
 
-.PHONY: gitcheck update
+.PHONY: gitcheck repo-update update
 gitcheck:
-	@$(call git_clone_or_fetch,$(REPO_ROOT),$(HOMELAB_REPO),main); \
-	$(VLOG) "📜 homelab repo at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
+	@git -C "$(REPO_ROOT)" rev-parse --is-inside-work-tree >/dev/null || { \
+		echo "❌ Not a Git working tree: $(REPO_ROOT)" >&2; \
+		exit 1; \
+	}
 
-update: gitcheck
-	@$(VLOG) "⬆️ Updating homelab repo"; \
-	git -C $(REPO_ROOT) pull --rebase || true; \
-	$(VLOG) "🔧 homelab repo now at commit $$(git -C $(REPO_ROOT) rev-parse --short HEAD)"
+repo-update: gitcheck
+	@set -eu; \
+	branch=$$(git -C "$(REPO_ROOT)" branch --show-current); \
+	if [ "$$branch" != "main" ]; then \
+		echo "❌ repo-update requires branch main (currently: $$branch)" >&2; \
+		exit 1; \
+	fi; \
+	if [ -n "$$(git -C "$(REPO_ROOT)" status --porcelain)" ]; then \
+		echo "❌ repo-update requires a clean working tree; commit or stash changes first" >&2; \
+		exit 1; \
+	fi; \
+	git -C "$(REPO_ROOT)" fetch --prune origin; \
+	git -C "$(REPO_ROOT)" merge --ff-only origin/main
+
+update:
+	@echo "❌ 'make update' is ambiguous and disabled. Use 'make upgrade' for supported system/service updates or 'make repo-update' to fast-forward this repository." >&2; \
+	exit 2

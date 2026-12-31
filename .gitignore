@@ -146,6 +146,9 @@ gpg-keyid
 # === Local Machine Config ===
 mk/config.mk
 
+# Local IDE / MCP placeholder config (untracked template, not project tooling)
+.continue/
+
 # === Accidental Files ===
 missing
 cookies.txt

@@ -237,15 +237,10 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 	fi; \
 	$(VLOG) "🟢 All router scripts processed"; \
 	\
-	# --- Apply: enforce invariants and run the hooks on the router --- \
-	# Inlined (not a prerequisite): must run after the push above, and \
-	# a nested make would re-parse every makefile. Keep in sync with \
-	# the standalone router-scripts-invariants target below. \
 	$(VLOG) "🛡️ Enforcing /jffs/scripts invariants + WAN bootstrap if IPv4 route missing"; \
 	$(SSH_ROUTER) '\
 		set -e; \
 		\
-		# --- WAN bootstrap: ensure IPv4 default route exists --- \
 		if ! ip route show default | grep -q "dev eth0"; then \
 			echo "No IPv4 default route — triggering wan-event bootstrap"; \
 			sh /jffs/scripts/wan-event 0 connected; \
@@ -253,27 +248,21 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 			echo "IPv4 default route already present"; \
 		fi; \
 		\
-		# --- Script ownership + permissions invariants --- \
 		if [ -d /jffs/scripts ]; then \
 			/jffs/scripts/run-as-root chown -R julie:root /jffs/scripts; \
 			\
-			# Hook scripts (executed by AsusWRT / odhcp6c) -> 755 \
-			# dhcp6c-state is a hook, not a state file: it must stay \
-			# executable or router-dhcp6c-hook-converge fails. \
 			for f in services-start firewall-start wan-event dnsmasq-ready.sh wg-firewall.sh dhcp6c-state; do \
 				if [ -f /jffs/scripts/$$f ]; then \
 					/jffs/scripts/run-as-root chmod 755 /jffs/scripts/$$f; \
 				fi; \
 			done; \
 			\
-			# Control-plane scripts -> 700 \
-			for f in ipv6-watchdog.sh wan-reset.sh common.sh homelab-prefix-watchdog.sh; do \
+			for f in ipv6-watchdog.sh wan-reset.sh common.sh homelab-prefix-watchdog.sh dnsmasq-control.sh; do \
 				if [ -f /jffs/scripts/$$f ]; then \
 					/jffs/scripts/run-as-root chmod 700 /jffs/scripts/$$f; \
 				fi; \
 			done; \
 			\
-			# State files -> 600 \
 			for f in .ipv6_watchdog_state; do \
 				if [ -f /jffs/scripts/$$f ]; then \
 					/jffs/scripts/run-as-root chmod 600 /jffs/scripts/$$f; \
@@ -281,7 +270,6 @@ router-install-scripts: install-ssh-config $(INSTALL_FILES_IF_CHANGED) \
 			done; \
 		fi; \
 		\
-		# --- FIX: Instantly apply firewall and service hooks --- \
 		if [ -x /jffs/scripts/firewall-start ]; then \
 			$(VLOG) "Triggering firewall-start hook..."; \
 			/jffs/scripts/firewall-start || true; \

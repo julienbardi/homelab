@@ -231,31 +231,6 @@ router-dhcp6c-hook-converge: router-install-scripts router-ssh-check
 # ------------------------------------------------------------
 
 
-define ROUTER_NVRAM_CONVERGE_SH
-set -e
-RESTART=0
-
-if [ -f /jffs/homelab_nvram_dirty ]; then
-	nvram commit
-	rm -f /jffs/homelab_nvram_dirty
-	RESTART=1
-fi
-
-if [ -f /jffs/homelab_dnsmasq_changed ]; then
-	rm -f /jffs/homelab_dnsmasq_changed
-	RESTART=1
-fi
-
-if [ "$$RESTART" -eq 1 ]; then
-	service restart_dnsmasq
-	service restart_radvd || true
-	exit 10
-else
-	exit 0
-fi
-endef
-
-
 .PHONY: router-nvram-converge
 router-nvram-converge: \
 	router-dhcp-range-ensure \
@@ -266,33 +241,7 @@ router-nvram-converge: \
 	router-dnsmasq-sync \
 	router-ssh-check
 	@$(VLOG) "🛡️ Committing NVRAM and restarting services (minimal restarts)"; \
-	ssh "$(SSH_HOST_ROUTER)" '\
-		set -e; \
-		RESTART=0; \
-		\
-		if [ -f /jffs/homelab_nvram_dirty ]; then \
-			echo "📥 NVRAM dirty ➡️ committing"; \
-			nvram commit; \
-			rm -f /jffs/homelab_nvram_dirty; \
-			RESTART=1; \
-		fi; \
-		\
-		if [ -f /jffs/homelab_dnsmasq_changed ]; then \
-			$(VLOG) "🔄 dnsmasq-sync changed files"; \
-			rm -f /jffs/homelab_dnsmasq_changed; \
-			RESTART=1; \
-		fi; \
-		\
-		if [ "$$RESTART" -eq 1 ]; then \
-			$(VLOG) "🔄 restart dnsmasq"; \
-			service restart_dnsmasq; \
-			$(VLOG) "🔄 restart radvd"; \
-			service restart_radvd || true; \
-		else \
-			echo "✅ No changes ➡️ no restarts";\
-		fi; \
-		$(VLOG) "🟢 router-nvram-converge complete"; \
-	'
+	ssh "$(SSH_HOST_ROUTER)" '/jffs/scripts/dnsmasq-control.sh converge'
 
 # ------------------------------------------------------------
 # IPv6 converge
