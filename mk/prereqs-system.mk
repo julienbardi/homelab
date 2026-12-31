@@ -4,14 +4,14 @@
 # ------------------------------------------------------------
 
 .PHONY: prereqs-root-ssh-key
-prereqs-root-ssh-key:
+prereqs-root-ssh-key: | $(run_as_root)
 	@key=/root/.ssh/id_ed25519; \
-	if sudo test -f $$key; then :; else \
+	if $(run_as_root) test -f $$key; then :; else \
 		host=$$(hostname -s); \
 		comment="$$host-root-$$(date +%F)"; \
 		$(VLOG) "🔐 Generating root SSH key"; \
-		sudo mkdir -p -m 700 /root/.ssh; \
-		sudo ssh-keygen -t ed25519 -f $$key -N "" -C "$$comment"; \
+		$(run_as_root) mkdir -p -m 700 /root/.ssh; \
+		$(run_as_root) ssh-keygen -t ed25519 -f $$key -N "" -C "$$comment"; \
 	fi
 
 .PHONY: prereqs-operator-ssh-key
