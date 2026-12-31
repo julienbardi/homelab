@@ -61,6 +61,7 @@ Rules of thumb:
 - [DNS — Unbound, dnsdist, dns-warm](#dns--unbound-dnsdist-dns-warm)
 - [Web services — Caddy, websites](#web-services--caddy-websites)
 - [Media & apps — Immich, Jellyfin, iSCSI](#media--apps--immich-jellyfin-iscsi)
+- [Docker pull-through cache (registry.bardi.ch)](#docker-pull-through-cache-registrybardi-ch)
 
 - [Monitoring & code-server](#monitoring--code-server)
 - [Status & observability](#status--observability)
@@ -130,6 +131,14 @@ Health-check invariants, all wired into `host-sanity` and thus `homelab-all`:
 
 ## Linux fleet updates & maintenance
 
+### Supported upgrades
+
+- `make upgrade-plan` — Read-only ordered overview of supported system and service updates
+- `make upgrade` — Require a clean worktree, then update the Linux fleet and supported service images sequentially; never reboots automatically
+- `make repo-update` — Fast-forward a clean `main` worktree from `origin/main`
+- `make update` — Disabled because it was ambiguous; use `upgrade` or `repo-update`
+- The systemd fleet-update service remains OS-only; `make upgrade` also refreshes NetBird, Immich, Open WebUI, and LibreSpeed images.
+
 ### Stamp system
 
 Convergence stamps live under `.state/stamps/` addressed by a SHA-256 sharded
@@ -143,10 +152,10 @@ matches the artifact on disk.
 - `make stamps-reset` — ⚠️ Delete all stamps; every stamped target reconverges
 
 - `make update-pve` — apt full-upgrade on the PVE host (+ reboot-required notice)
-- `make update-ct220` / `update-ct224` / `update-ct225` / `update-ct227` — Upgrade CTs (netbird-exit (old, stopped), jellyfin, immich, netbird-exit); stops/restarts only if we started them
+- `make update-ct224` / `update-ct225` / `update-ct226` / `update-ct227` — Upgrade the Jellyfin, Immich, Open WebUI, and NetBird exit-node CTs; CT 220 is absent on this PVE and excluded from fleet updates
 - `make update-vm106` — Upgrade debian VM via SSH
 - `make update-linux-guests` — All guests sequentially
-- `make update-linux-fleet` — Guests → PVE host. **Canonical update entrypoint.**
+- `make update-linux-fleet` — Guests → PVE host. Fleet-only entrypoint; `make upgrade` is the overall supported-upgrade entrypoint.
 - `make housekeeping` — Docker image prune (all) + vscode-server prune
 
 ## APT cache proxy (apt-cacher-ng)
@@ -337,6 +346,24 @@ Open WebUI (CT226, `https://llm.bardi.ch` — chat UI for the LM Studio instance
 iSCSI:
 - `iscsi-game-drive` — Converge target (ZVOL, backstore, portal, ACL)
 - `iscsi-check` / `iscsi-status` / `iscsi-remove` (⚠️ destructive)
+
+## Docker pull-through cache (registry.bardi.ch)
+
+`registry:2` pull-through proxy on loopback `127.0.0.1:5000`, fronted by
+Caddy as `https://registry.bardi.ch` (GET/HEAD only, rate-limited 60/min
+per source IP). The Docker daemon mirror (`mk/20_docker.mk`) points at
+it, so local `docker pull` is a cache hit after the first fetch. Blobs
+are stored by the registry's own digest-sharded layout
+(`repositories/<name>/_layers/sha256/<aa>/<bb..>/`) on
+`/tank/cache/registry` — the homelab stamp sharding is for convergence
+stamps only and is not reused for blobs.
+
+- `make registry-deploy` / `registry-up` — Converge: ensure 1 TB ZFS dataset, deploy, and verify health through Caddy
+- `make registry-status` — Read-only: compose status + local and Caddy `/v2/` probes
+- `make registry-cache-list` — Read-only: list locally cached image tag manifests (some layers may still be fetched on pull)
+- `make registry-logs` / `registry-restart` / `registry-down`
+- `make registry-gc` — Stop, garbage-collect unreferenced blobs, restart
+- `make registry-prune` — ⚠️ Destructive: clear the whole cache (next pull re-fetches from Docker Hub)
 
 ## Monitoring & code-server
 

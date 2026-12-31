@@ -83,10 +83,6 @@ endef
 update-pve:
 	@$(update_pve)
 
-.PHONY: update-ct220
-update-ct220:
-	@$(call update_ct,220,netbird-exit)
-
 .PHONY: update-ct227
 update-ct227:
 	@$(call update_ct,227,netbird-exit)
@@ -98,6 +94,10 @@ update-ct224:
 .PHONY: update-ct225
 update-ct225:
 	@$(call update_ct,225,immich)
+
+.PHONY: update-ct226
+update-ct226:
+	@$(call update_ct,226,open-webui)
 
 .PHONY: update-vm106
 update-vm106: | $(run_as_root)
@@ -208,10 +208,11 @@ define update_pve
 endef
 
 .PHONY: update-linux-guests
+.NOTPARALLEL: update-linux-guests
 update-linux-guests: \
-	update-ct220 \
 	update-ct224 \
 	update-ct225 \
+	update-ct226 \
 	update-ct227 \
 	update-vm106
 	@echo "✅ Linux guests updated"
@@ -250,3 +251,36 @@ verify-e2scrub: | $(run_as_root)
 .PHONY: update-linux-fleet
 update-linux-fleet: update-linux-fleet-pve
 	@echo "✅ Linux fleet updated"
+
+.PHONY: upgrade upgrade-plan upgrade-preflight
+.NOTPARALLEL: upgrade
+upgrade: upgrade-preflight \
+	update-linux-fleet \
+	netbird-upgrade \
+	immich-upgrade \
+	open-webui-upgrade \
+	librespeed-upgrade
+	@echo "✅ Supported homelab system and service upgrades completed"
+	@if [ -f /var/run/reboot-required ]; then \
+		echo "⚠️ A reboot is required; it is not performed automatically"; \
+	else \
+		echo "✅ No reboot is currently required"; \
+	fi
+
+upgrade-preflight:
+	@set -eu; \
+	if [ -n "$$(git -C "$(REPO_ROOT)" status --porcelain)" ]; then \
+		echo "❌ Refusing upgrade with uncommitted repository changes; commit or stash them first" >&2; \
+		exit 1; \
+	fi; \
+	echo "✅ Upgrade preflight passed (clean repository)"
+
+upgrade-plan:
+	@echo "Upgrade plan (sequential; no automatic reboot):"
+	@echo "  1. update-linux-fleet: CTs 224/225/226/227, VM 106, then the PVE host"
+	@echo "  2. netbird-upgrade"
+	@echo "  3. immich-upgrade"
+	@echo "  4. open-webui-upgrade"
+	@echo "  5. librespeed-upgrade"
+	@echo "Repository sync stays separate: make repo-update (clean main branch only)."
+	@echo "Jellyfin/registry images have no aggregate force-pull target yet; pinned dependencies and developer tools remain separate."

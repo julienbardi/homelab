@@ -117,7 +117,10 @@ deploy-unbound-config: update-root-hints deploy-unbound-local-internal | $(run_a
 
 deploy-unbound-local-internal: | $(run_as_root) $(INSTALL_FILE_IF_CHANGED)
 	@changed=0; rc=0; \
-	$(call install_file,$(UNBOUND_LOCAL_INTERNAL_SRC),$(UNBOUND_LOCAL_INTERNAL_DST),root,root,0644) || rc=$$?; \
+	$(run_as_root) $(INSTALL_FILE_IF_CHANGED) \
+		"" "" "$(UNBOUND_LOCAL_INTERNAL_SRC)" \
+		"" "" "$(UNBOUND_LOCAL_INTERNAL_DST)" \
+		root root 0644 || rc=$$?; \
 	case "$${rc:-0}" in \
 		0) ;; \
 		$(INSTALL_IF_CHANGED_EXIT_CHANGED)) changed=1 ;; \

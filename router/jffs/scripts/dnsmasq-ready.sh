@@ -8,9 +8,8 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
         continue
     fi
 
-    # Functional query validation (checking stdout for expected router IP)
     DNS_OUTPUT="$(nslookup router.lan.bardi.ch 10.89.12.1 2>/dev/null)"
-    if echo "$DNS_OUTPUT" | grep -q "10.89.12.1"; then
+    if printf '%s\n' "$DNS_OUTPUT" | sed -n '/^Name:/,$p' | grep -q "10.89.12.1"; then
         echo "🟢 dnsmasq is ready"
         exit 0
     fi

@@ -215,6 +215,13 @@ lint-makefile-strict: $(REPO_ROOT)/Makefile
 # path up front instead of relying on command lookup after escalation.
 # Always display warnings/errors; suppress informational logs on success.
 # On failure, display complete diagnostics and preserve the exit status.
+# /etc/headscale/config.yaml is 0640 headscale:headscale, so configtest
+# needs privilege. run-as-root.sh exits 77 when sudo needs a password
+# but there is no controlling terminal (CI, non-interactive make);
+# report the skipped check explicitly. The
+# `|| rc=$$?` guard is required: under .SHELLFLAGS -euo pipefail a
+# failing output="$(...)" assignment would otherwise kill the shell
+# before rc is captured.
 lint-headscale: | $(run_as_root)
 	@$(VLOG) "🔍 Linting /etc/headscale/config.yaml"; \
 	if [ -z "$(run_as_root)" ]; then \
@@ -229,8 +236,12 @@ lint-headscale: | $(run_as_root)
 		$(VLOG) "🔍 headscale binary not found; skipping headscale configtest"; \
 		exit 0; \
 	fi; \
-	output="$$( $(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml 2>&1 )"; \
-	rc=$$?; \
+	rc=0; \
+	output="$$( $(run_as_root) "$$hs_bin" configtest --config /etc/headscale/config.yaml 2>&1 )" || rc=$$?; \
+	if [ "$$rc" -eq 77 ] && printf '%s\n' "$$output" | grep -Fq "run-as-root: sudo authentication required but no controlling terminal"; then \
+		echo "⚠️ SKIP: headscale configtest needs an authenticated terminal or root (lint incomplete)"; \
+		exit 0; \
+	fi; \
 	if [ "$$rc" -ne 0 ]; then \
 		if [ -n "$$output" ]; then \
 			printf '%s\n' "$$output"; \

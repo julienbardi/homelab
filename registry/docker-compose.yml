@@ -1,0 +1,43 @@
+services:
+  registry:
+    image: registry:2
+    container_name: registry-cache
+    restart: unless-stopped
+    # Loopback only: Caddy is the sole public/LAN entry point
+    # (registry.bardi.ch -> 127.0.0.1:5000). Never publish 5000.
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      # Pull-through cache: miss -> upstream, then cached locally.
+      # Blobs are content-addressed by digest and stored sharded by
+      # the registry itself (repositories/<name>/_layers/sha256/<aa>/<bb..>/)
+      # — do NOT re-shard with the homelab stamp layout; see mk/85_registry.mk.
+      REGISTRY_PROXY_REMOTEURL: https://registry-1.docker.io
+      REGISTRY_PROXY_USERNAME: ""
+      REGISTRY_PROXY_PASSWORD: ""
+      # Cache only; never accept pushes (Caddy also rejects non-GET/HEAD).
+      REGISTRY_PROXY_STAGING_DRIVER: filesystem
+      REGISTRY_STORAGE: filesystem
+      REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY: /var/lib/registry
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - registry_data:/var/lib/registry
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "wget -qO- http://127.0.0.1:5000/v2/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      retries: 3
+      timeout: 5s
+    networks:
+      - registry
+
+volumes:
+  registry_data:
+    name: registry_cache_data
+    driver_opts:
+      type: none
+      o: bind
+      device: /tank/cache/registry
+
+networks:
+  registry:
+    name: homelab_registry
