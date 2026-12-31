@@ -244,6 +244,26 @@ done
 PVE6_PREFIX=""
 
 for attempt in 1 2 3 4 5; do
+    # NVRAM is the DHCPv6-delegation authority.  Prefer it when the br0
+    # address is still being refreshed, but only accept a prefix that is
+    # currently represented by a public GUA on br0.
+    NVRAM_PREFIX="$(nvram get ipv6_prefix 2>/dev/null || true)"
+    case "$NVRAM_PREFIX" in
+        *::) ;;
+        *) [ -n "$NVRAM_PREFIX" ] && NVRAM_PREFIX="${NVRAM_PREFIX}::" ;;
+    esac
+    if [ -n "$NVRAM_PREFIX" ]; then
+        NVRAM_PREFIX="${NVRAM_PREFIX%::}"
+        if printf '%s\n' "$NVRAM_PREFIX" |
+            grep -F -q ':' &&
+            ip -6 -o addr show dev br0 scope global |
+            grep -F -q "inet6 ${NVRAM_PREFIX}:"
+        then
+            PVE6_PREFIX="$NVRAM_PREFIX"
+            break
+        fi
+    fi
+
     GUA_LIST="$(
         ip -6 -o addr show dev br0 scope global |
             awk '$3 == "inet6" && $4 ~ /^[23]/ {print $4}'
