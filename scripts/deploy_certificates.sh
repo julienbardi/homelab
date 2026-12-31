@@ -163,7 +163,7 @@ prepare() {
     if [[ "$changed" -eq 1 ]]; then
         log "📝 Canonical certificate store at $SSL_CANONICAL_DIR updated"
     else
-        log "ℹ️ Canonical certificate store at $SSL_CANONICAL_DIR already up-to-date"
+        vlog "ℹ️ Canonical certificate store at $SSL_CANONICAL_DIR already up-to-date"
     fi
 }
 
@@ -196,7 +196,7 @@ deploy_remote_fastpath() {
         && fastpath_match "$h1" "$h5" \
         && fastpath_match "$h2" "$h6"; then
 
-        log "ℹ️ Remote TLS material up-to-date (/jffs/ssl + /jffs/.cert)"
+        vlog "ℹ️ Remote TLS material up-to-date (/jffs/ssl + /jffs/.cert)"
         return 0
     fi
 
@@ -224,7 +224,7 @@ deploy_caddy() {
         log "📝 caddy TLS material updated"
         reload_service caddy /etc/caddy/Caddyfile
     else
-        log "ℹ️ caddy TLS material already up-to-date"
+        vlog "ℹ️ caddy TLS material already up-to-date"
     fi
 }
 
@@ -243,7 +243,7 @@ deploy_proxmox()
         log "📝 Proxmox TLS material updated"
         run_as_root systemctl restart pveproxy
     else
-        log "ℹ️ Proxmox TLS material already up-to-date"
+        vlog "ℹ️ Proxmox TLS material already up-to-date"
     fi
 }
 
@@ -432,8 +432,8 @@ activate_router_ac86u() {
     )"
 
     log "⚠️ RT-AC86U firmware does not support uploaded server certificates"
-    log "ℹ️ Active HTTPS certificate fingerprint: $fp"
-    log "ℹ️ Canonical certificate deployed successfully"
+    vlog "ℹ️ Active HTTPS certificate fingerprint: $fp"
+    vlog "ℹ️ Canonical certificate deployed successfully"
 
 }
 
@@ -466,15 +466,15 @@ validate_router_ac86u() {
 
     canonical_fp="$(get_canonical_fingerprint)"
 
-    log "ℹ️ Canonical certificate : $canonical_fp"
-    log "ℹ️ Active HTTPS cert     : $active_fp"
+    vlog "ℹ️ Canonical certificate : $canonical_fp"
+    vlog "ℹ️ Active HTTPS cert     : $active_fp"
 
     if [[ "$canonical_fp" == "$active_fp" ]]; then
         log "✅ AC86U serves canonical certificate"
     else
         log "⚠️ AC86U firmware serves a self-generated HTTPS certificate"
-        log "ℹ️ This is expected for RT-AC86U firmware"
-        log "ℹ️ Canonical certificate deployment completed successfully"
+        vlog "ℹ️ This is expected for RT-AC86U firmware"
+        vlog "ℹ️ Canonical certificate deployment completed successfully"
     fi
 }
 
@@ -488,7 +488,7 @@ deploy_router() {
 
     model="$(detect_router_model)"
 
-    log "ℹ️ ASUS model: $model"
+    vlog "ℹ️ ASUS model: $model"
 
     case "$model" in
         RT-AX86U*)
@@ -510,22 +510,24 @@ deploy_router() {
 # Deploy: qnap (unchanged)
 # --------------------------------------------------------------------
 deploy_qnap() {
-    log "[deploy][qnap] ECC cert to QNAP"
-    log "ℹ️ [qnap] manual update remains policy"
+    vlog "[deploy][qnap] ECC cert to QNAP"
+    vlog "ℹ️ [qnap] manual update remains policy"
 }
 
 # --------------------------------------------------------------------
-# Validation (unchanged)
+# Validation
 # --------------------------------------------------------------------
 validate_caddy() {
-    log "[validate][caddy] ECC handshake"
+    vlog "[validate][caddy] ECC handshake"
 
-    if echo | openssl s_client \
+    local cert_details
+    if cert_details="$(echo | openssl s_client \
         -connect "$DOMAIN:443" \
         -servername "$DOMAIN" \
         -cipher ECDHE-ECDSA-AES128-GCM-SHA256 \
-        2>/dev/null | openssl x509 -noout -subject -dates; then
+        2>/dev/null | openssl x509 -noout -subject -dates)"; then
 
+        vlog "$cert_details"
         log "✅ caddy ECC certificate validated successfully"
     else
         log "⚠️ caddy ECC handshake failed"
@@ -534,28 +536,30 @@ validate_caddy() {
 
 validate_proxmox()
 {
-    log "[validate][proxmox] HTTPS certificate"
+    vlog "[validate][proxmox] HTTPS certificate"
 
-    echo | openssl s_client \
+    local san_details
+    san_details="$(echo | openssl s_client \
         -connect 127.0.0.1:8006 \
         -servername "pve.lan.$DOMAIN" \
         2>/dev/null \
     | openssl x509 -noout -ext subjectAltName \
-    | grep -F "DNS:*.${LAN_DOMAIN}"
+    | grep -F "DNS:*.${LAN_DOMAIN}")" || return $?
 
+    vlog "$san_details"
     log "✅ proxmox certificate validated"
 }
 
 # Router GUI runs on 8443.
 # Port 443 is Caddy and MUST NOT be used for router certificate validation.
 validate_router() {
-    log "[validate][router] HTTPS certificate"
+    vlog "[validate][router] HTTPS certificate"
 
     local model
 
     model="$(detect_router_model)"
 
-    log "ℹ️ ASUS model: $model"
+    vlog "ℹ️ ASUS model: $model"
 
     case "$model" in
         RT-AX86U*)
@@ -574,7 +578,7 @@ validate_router() {
 # Router GUI runs on 8443.
 # Port 443 is Caddy and MUST NOT be used for router certificate validation.
 status_router() {
-    log "[status][router] Checking router TLS status"
+    vlog "[status][router] Checking router TLS status"
 
     local router_fp
     local uploaded_fp
@@ -585,7 +589,7 @@ status_router() {
         return 1
     fi
 
-    log "ℹ️ Router reachable via ICMP"
+    vlog "ℹ️ Router reachable via ICMP"
 
     # 2. Check active certificate fingerprint on router GUI
     router_fp="$(get_router_https_fingerprint)" || {
@@ -610,7 +614,7 @@ status_router() {
         "/jffs/ssl/fullchain.pem" \
         "/jffs/ssl/privkey.pem"; then
 
-        log "ℹ️ Router TLS material matches canonical store"
+        vlog "ℹ️ Router TLS material matches canonical store"
     else
         log "⚠️ Router TLS material differs from canonical store"
     fi
@@ -620,7 +624,7 @@ status_router() {
         test -f /jffs/.cert/cert.pem &&
         test -f /jffs/.cert/key.pem
     ' >/dev/null 2>&1; then
-        log "ℹ️ ASUS certificate upload store present"
+        vlog "ℹ️ ASUS certificate upload store present"
     else
         log "⚠️ ASUS certificate upload store missing"
     fi
@@ -684,7 +688,7 @@ case "${1:-}" in
     all)
         [[ $# -eq 2 ]] || usage
 
-        log "ℹ️ Delegating ACME issuance/renewal to acme-issue.service"
+        vlog "ℹ️ Delegating ACME issuance/renewal to acme-issue.service"
         run_as_root systemctl start acme-issue.service || {
             log "❌ Failed to trigger acme-issue.service";
             exit 1;

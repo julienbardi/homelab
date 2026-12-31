@@ -253,7 +253,7 @@ Verification:
 - `make headscale-stack` — Headscale + users + ACLs
 - `make tailscaled` — Full orchestration (headscale → LAN roles → enable → start → status)
 - `make headscale-users` / `headscale-acls` — Sub-converges
-- Status always ends with: `sudo systemctl status headscale` and `sudo journalctl -u headscale -n 200` pointers.
+- At `VERBOSE=1`, status includes `sudo systemctl status headscale` and `sudo journalctl -u headscale -n 200` pointers.
 
 ## Netbird (server on PVE)
 

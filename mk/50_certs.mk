@@ -180,7 +180,7 @@ deploy-caddy: \
 	router-install-scripts \
 	deploy-nas-caddyfile \
 	$(STAMP_SOPS)
-	$(VLOG) "🔧 Deploying Caddy certificates"; \
+	@$(VLOG) "🔧 Deploying Caddy certificates"; \
 	if command -v caddy >/dev/null 2>&1; then \
 		$(VLOG) "🔄 Reloading Caddy"; \
 		$(run_as_root) sh -c 'caddy reload --config /etc/caddy/Caddyfile --force || systemctl reload caddy || systemctl restart caddy'; \
@@ -189,7 +189,7 @@ deploy-caddy: \
 	fi
 
 deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS)
-	$(VLOG) "🔧 Deploying Headscale certificates"; \
+	@$(VLOG) "🔧 Deploying Headscale certificates"; \
 	if systemctl is-active --quiet headscale; then \
 		$(VLOG) "🔄 Reloading Headscale"; \
 		$(run_as_root) systemctl restart headscale; \
@@ -198,7 +198,7 @@ deploy-headscale: headscale-user headscale-dirs $(STAMP_CERTS_CANONICAL) $(STAMP
 	fi
 
 deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) | $(run_as_root)
-	$(VLOG) "🔧 Deploying dnsdist certificates"; \
+	@$(VLOG) "🔧 Deploying dnsdist certificates"; \
 	if systemctl is-active --quiet dnsdist; then \
 		$(VLOG) "🔄 Restarting dnsdist (reload unsupported)"; \
 		$(run_as_root) systemctl restart dnsdist; \
@@ -207,7 +207,7 @@ deploy-dnsdist: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) | $(run_as_root)
 	fi
 
 deploy-qnap: $(STAMP_CERTS_CANONICAL) $(STAMP_SOPS) $(INSTALL_PATH)/deploy_qnap.sh
-	$(VLOG) "🔧 Deploying QNAP certificates"; \
+	@$(VLOG) "🔧 Deploying QNAP certificates"; \
 	$(call WITH_SECRETS, \
 		$(INSTALL_PATH)/deploy_qnap.sh \
 		"$(LAN_QNAP)" \

@@ -225,7 +225,10 @@ $(CANONICAL_SUM): $(CERTS_DEPLOY)
 # (dnsdist-config / dnsdist-enable), not a validation prerequisite.
 dnsdist-validate: | $(run_as_root)
 	@$(VLOG) "🔍 Validating dnsdist configuration"; \
-	$(run_as_root) $(DNSDIST_BIN) --check-config
+	output=$$($(run_as_root) $(DNSDIST_BIN) --check-config 2>&1) || { \
+		rc=$$?; printf '%s\n' "$$output" >&2; exit $$rc; \
+	}; \
+	$(VLOG) "$$output"
 
 dnsdist-enable: deploy-dnsdist-certs
 	@$(VLOG) "⚙️  Enabling dnsdist service"; \

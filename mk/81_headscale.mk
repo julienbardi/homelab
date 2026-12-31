@@ -97,8 +97,8 @@ headscale: \
 	@$(run_as_root) systemctl is-active --quiet headscale \
 		&& echo "✅  Headscale running"
 	@$(VLOG) "ℹ️  For detailed Headscale status:"
-	@echo "      sudo systemctl status headscale"
-	@echo "      sudo journalctl -u headscale -n 200"
+	@$(VLOG) "      sudo systemctl status headscale"
+	@$(VLOG) "      sudo journalctl -u headscale -n 200"
 	@$(VLOG) "📊 Metrics available at: $(HEADSCALE_METRICS_URL)"
 	@$(VLOG) "🚀 Headscale control plane ready"
 
