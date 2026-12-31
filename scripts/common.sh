@@ -218,12 +218,15 @@ require_file() {
 reload_service() {
 	local svc="$1"
 	local config="$2"
+	local output
 
 	if [[ "$svc" == "caddy" ]]; then
-		if sudo timeout 10 caddy reload --config "${config}" --force; then
+		if output=$(sudo timeout 10 caddy reload --config "${config}" --force 2>&1); then
+			vlog "$output"
 			log "${svc} reloaded via caddy CLI"
 			return 0
 		fi
+		[[ -z "$output" ]] || printf '%s\n' "$output" >&2
 		log "${svc} caddy CLI reload failed, falling back to systemctl..."
 	fi
 

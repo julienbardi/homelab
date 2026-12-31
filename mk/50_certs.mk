@@ -183,7 +183,29 @@ deploy-caddy: \
 	@$(VLOG) "🔧 Deploying Caddy certificates"; \
 	if command -v caddy >/dev/null 2>&1; then \
 		$(VLOG) "🔄 Reloading Caddy"; \
-		$(run_as_root) sh -c 'caddy reload --config /etc/caddy/Caddyfile --force || systemctl reload caddy || systemctl restart caddy'; \
+		if output=$$($(run_as_root) sh -c 'caddy reload --config /etc/caddy/Caddyfile --force' 2>&1); then \
+			$(VLOG) "$$output"; \
+			echo "✅ Caddy reloaded"; \
+		else \
+			if [ -n "$$output" ]; then printf '%s\n' "$$output"; fi; \
+			echo "⚠️ Caddy CLI reload failed; trying systemd reload"; \
+			if output=$$($(run_as_root) systemctl reload caddy 2>&1); then \
+				$(VLOG) "$$output"; \
+				echo "✅ Caddy reloaded via systemd"; \
+			else \
+				if [ -n "$$output" ]; then printf '%s\n' "$$output"; fi; \
+				echo "⚠️ Systemd reload failed; restarting Caddy"; \
+				if output=$$($(run_as_root) systemctl restart caddy 2>&1); then \
+					$(VLOG) "$$output"; \
+					echo "✅ Caddy restarted"; \
+				else \
+					status=$$?; \
+					if [ -n "$$output" ]; then printf '%s\n' "$$output"; fi; \
+					echo "❌ Caddy reload and restart failed"; \
+					exit "$$status"; \
+				fi; \
+			fi; \
+		fi; \
 	else \
 		echo "⚠️ Caddy not installed — skipping reload"; \
 	fi

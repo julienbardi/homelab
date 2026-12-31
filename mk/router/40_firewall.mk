@@ -342,15 +342,13 @@ router-nat-dump: | router-ssh-check
 	')
 
 
+# This SSH call MUST remain raw (no SSH_HOST_ROUTER alias): firewall-started
+# runs during early bootstrap, before ~/.ssh/config and multiplexing exist.
+#
+# Using the alias here would break first-run convergence.
 .PHONY: router-firewall-started
 router-firewall-started: router-install-scripts router-nat-install
 	@$(VLOG) "🔁 Reloading router firewall (firewall-start)"
-
-	# NOTE:
-	#   This SSH call MUST remain raw (no SSH_HOST_ROUTER alias).
-	#   Reason: router-firewall-started is invoked during early bootstrap,
-	#   before ~/.ssh/config and multiplexing are guaranteed to exist.
-	#   Using the alias here would break first-run convergence.
 	@ssh -p $(ROUTER_SSH_PORT) $(ROUTER_HOST) "sh /jffs/scripts/firewall-start"
 
 	@$(VLOG) "🟢 Router firewall reloaded"
