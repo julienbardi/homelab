@@ -299,7 +299,7 @@ recon_banner() {
 }
 
 recon_check() {
-    if [ "$INTERACTIVE" -eq 1 ]; then
+    if [ "$INTERACTIVE" -eq 1 ] && [ "${VERBOSE:-0}" -ge 1 ]; then
         printf "%b⠋%b %-18s\r" \
             "$CLR_BLUE" \
             "$CLR_RESET" \
