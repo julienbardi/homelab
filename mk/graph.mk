@@ -189,6 +189,9 @@ housekeeping: \
 	vscode-server-prune
 
 # The root of the DAG
+# Serialize the convergence root when invoked with -j: parallel output can
+# leave terminal progress at an indented cursor position and obscure verdicts.
+.NOTPARALLEL: homelab-all
 # apt-proxy-auto-enable: converges the APT cache toggle (timer + 01proxy);
 # verify-e2scrub (in host-sanity) is read-only, this one heals drift, e.g.
 # after apt-proxy-auto-uninstall leaves the script behind without units.
