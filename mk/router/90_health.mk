@@ -12,16 +12,13 @@ TMP_ROUTER_HEALTH_STRICT ?= $(RUNTIME_DIR)/.router_health_strict
 # then inspects. Not a pure-inspect target — see EXCLUDED in
 # scripts/check-read-only.py. The pure probe is router-health-probe.
 .PHONY: router-health
+# Stream the check over stdin ("sh -s") instead of a single-quoted ssh
+# argument: the multi-line payload was truncated once in transit
+# (ControlMaster under -j), so materialize the script and pipe it verbatim.
 router-health: router-ssh-check router-bootstrap-primitives
 	@echo
 	@echo "Router Health"
 	@echo "────────────────────────────────────────────────────────"
-	@# Stream the check over stdin ("sh -s") instead of a single-quoted \
-	# ssh argument: the multi-line payload was truncated once in \
-	# transit (ControlMaster under -j), surfacing as an unmatched-quote \
-	# parse error on the router. A heredoc cannot be used here (make \
-	# runs each recipe line in its own shell), so the script is \
-	# materialized with $(file >...) and piped in verbatim. \
 	@mkdir -p $(dir $(TMP_ROUTER_HEALTH))
 	@$(file >$(TMP_ROUTER_HEALTH),set -e; echo "System      : $$(uname -m)"; echo "Uptime      : $$(uptime | sed "s/^ *//")"; echo "Storage     :"; df -h /jffs 2>/dev/null || true; echo; if iptables -S | grep -qE -- "-A .* -p tcp .*--dport 443 .* -j ACCEPT"; then echo "✖  Firewall     WAN HTTPS exposed"; exit 1; else echo "✅  Firewall     WAN HTTPS blocked"; fi; WG_TRIES=0; while [ $$WG_TRIES -lt 10 ] && ! wg show wgs1 >/dev/null 2>&1; do WG_TRIES=$$((WG_TRIES + 1)); sleep 1; done; if wg show wgs1 >/dev/null 2>&1; then echo "✅  WireGuard    wgs1 interface"; else echo "✖  WireGuard    wgs1 missing"; exit 1; fi; if wg show wgs1 | grep -q "listening port: 51819"; then echo "✅  WireGuard    UDP 51819 listening"; else echo "✖  WireGuard    UDP 51819 not listening"; exit 1; fi; if iptables -C FORWARD -i wgs1 -j DROP 2>/dev/null && ! iptables -S FORWARD | grep -q -e -i.wgs1.-j.ACCEPT; then echo "✅  WireGuard    forwarding (per-peer model, fail-closed)"; else echo "✖  WireGuard    forwarding missing"; iptables -S FORWARD | grep wgs1 || true; exit 1; fi; if pidof caddy >/dev/null 2>&1; then echo "✖  Caddy        RUNNING but retired (centralized on NAS) — kill it"; exit 1; fi; if [ -x "/tmp/mnt/sda/router/bin/caddy" ]; then echo "⚠️  Caddy        binary leftover at /tmp/mnt/sda/router/bin/caddy (safe to delete)"; else echo "✅  Caddy        retired (centralized on NAS)"; fi; echo "✅  IPv6         per-peer model active"; echo; echo "✅  Router healthy")
 	@ssh "$(SSH_HOST_ROUTER)" "sh -s" < "$(TMP_ROUTER_HEALTH)"; RC=$$?; rm -f "$(TMP_ROUTER_HEALTH)"; exit $$RC
