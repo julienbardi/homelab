@@ -36,9 +36,9 @@ caddy-build-local: | $(XCADDY)
 
 .PHONY: caddy-build-verify
 caddy-build-verify: caddy-build-local
-	@"$(CADDY_CUSTOM_BIN)" version
-	@"$(CADDY_CUSTOM_BIN)" list-modules | \
-		grep '^http.handlers.rate_limit$$'
+	@version=$$("$(CADDY_CUSTOM_BIN)" version) && $(VLOG) "$$version"
+	@module=$$("$(CADDY_CUSTOM_BIN)" list-modules | \
+		grep '^http.handlers.rate_limit$$') && $(VLOG) "$$module"
 
 .PHONY: nas-caddy-dirs
 nas-caddy-dirs: | $(run_as_root) $(ENSURE_DIRS)
