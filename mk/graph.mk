@@ -273,8 +273,17 @@ service-phase: install-systemd enable-systemd deploy-unbound monitoring \
 			open-webui-deploy \
 			docker-daemon \
 			registry-deploy \
-			iscsi-game-drive
+			iscsi-game-drive \
+			code-server-verify
 service-phase: wg-network-phase
+# code-server-verify (mk/40_code-server.mk) converges code-server, its
+# authentik provider (authentik-code-server -> authentik-deploy) and
+# nas-caddy, then proves the code.bardi.ch chain answers — healing a
+# down code-server once. It must run only after docker-daemon (the
+# authentik compose stack needs the daemon) and after nas-caddy, hence
+# order-only, not a normal prerequisite, so -j cannot race it against
+# the very deploys it verifies.
+code-server-verify: | docker-daemon nas-caddy
 
 # Unbound must be enabled and its configuration applied before DNS verification.
 deploy-unbound: enable-unbound
