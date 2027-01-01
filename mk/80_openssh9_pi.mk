@@ -6,6 +6,24 @@
 #
 # No recursive make. No NAS involvement. Pi only.
 
+# Self-contained VERBOSE/VLOG: when invoked standalone via -f, the
+# top-level Makefile (which normally defines VLOG) is not loaded.
+# Mirror the Makefile normalization so `$(VLOG) "msg"` expands to a
+# no-op (VERBOSE=0, default) or `echo` (VERBOSE=1) instead of an
+# empty command that the shell tries to execute.
+export VERBOSE ?= 0
+ifeq ($(shell printf "%s" "$(VERBOSE)" | grep -Eq '^[0-9]+$$' && echo num || echo str),str)
+$(error VERBOSE must be 0 or 1 (got '$(VERBOSE)'))
+endif
+ifneq ($(shell test "$(VERBOSE)" -gt 1 && echo yes || echo no),no)
+override export VERBOSE := 1
+endif
+ifeq ($(VERBOSE),0)
+VLOG := :
+else
+VLOG := echo
+endif
+
 OPENSSH9_VERSION      := 10.7p2
 OPENSSH9_TARBALL      := openssh-$(OPENSSH9_VERSION).tar.gz
 OPENSSH9_URL          := https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/$(OPENSSH9_TARBALL)
