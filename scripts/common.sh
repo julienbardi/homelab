@@ -144,17 +144,27 @@ vlog() {
 # Privilege boundary:
 #   - If already root, run directly
 #   - Otherwise escalate via sudo, serializing the interactive
-#     prompt under flock so parallel callers do not race on the TTY
+#     prompt under flock so parallel callers do not race on the TTY.
+#     INVARIANT (mirrors scripts/run-as-root.sh): after authentication
+#     the command is ALWAYS exec'd with `sudo -n`. Never fall through
+#     to a bare interactive `sudo` after `sudo -v` — under make -j a
+#     Ctrl-C / wrong password kills the flock holder and the waiters
+#     re-prompt on the TTY, splitting the typed password between two
+#     sudo instances (PAM "current password is not correct").
 run_as_root() {
 	if [[ $EUID -eq 0 ]]; then
 		"$@"
 	elif sudo -n true 2>/dev/null; then
-		sudo -- "$@"
+		sudo -n -- "$@"
 	elif command -v flock >/dev/null 2>&1; then
-		flock "${TMPDIR:-/tmp}/run-as-root.lock" sudo -v
-		sudo -- "$@"
+		flock "${TMPDIR:-/tmp}/run-as-root.lock" sh -c \
+			'sudo -n true 2>/dev/null || sudo -v' || return 1
+		sudo -n -- "$@"
 	else
-		sudo -- "$@"
+		if ! sudo -v; then
+			return 1
+		fi
+		sudo -n -- "$@"
 	fi
 }
 
@@ -221,7 +231,7 @@ reload_service() {
 	local output
 
 	if [[ "$svc" == "caddy" ]]; then
-		if output=$(sudo timeout 10 caddy reload --config "${config}" --force 2>&1); then
+		if output=$(run_as_root timeout 10 caddy reload --config "${config}" --force 2>&1); then
 			vlog "$output"
 			log "${svc} reloaded via caddy CLI"
 			return 0
@@ -230,14 +240,14 @@ reload_service() {
 		log "${svc} caddy CLI reload failed, falling back to systemctl..."
 	fi
 
-	if sudo timeout 10 systemctl reload "${svc}"; then
+	if run_as_root timeout 10 systemctl reload "${svc}"; then
 		log "${svc} reloaded via systemctl"
 		return 0
 	fi
 
 	log "${svc} reload unsupported — restarting"
 
-	if sudo timeout 10 systemctl restart "${svc}"; then
+	if run_as_root timeout 10 systemctl restart "${svc}"; then
 		log "${svc} restarted via systemctl"
 		return 0
 	fi
