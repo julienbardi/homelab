@@ -259,7 +259,8 @@ upgrade: upgrade-preflight \
 	netbird-upgrade \
 	immich-upgrade \
 	open-webui-upgrade \
-	librespeed-upgrade
+	librespeed-upgrade \
+	jellyfin-upgrade
 	@echo "✅ Supported homelab system and service upgrades completed"
 	@if [ -f /var/run/reboot-required ]; then \
 		echo "⚠️ A reboot is required; it is not performed automatically"; \
@@ -282,5 +283,6 @@ upgrade-plan:
 	@echo "  3. immich-upgrade"
 	@echo "  4. open-webui-upgrade"
 	@echo "  5. librespeed-upgrade"
+	@echo "  6. jellyfin-upgrade"
 	@echo "Repository sync stays separate: make repo-update (clean main branch only)."
-	@echo "Jellyfin/registry images have no aggregate force-pull target yet; pinned dependencies and developer tools remain separate."
+	@echo "Registry image has no aggregate force-pull target yet; pinned dependencies and developer tools remain separate."
