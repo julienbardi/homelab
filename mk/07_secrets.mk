@@ -412,7 +412,7 @@ check-age-key: | $(run_as_root)
 		done; \
 	'
 
-	@if ! sudo -E -u "$(USER)" sops -d "$(SECRETS_FILE)" >/dev/null 2>&1; then \
+	@if ! sudo -n -E -u "$(USER)" sops -d "$(SECRETS_FILE)" >/dev/null 2>&1; then \
 		echo "❌ AGE key exists but cannot decrypt $(SECRETS_FILE) as $(USER)"; \
 		exit 1; \
 	fi

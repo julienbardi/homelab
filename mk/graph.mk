@@ -206,6 +206,16 @@ homelab-all: \
 	samba-converge
 	@echo "🎉 Homelab fully converged."
 
+# Authentication barrier: sudo-auth as a normal prerequisite of
+# homelab-all alone does NOT serialize under -j — make builds it in
+# parallel with the other branches, so the first password prompt lands
+# mid-stream and a bad attempt kills the flock batch. Depending on
+# sudo-auth from every branch makes the warm timestamp cache a hard
+# gate: no branch (hence no $(run_as_root) caller) starts until the
+# single, flock-serialized sudo -v in sudo-auth has completed.
+lint prereqs-run host-sanity router-health verify-ipv6-invariants \
+	apt-proxy-auto-enable docker-prune-images samba-converge: sudo-auth
+
 # Enforce strict DAG sequencing for parallel execution (-j)
 # verify-ipv6-invariants is read-only; this order-only sequencing keeps
 # service-phase first under -j without making it a prerequisite.
