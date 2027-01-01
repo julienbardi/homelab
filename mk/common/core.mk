@@ -55,7 +55,7 @@ ensure-state-dirs: | $(run_as_root)
 define SUDO_AUTH
 	if ! sudo -n true 2>/dev/null; then \
 		if command -v flock >/dev/null 2>&1; then \
-			flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'sudo -n true 2>/dev/null || sudo -v'; \
+			flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; sudo -n true 2>/dev/null || sudo -v'; \
 		else \
 			sudo -v; \
 		fi; \
@@ -76,7 +76,7 @@ sudo-auth:
 	@if [ "$$(id -u)" -eq 0 ]; then exit 0; fi; \
 	if sudo -n true 2>/dev/null; then exit 0; fi; \
 	if command -v flock >/dev/null 2>&1; then \
-		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'sudo -n true 2>/dev/null || sudo -v'; \
+		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; sudo -n true 2>/dev/null || sudo -v'; \
 	else \
 		sudo -v; \
 	fi

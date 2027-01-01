@@ -4,16 +4,25 @@
 # ------------------------------------------------------------
 
 # Generic remote default route healer
+# Non-interactive by contract: BatchMode ssh + `sudo -n`. An interactive
+# remote sudo prompts on the SSH channel (the operator's /dev/tty under
+# make -j), racing the local sudo-auth flock and splitting the typed
+# password between two prompts. If the remote lacks passwordless sudo,
+# fail loudly instead of prompting mid-run.
 define REMOTE_DEFAULT_ROUTE_HEALER
 	if [ "$(1)" = "$(SSH_HOST_ROUTER)" ]; then \
 		echo "❌ REMOTE_DEFAULT_ROUTE_HEALER must NEVER be used on the router (WAN routing is ISP/firmware controlled)"; \
 		exit 1; \
 	fi; \
-	ssh "$(1)" ' \
+	ssh -o BatchMode=yes -o ConnectTimeout=10 "$(1)" ' \
 		if ! ip route show default | grep -q "$(LAN_ROUTER)"; then \
 			echo "⚠️ Default route missing on $(1) — restoring"; \
-			sudo ip route add default via "$(LAN_ROUTER)" dev $(2) || true; \
-			echo "✅ Default route restored on $(1)"; \
+			if sudo -n ip route add default via "$(LAN_ROUTER)" dev $(2); then \
+				echo "✅ Default route restored on $(1)"; \
+			else \
+				echo "❌ Default route restore failed on $(1): passwordless sudo required on the remote host"; \
+				exit 1; \
+			fi; \
 		else \
 			$(VLOG) "🟢 Default route OK on $(1)"; \
 		fi'
