@@ -213,8 +213,11 @@ homelab-all: \
 # sudo-auth from every branch makes the warm timestamp cache a hard
 # gate: no branch (hence no $(run_as_root) caller) starts until the
 # single, flock-serialized sudo -v in sudo-auth has completed.
+# homelab-all-lmstudio is added by mk/targets/homelab-all-extend.mk;
+# it must be gated here too, or its subtree races the cache warm-up.
 lint prereqs-run host-sanity router-health verify-ipv6-invariants \
-	apt-proxy-auto-enable docker-prune-images samba-converge: sudo-auth
+	apt-proxy-auto-enable docker-prune-images samba-converge \
+	homelab-all-lmstudio: sudo-auth
 
 # Enforce strict DAG sequencing for parallel execution (-j)
 # verify-ipv6-invariants is read-only; this order-only sequencing keeps
