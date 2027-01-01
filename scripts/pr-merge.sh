@@ -67,11 +67,28 @@ else
 	[[ "$merge_state" == CLEAN ]] ||
 		die "PR #$pr is not mergeable (mergeStateStatus: $merge_state)"
 
-	# Require all checks green. --watch blocks until they settle;
+	# Require all checks green. `gh pr checks --watch` exits
+	# immediately ("no checks reported") before CI registers runs,
+	# so poll until checks exist, then watch until they settle.
 	# gh pr checks exits non-zero on failure or pending checks.
 	if [[ "$wait" == 1 ]]; then
+		for attempt in $(seq 1 24); do
+			if gh pr checks "$pr" -R "$repo" >/dev/null 2>&1; then
+				break
+			fi
+			if [[ "$attempt" == 24 ]]; then
+				die "PR #$pr checks did not register after 4 minutes"
+			fi
+			sleep 10
+		done
 		gh pr checks "$pr" -R "$repo" --watch ||
 			die "PR #$pr checks are not all successful"
+		# Re-verify mergeability: a push during the wait could
+		# have changed it.
+		merge_state=$(gh pr view "$pr" -R "$repo" --json mergeStateStatus --jq '.mergeStateStatus') ||
+			die "Cannot retrieve merge state"
+		[[ "$merge_state" == CLEAN ]] ||
+			die "PR #$pr is not mergeable (mergeStateStatus: $merge_state)"
 	else
 		gh pr checks "$pr" -R "$repo" ||
 			die "PR #$pr checks are not all successful (PR_MERGE_WAIT=1 to wait)"
