@@ -65,6 +65,7 @@ export JELLYFIN_DIR := jellyfin
 export JELLYFIN_COMPOSE_TEMPLATE := $(JELLYFIN_DIR)/docker-compose.yml.in
 
 export JELLYFIN_COMPOSE_SHADOW := $(STAMP_DIR_USER)/jellyfin_compose.shadow
+export JELLYFIN_DAEMON_JSON_SHADOW := $(STAMP_DIR_USER)/jellyfin_daemon_json.shadow
 
 # Boot guard: docker restart=unless-stopped can start the container before
 # the ULA address is assigned, failing the published ULA port bind (exit
@@ -310,9 +311,37 @@ jellyfin-docker-install: jellyfin-bootstrap
 		fi'
 	@$(VLOG) "✅ Docker available"
 
+# Converge the CT-side /etc/docker/daemon.json so pulls go through the
+# LAN pull-through cache (registry.bardi.ch, mk/85_registry.mk) instead
+# of Docker Hub directly. The host daemon.json (mk/20_docker.mk) does
+# not propagate into the CT. Host-side shadow gates the push, mirroring
+# jellyfin-compose-render; the CT daemon is restarted only when the
+# file actually changed (a restart drops the running container).
+.PHONY: jellyfin-docker-daemon
+jellyfin-docker-daemon: jellyfin-docker-install ensure-state-dirs | $(run_as_root)
+	@tmp_json="$$(mktemp)"; \
+	trap 'rm -f "$$tmp_json"' EXIT; \
+	printf '%s\n' \
+		'{' \
+		'  "dns": ["$(LAN_ROUTER)"],' \
+		'  "registry-mirrors": ["https://registry.bardi.ch"]' \
+		'}' > "$$tmp_json"; \
+	if cmp -s "$$tmp_json" "$(JELLYFIN_DAEMON_JSON_SHADOW)" 2>/dev/null; then \
+		$(VLOG) "⏩ Jellyfin CT daemon.json unchanged (fast-path OK)"; \
+	else \
+		$(VLOG) "🔄 Installing Jellyfin CT daemon.json (registry mirror)"; \
+		$(run_as_root) pct push $(JELLYFIN_CT) "$$tmp_json" /etc/docker/daemon.json.new; \
+		$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+			mv /etc/docker/daemon.json.new /etc/docker/daemon.json && \
+			chmod 0644 /etc/docker/daemon.json && \
+			systemctl restart docker'; \
+		cp "$$tmp_json" "$(JELLYFIN_DAEMON_JSON_SHADOW).new"; \
+		mv "$(JELLYFIN_DAEMON_JSON_SHADOW).new" "$(JELLYFIN_DAEMON_JSON_SHADOW)"; \
+	fi
+
 
 .PHONY: jellyfin-compose-render
-jellyfin-compose-render: jellyfin-docker-install ensure-state-dirs
+jellyfin-compose-render: jellyfin-docker-daemon ensure-state-dirs
 	@$(call require_file,$(JELLYFIN_COMPOSE_TEMPLATE))
 	@tmp_compose="$$(mktemp)"; \
 	trap 'rm -f "$$tmp_compose"' EXIT; \
