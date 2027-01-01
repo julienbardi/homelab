@@ -145,7 +145,7 @@ code-server-verify: code-server authentik-code-server nas-caddy
 		echo "❌ code-server upstream $(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT) not answering (converge path should have healed it)"; exit 1; }; \
 	ac=$$(curl -sS -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:19000/ 2>/dev/null || true); \
 	case "$$ac" in 2*|3*) ;; *) echo "❌ authentik not answering on 127.0.0.1:19000 (HTTP $$ac)"; exit 1;; esac; \
-	cc=$$(curl -skS -m 5 -o /dev/null -w '%{http_code}' -H 'Host: code.bardi.ch' https://127.0.0.1/ 2>/dev/null || true); \
+	cc=$$(curl -skS -m 5 -o /dev/null -w '%{http_code}' -H 'Host: code.bardi.ch' https://$(LAN_NAS)/ 2>/dev/null || true); \
 	case "$$cc" in 200|302|303|307|308) ;; *) echo "❌ Caddy returned HTTP $$cc for code.bardi.ch (expected auth redirect or 200, not 502)"; exit 1;; esac; \
 	echo "✅ code.bardi.ch chain verified (code-server :$(CODE_SERVER_PORT), authentik :19000, Caddy HTTP $$cc)"
 
