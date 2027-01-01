@@ -45,6 +45,7 @@ PRESERVE_ENV="$(
     ROUTER_ADDR \
     SSH_USER_ROUTER \
     ROUTER_SSH_PORT \
+    ROUTER_IDENTITY \
     SSH_OPTS \
     SOPS_AGE_KEY_FILE \
     SOPS \
@@ -58,13 +59,20 @@ PRESERVE_ENV="$(
     SSL_CERT_ECC \
     SSL_CHAIN_ECC \
 	DNSDIST_CERT \
-    DNSDIST_KEY \
-    DNSDIST_LAN_IP \
-    DNSDIST_ULA_IP \
-    UNBOUND_PORT \
-    DOH_PORT \
-    LAN_SUBNET \
-    ULA_PREFIX \
+	DNSDIST_KEY \
+	DNSDIST_LAN_IP \
+	DNSDIST_ULA_IP \
+	UNBOUND_PORT \
+	DOH_PORT \
+	LAN_SUBNET \
+	ULA_PREFIX \
+	ROUTER_HOST \
+	ROUTER_WG_DIR \
+	WG_SUBNETS_MK \
+	SSH_AUTH_SOCK \
+	SSH_CONTROL_PATH \
+	ROUTER_LAN_IFACE \
+	NAS_LAN_IFACE \
   | sed 's/,$//'
 )"
 readonly PRESERVE_ENV
@@ -88,18 +96,29 @@ fi
 # when available; otherwise the interactive prompt is taken under a
 # flock so parallel invocations (make -j) do not race on the TTY.
 # The first caller authenticates once; the rest hit the warm cache.
+#
+# INVARIANT: after authentication, the command is ALWAYS exec'd with
+# `sudo -n`. Never fall through to a bare interactive `sudo` after
+# `sudo -v`: under make -j a Ctrl-C (or a failed password) kills the
+# flock holder, the waiters then re-prompt on the TTY, and the
+# surviving recipes die with "sudo: a password is required".
 # --------------------------------------------------------------------
 if command -v sudo >/dev/null 2>&1; then
 	export PATH="$ROOT_PATH"
 	if sudo -n true 2>/dev/null; then
-		exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+		exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 	fi
 	if command -v flock >/dev/null 2>&1; then
 		exec 9>"${TMPDIR:-/tmp}/run-as-root.lock"
-		flock -x 9
+		# If interrupted while waiting for the lock, die with the
+		# signal instead of proceeding to a second prompt.
+		trap 'exit 130' INT
+		trap 'exit 143' TERM
+		flock -x 9 || exit 130
+		trap - INT TERM
 		if sudo -n true 2>/dev/null; then
 			exec 9>&-
-			exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+			exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 		fi
 		# sudo prompts on /dev/tty, not stdin: under make -j some
 		# recipes get stdin from /dev/null, so test for a controlling
@@ -109,11 +128,21 @@ if command -v sudo >/dev/null 2>&1; then
 			echo "run-as-root: sudo authentication required but no controlling terminal" >&2
 			exit 77
 		fi
-		sudo -v
+		# Authenticate exactly once, under the lock. On failure
+		# (Ctrl-C, wrong password) exit with sudo's status — do
+		# NOT fall through to another interactive sudo.
+		if ! sudo -v; then
+			exec 9>&-
+			exit 1
+		fi
 		exec 9>&-
-		exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+		exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 	fi
-	exec sudo --preserve-env="$PRESERVE_ENV" -- "$@"
+	# No flock available: authenticate once, then exec non-interactively.
+	if ! sudo -v; then
+		exit 1
+	fi
+	exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 fi
 
 # --------------------------------------------------------------------

@@ -61,7 +61,7 @@ wg-install-router: router-ensure-wg-module \
 		$(INSTALL_PATH)/wgctl.sh \
 		$(INSTALL_PATH)/wg-readiness-probe.sh \
 		router-firewall \
-		wg-generate
+		wg-generate | $(run_as_root)
 	@$(VLOG) "📦 Checking and deploying WireGuard configuration files to router..."
 	@bash -eu -o pipefail -c '\
 		EXECUTE_DEPLOY=0; \
@@ -70,12 +70,12 @@ wg-install-router: router-ensure-wg-module \
 		fi; \
 		STAGE_DIR="$$(mktemp -d)"; \
 		trap "rm -rf '\''$$STAGE_DIR'\''" EXIT; \
-		sudo sh -c "cp $(WG_OUTPUT_ROUTER)/*.conf '\''$$STAGE_DIR'\''" 2>/dev/null || { \
+		$(run_as_root) sh -c "cp $(WG_OUTPUT_ROUTER)/*.conf '\''$$STAGE_DIR'\''" 2>/dev/null || { \
 			echo "❌ ERROR: Failed to copy .conf files from root-owned directory $(WG_OUTPUT_ROUTER)."; \
 			exit 1; \
 		}; \
-		sudo chown -R "$$USER" "$$STAGE_DIR"; \
-		sudo chmod -R u+r "$$STAGE_DIR"; \
+		$(run_as_root) chown -R "$$USER" "$$STAGE_DIR"; \
+		$(run_as_root) chmod -R u+r "$$STAGE_DIR"; \
 		for iface in $(WG_INTERFACES_ROUTER); do \
 				if [ ! -f "$$STAGE_DIR/$$iface.conf" ]; then continue; fi; \
 				EXPECTED_GEN=$$(grep -E "^#[[:space:]]*WG_GENERATION:" "$$STAGE_DIR/$$iface.conf" | awk "{print \$$3}" 2>/dev/null || echo "0"); \
@@ -183,7 +183,7 @@ router-wg-audit:
 				ip route show table all | grep -E "wgs1|wg"; \
 		'
 
-wg-router-ipv6-probe:
+wg-router-ipv6-probe: | $(run_as_root)
 	@	@$(VLOG) "🔍 Probing router IPv6 stack..."; \
 		ssh "$(SSH_HOST_ROUTER)" ' \
 				$(VLOG) "🛡️ NAT66 (ip6tables nat) — expected FAIL on Merlin"; \

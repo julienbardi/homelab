@@ -33,19 +33,19 @@ wg-install-nas: $(INSTALL_PATH)/wgctl.sh \
 				$(VLOG) "ℹ️ NAS interfaces match runtime expectations (skipping processing)"; \
 		fi
 
-wg-up-nas: wg-install-nas
+wg-up-nas: wg-install-nas | $(run_as_root)
 	@	@$(WG_SUDO) \
 				$(WG_ENV) \
 				NAS_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh nas up
 
-wg-down-nas:
+wg-down-nas: | $(run_as_root)
 	@	@$(WG_SUDO) \
 				$(WG_ENV) \
 				NAS_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh nas down
 
-wg7-validate:
+wg7-validate: | $(run_as_root)
 	@	@$(VLOG) "🔍 [wg7] Step 1/6 — checking wg7 interface on NAS..."; \
 		$(WG_SUDO) wg show wg7 >/dev/null 2>&1 \
 				&& echo "   ✅ wg7 interface present" \

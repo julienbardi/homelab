@@ -27,8 +27,21 @@ WG_ENV = \
 		ROUTER_LAN_IFACE="$(ROUTER_LAN_IFACE)" \
 		NAS_LAN_IFACE="$(NAS_LAN_IFACE)"
 
-# Unified sudo wrapper for homelab root operations
-WG_SUDO := sudo --preserve-env=ROUTER_HOST,ROUTER_ADDR,ROUTER_SSH_PORT,ROUTER_WG_DIR,WG_ROOT,WG_SUBNETS_MK,SSH_AUTH_SOCK,ROUTER_IDENTITY,SSH_CONTROL_PATH,ROUTER_LAN_IFACE,NAS_LAN_IFACE
+# Unified sudo wrapper for homelab root operations.
+# MUST be $(run_as_root), not a bare `sudo`: a bare sudo here bypasses
+# the flock-serialized, single-prompt authentication in run-as-root.sh
+# and re-prompts mid-run under make -j (the second "[sudo] password
+# for julie:" in homelab-all output). The WG-specific env keys
+# (ROUTER_HOST, ROUTER_WG_DIR, WG_SUBNETS_MK, SSH_AUTH_SOCK,
+# SSH_CONTROL_PATH, ROUTER_LAN_IFACE, NAS_LAN_IFACE) are forwarded by
+# the wrapper's PRESERVE_ENV list in scripts/run-as-root.sh.
+# The trailing `env` is required: recipes place $(WG_ENV) assignments
+# AFTER $(WG_SUDO) (e.g. wg-up-nas), and run-as-root.sh execs its first
+# argument as the command — without `env`, sudo would try to run a
+# command literally named "ROUTER_HOST=...". With `env`, assignments
+# after $(WG_SUDO) are set inside the escalation, and assignments
+# before it are forwarded via PRESERVE_ENV.
+WG_SUDO := $(run_as_root) env
 
 WG_SUBNETS_MK := $(STAMP_DIR_ROOT)/wg-subnets.mk
 WG_INTERFACE_LIST_STAMP := $(call STAMP_PATH_FROM_KEY,wg-interfaces)

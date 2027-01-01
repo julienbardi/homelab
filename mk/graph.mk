@@ -195,6 +195,7 @@ housekeeping: \
 # after apt-proxy-auto-uninstall leaves the script behind without units.
 .PHONY: homelab-all
 homelab-all: \
+	sudo-auth \
 	lint \
 	prereqs-run \
 	host-sanity \

@@ -229,18 +229,10 @@ EOF
     #
     # --- CLIENT GENERATION ---
     #
-    # LAN routes (LAN_NET/LAN6_NET) may be claimed by only ONE peer per
-    # interface: the kernel cryptokey routing table rejects duplicate
-    # prefixes, and wg setconf silently keeps the last claim. Assign
-    # them to the last Windows full-tunnel peer per interface so the
-    # generated config is deterministic and matches runtime.
-    declare -A LAN_OWNER
-    while IFS=$'\t' read -r _name _os _iface _mode _lan _enabled _rest; do
-        _name="$(echo "$_name" | xargs)"; _iface="$(echo "$_iface" | xargs)"
-        [[ -z "$_name" || "${_name,,}" == "name" || "${_iface,,}" == "iface" || "$_name" == "#"* ]] && continue
-        [[ "$_os" == "windows" && "$_mode" == "full" ]] && LAN_OWNER["$_iface"]="$_name"
-    done < <(grep -vE '^\s*(#|name|$)' "$CLIENTS_TSV")
-
+    # Server-side AllowedIPs are the peer's own /32 and /128 only (see
+    # ROUTER_ALLOWEDIPS below). LAN prefixes are never claimed by any
+    # peer: wg-quick would install them as tunnel routes and collide
+    # with the vmbr0 LAN route. LAN reachability is firewall-granted.
 # shellcheck disable=SC2034
     while IFS=$'\t' read -r name os iface mode lan enabled rest; do
         # Trim whitespace
@@ -382,14 +374,16 @@ EOF
     # -------------------------------
     # Compute router AllowedIPs safely
     # -------------------------------
-    if [[ "$os" == "windows" && "$acc" == "full" && "${LAN_OWNER[$iface]:-}" == "$name" ]]; then
-        # Full tunnel Windows client designated LAN owner for this interface
-        ROUTER_ALLOWEDIPS="${ipv4}/32, ${ipv6}/128, 10.89.12.0/24, fd89:7a3b:42c0::/64"
-    else
-        # Default restricted client (incl. non-owner full-tunnel peers:
-        # duplicate LAN prefixes are rejected by the kernel)
-        ROUTER_ALLOWEDIPS="${ipv4}/32, ${ipv6}/128"
-    fi
+    # Server-side AllowedIPs are ONLY the peer's own /32 and /128.
+    # LAN prefixes (10.89.12.0/24, fd89:7a3b:42c0::/64) must NEVER appear
+    # here: wg-quick turns every AllowedIPs prefix into a route on the
+    # tunnel interface, and the LAN prefix is already routed via vmbr0 —
+    # `ip route add 10.89.12.0/24 dev wg7` fails with "RTNETLINK answers:
+    # File exists" and wg-quick up aborts. LAN reachability is granted by
+    # the firewall (fw_lan / nftables), not by cryptokey routing.
+    # (Previously the LAN owner got the LAN prefixes here; that broke
+    # wg-install-nas whenever the interface was missing from the kernel.)
+    ROUTER_ALLOWEDIPS="${ipv4}/32, ${ipv6}/128"
 
     SERVER_BUFFERS[$iface]+=$'\n\n'"[Peer]
 # $name

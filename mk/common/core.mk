@@ -62,6 +62,24 @@ define SUDO_AUTH
 	fi
 endef
 
+# Single authentication gate for parallel entry points (homelab-all).
+# Warm the sudo timestamp cache exactly once, under the same flock
+# run-as-root.sh uses, before the DAG fans out. Without this, every
+# $(run_as_root) caller under -j piles up behind the first prompt and
+# a Ctrl-C / wrong password kills the whole batch. Deliberately NOT a
+# prerequisite of the $(run_as_root) file target: a .PHONY prerequisite
+# would force the wrapper to be reinstalled on every invocation.
+# No-op when already root or when the cache is warm.
+.PHONY: sudo-auth
+sudo-auth:
+	@if [ "$$(id -u)" -eq 0 ]; then exit 0; fi; \
+	if sudo -n true 2>/dev/null; then exit 0; fi; \
+	if command -v flock >/dev/null 2>&1; then \
+		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'sudo -n true 2>/dev/null || sudo -v'; \
+	else \
+		sudo -v; \
+	fi
+
 # 1. Privilege Boundary
 $(run_as_root): $(RUN_ROOT_SRC)
 	@$(VLOG) "🚀 Bootstrapping $(run_as_root) ..."
