@@ -93,7 +93,9 @@ git switch -c "$branch"
 untracked=$(git ls-files --others --exclude-standard)
 if [[ -n "$untracked" ]]; then
 	echo "⚠️  Untracked files present (not staged):"
-	printf '   %s\n' $untracked
+	while IFS= read -r f; do
+		printf '   %s\n' "$f"
+	done <<< "$untracked"
 fi
 
 git add -u
