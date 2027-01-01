@@ -66,10 +66,11 @@ endef
 # Warm the sudo timestamp cache exactly once, under the same flock
 # run-as-root.sh uses, before the DAG fans out. Without this, every
 # $(run_as_root) caller under -j piles up behind the first prompt and
-# a Ctrl-C / wrong password kills the whole batch. Deliberately NOT a
-# prerequisite of the $(run_as_root) file target: a .PHONY prerequisite
-# would force the wrapper to be reinstalled on every invocation.
-# No-op when already root or when the cache is warm.
+# a Ctrl-C / wrong password kills the whole batch. Order-only (not a
+# normal) prerequisite of the $(run_as_root) file target below, so
+# warming the cache gates every recipe without forcing the wrapper to
+# be reinstalled on every invocation. No-op when already root or when
+# the cache is warm.
 .PHONY: sudo-auth
 sudo-auth:
 	@if [ "$$(id -u)" -eq 0 ]; then exit 0; fi; \
@@ -81,14 +82,17 @@ sudo-auth:
 	fi
 
 # 1. Privilege Boundary
-$(run_as_root): $(RUN_ROOT_SRC)
+# Order-only sudo-auth: every recipe that invokes $(run_as_root)
+# declares `| $(run_as_root)`, so warming the timestamp cache here
+# gates the whole DAG — not just the homelab-all top-level branches.
+$(run_as_root): $(RUN_ROOT_SRC) | sudo-auth
 	@$(VLOG) "🚀 Bootstrapping $(run_as_root) ..."
 	@$(call SUDO_AUTH)
 	@sudo -n mkdir -p $(INSTALL_SBIN_PATH)
 	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 # 2. IFC v3 (single-file engine)
-$(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
+$(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC) | sudo-auth
 	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILE_IF_CHANGED) ..."
 	@$(call SUDO_AUTH)
 	@sudo -n mkdir -p $(INSTALL_PATH)
@@ -98,7 +102,7 @@ $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC)
 # Note: no order-only prereq — INSTALL_FILE_IF_CHANGED_V3 is undefined
 # elsewhere in the build and the single-file engine (#2 above) carries
 # no ordering benefit here.
-$(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC)
+$(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC) | sudo-auth
 	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILES_IF_CHANGED) ..."
 	@$(call SUDO_AUTH)
 	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
