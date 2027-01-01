@@ -171,15 +171,17 @@ $(HEADSCALE_DERP_SHADOW): $(HEADSCALE_DERP_CONFIG_SRC) | headscale-bin
 # --------------------------------------------------------------------
 # Service Lifecycle Control (Strictly Conditional)
 # --------------------------------------------------------------------
+# Binary drift: install_github_asset.sh updates $(HEADSCALE_BIN) but
+# does not touch HEADSCALE_CHANGED_STAMP. If the binary is newer
+# than the running process, the daemon is still on the old build.
+# (Comments must stay above the recipe: tab-prefixed '#' lines are
+# stripped by make and break the backslash continuation chain.)
 headscale-restart: headscale-user headscale-dirs headscale-bin
 	@NEED_RESTART=0; \
 	if [ -f "$(HEADSCALE_CHANGED_STAMP)" ]; then \
 		NEED_RESTART=1; \
 	fi; \
 	if ! $(run_as_root) systemctl is-active --quiet headscale 2>/dev/null; then NEED_RESTART=1; fi; \
-	# Binary drift: install_github_asset.sh updates $(HEADSCALE_BIN) but
-	# does not touch HEADSCALE_CHANGED_STAMP. If the binary is newer
-	# than the running process, the daemon is still on the old build.
 	bin_mtime="$$( $(run_as_root) stat -c %Y "$(HEADSCALE_BIN)" 2>/dev/null || echo 0 )"; \
 	entered="$$( $(run_as_root) systemctl show -p ActiveEnterTimestamp --value headscale 2>/dev/null || true )"; \
 	proc_start=0; \
