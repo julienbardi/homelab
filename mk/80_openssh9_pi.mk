@@ -73,11 +73,27 @@ openssh9-verify: openssh9-download
 
 openssh9-build: openssh9-verify
 	@set -eu; \
-	if [ ! -d "$(OPENSSH9_BUILD_DIR)" ]; then \
+	# Derive the extracted top-level dir from the tarball instead of
+	# assuming it matches OPENSSH9_BUILD_DIR; a stale/partial dir
+	# without configure is removed and re-extracted.
+	BUILD_DIR="$$(tar tzf "$(OPENSSH9_TARBALL_PATH)" | head -n1 | cut -d/ -f1)"; \
+	if [ -z "$$BUILD_DIR" ]; then \
+		echo "❌ Could not determine top-level directory of $(OPENSSH9_TARBALL)"; \
+		exit 1; \
+	fi; \
+	BUILD_DIR="$(OPENSSH9_SRC_DIR)/$$BUILD_DIR"; \
+	if [ ! -f "$$BUILD_DIR/configure" ]; then \
 		$(VLOG) "📦 Extracting $(OPENSSH9_TARBALL) into $(OPENSSH9_SRC_DIR)"; \
+		rm -rf "$$BUILD_DIR"; \
 		tar -C "$(OPENSSH9_SRC_DIR)" -xf "$(OPENSSH9_TARBALL_PATH)"; \
 	fi; \
-	cd "$(OPENSSH9_BUILD_DIR)"; \
+	if [ ! -f "$$BUILD_DIR/configure" ]; then \
+		echo "❌ Extraction did not produce $$BUILD_DIR/configure"; \
+		ls -la "$(OPENSSH9_SRC_DIR)"; \
+		tar tzf "$(OPENSSH9_TARBALL_PATH)" | head -n 20; \
+		exit 1; \
+	fi; \
+	cd "$$BUILD_DIR"; \
 	$(VLOG) "🔧 Configuring OpenSSH $(OPENSSH9_VERSION)"; \
 	./configure \
 	  --prefix=/usr \
@@ -91,7 +107,12 @@ openssh9-build: openssh9-verify
 
 openssh9-install: openssh9-build
 	@set -eu; \
-	cd "$(OPENSSH9_BUILD_DIR)"; \
+	BUILD_DIR="$$(tar tzf "$(OPENSSH9_TARBALL_PATH)" | head -n1 | cut -d/ -f1)"; \
+	if [ ! -f "$(OPENSSH9_SRC_DIR)/$$BUILD_DIR/configure" ]; then \
+		echo "❌ Build directory $(OPENSSH9_SRC_DIR)/$$BUILD_DIR not found"; \
+		exit 1; \
+	fi; \
+	cd "$(OPENSSH9_SRC_DIR)/$$BUILD_DIR"; \
 	echo "📥 Installing OpenSSH $(OPENSSH9_VERSION)"; \
 	make install; \
 	if command -v ssh >/dev/null 2>&1; then \
