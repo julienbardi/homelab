@@ -379,10 +379,11 @@ jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge jellyfi
 # template (picks up a JELLYFIN_VERSION bump), pull the new image, and
 # recreate the container. Config/media live on host bind mounts, so a
 # rollback is just pinning the previous version and re-running this.
-# jellyfin-compose-pull-recreate must precede jellyfin-service-verify
-# (its prerequisite jellyfin-compose-up re-renders, no-ops if the
-# compose file is unchanged), so verification always sees the new image.
+# .NOTPARALLEL: pull-recreate must finish before jellyfin-service-verify
+# probes the container — under -j make would otherwise run the two
+# prerequisites concurrently and verify the OLD image.
 .PHONY: jellyfin-upgrade
+.NOTPARALLEL: jellyfin-upgrade
 jellyfin-upgrade: jellyfin-compose-pull-recreate jellyfin-service-verify
 
 .PHONY: jellyfin-compose-pull-recreate
