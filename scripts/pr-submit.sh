@@ -8,10 +8,10 @@ set -euo pipefail
 #                    (default: watch until checks settle)
 #   DRY_RUN=1        run preflight and report the plan; change nothing
 # Guards (fail closed, mirroring the workflow doc):
-# - Clean tree on the base branch (main) before branching.
-# - Stages tracked modifications only (`git add -u`); untracked
-#   files are reported but never staged, so a stray secret file
-#   cannot ride along.
+# - Must start on main with tracked modifications to commit
+#   (staged or unstaged). Untracked files are reported but
+#   never staged (`git add -u`), so a stray secret file cannot
+#   ride along.
 # - Refuses if a PR already exists for the branch.
 # - Merge/cleanup delegates to the installed pr-merge.sh, which
 #   gates on green checks + CLEAN and re-verifies MERGED.
@@ -72,8 +72,11 @@ current=$(git branch --show-current)
 [[ "$current" == main ]] ||
 	die "Must start from main (currently on $current)"
 
-[[ -z "$(git status --porcelain)" ]] ||
-	die "Working tree is not clean — commit, stash, or discard changes first"
+# There must be tracked modifications to commit — a clean tree
+# would produce an empty commit. Untracked files alone are not
+# enough (they are never staged).
+[[ -n "$(git status --porcelain --untracked-files=no)" ]] ||
+	die "No tracked changes to commit"
 
 # No existing PR for this branch.
 existing=$(gh pr list -R "$repo" --state all --head "$branch" --limit 1 --json number --jq '.[].number' 2>/dev/null || true)
@@ -86,7 +89,11 @@ if [[ "$dry_run" == 1 ]]; then
 fi
 
 git switch main >/dev/null
-git pull --ff-only origin main
+# Fetch + merge --ff-only, not `git pull`: pull honors pull.rebase
+# and refuses with unstaged changes — exactly the state this
+# script exists to commit.
+git fetch --prune origin
+git merge --ff-only origin/main
 
 # Branch, stage tracked modifications only, commit.
 git switch -c "$branch"

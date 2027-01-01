@@ -10,11 +10,11 @@
 
 HEADSCALE_BIN := $(INSTALL_PATH)/headscale
 
-HEADSCALE_VERSION := 0.29.8
+HEADSCALE_VERSION := 0.29.9
 
 HEADSCALE_URL := https://github.com/juanfont/headscale/releases/download/v$(HEADSCALE_VERSION)/headscale_$(HEADSCALE_VERSION)_linux_amd64
 
-HEADSCALE_SHA256 := 4f55dc066924bdc234a4b300c7330df4fbd89d42ba180176b6335d4a3c19759b
+HEADSCALE_SHA256 := b40becb5d94675a05fa7ec11a5ccd0c5c92ecaf03aee80afd3b0c05ef1cfe746
 
 HEADSCALE_STAMP := $(call STAMP_PATH_FROM_KEY,headscale)
 # Headscale stamp directory order-only dependencies (root scope)
