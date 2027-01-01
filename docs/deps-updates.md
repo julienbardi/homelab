@@ -52,12 +52,12 @@ one go: a bad upstream release should be bisectable.
 | authentik | `authentik/docker-compose.yml` | none — image tag |
 | crowdsec | `netbird/docker-compose.yml` | none — image tag |
 | immich | `immich/.env.in` | none — major only (`v3` → `v4`) |
+| jellyfin | `mk/85_jellyfin.mk` | none — image tag (Docker Hub tag verified to exist before editing; stable releases only) |
 
 ## Manual updates (updater refuses)
 
-- **jellyfin** — image is `:latest` (unpinned). Pin
-  `jellyfin/docker-compose.yml.in` deliberately if a fixed
-  version is wanted.
+None currently — every checked dependency has a supported
+`deps-update` plan.
 
 Note: pandoc, yq, and openssh hashes are computed from a
 TLS download rather than verified against an upstream-published

@@ -19,9 +19,9 @@
 #   age, sops, checkmake, caddy, acme.sh, rclone,
 #   authentik, crowdsec              (version only)
 #   immich                           (major only, version only)
-#
-# Refused (manual update required — see docs/deps-updates.md):
-#   jellyfin — image is :latest (unpinned); nothing to update
+#   jellyfin                         (version only, stable releases
+#                                    only; Docker tag verified to
+#                                    exist before editing)
 #
 # Safety:
 # - Dry-run by default; apply requires DEPS_UPDATE_APPLY=1 and
@@ -403,10 +403,28 @@ case "$DEP" in
 			'^OPENSSH9_SHA256[[:space:]]*:=' "OPENSSH9_SHA256       := $SHA256" openssh
 		;;
 	jellyfin)
-		die "jellyfin is unpinned (:latest) — there is no pin to update. Pin jellyfin/docker-compose.yml.in deliberately if a fixed version is wanted."
+		FILE="$REPO_ROOT/mk/85_jellyfin.mk"
+		CURRENT=$(pin_from "$FILE" '^export JELLYFIN_VERSION[[:space:]]*:= ')
+		# Stable releases only: first exact X.Y[.Z] title, no
+		# -beta/-rc suffix (mirrors atom_stable_v for bare tags).
+		LATEST=$(curl -fsSL --max-time 15 https://github.com/jellyfin/jellyfin/releases.atom 2>/dev/null \
+			| grep -oE '<title>[^<]+</title>' \
+			| sed -E 's/^<title>([^<]*)<\/title>$/\1/' \
+			| grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' | head -n 1 || true)
+		if [ -z "$CURRENT" ] || [ -z "$LATEST" ]; then die "could not determine current/latest stable jellyfin version"; fi
+		[ "$(norm "$CURRENT")" = "$(norm "$LATEST")" ] && die "jellyfin already up to date ($CURRENT)"
+		# The pin is an image tag: verify the tag exists on Docker
+		# Hub before editing, so a bad bump fails here, not at pull.
+		if ! curl -fsSL --max-time 15 "https://hub.docker.com/v2/repositories/jellyfin/jellyfin/tags/$LATEST" >/dev/null 2>&1; then
+			die "Docker tag jellyfin/jellyfin:$LATEST not found on Docker Hub"
+		fi
+		require_clean_file "$FILE"
+		echo "⬆️  jellyfin: $CURRENT -> $LATEST (compose image tag)"
+		require_apply_gate
+		plan_version_only "$FILE" '^export JELLYFIN_VERSION[[:space:]]*:=' "export JELLYFIN_VERSION := $LATEST" jellyfin
 		;;
 	*)
-		die "unknown dep '$DEP'. Supported: go kopia headscale gitleaks pandoc yq openssh age sops checkmake caddy acme.sh rclone authentik crowdsec immich"
+		die "unknown dep '$DEP'. Supported: go kopia headscale gitleaks pandoc yq openssh age sops checkmake caddy acme.sh rclone authentik crowdsec immich jellyfin"
 		;;
 esac
 

@@ -45,7 +45,10 @@ export JELLYFIN_TAGS := media,jellyfin
 export JELLYFIN_ADMIN_GROUP := admins
 
 export JELLYFIN_CONTAINER := jellyfin
-export JELLYFIN_IMAGE := jellyfin/jellyfin:latest
+# Pinned image tag (bare version, e.g. 12.4). Bump via
+# `make deps-update DEP=jellyfin`, deploy via `make jellyfin-upgrade`.
+export JELLYFIN_VERSION := 12.4
+export JELLYFIN_IMAGE := jellyfin/jellyfin:$(JELLYFIN_VERSION)
 
 export JELLYFIN_COMPOSE_DIR := /srv/jellyfin
 export JELLYFIN_COMPOSE_FILE := $(JELLYFIN_COMPOSE_DIR)/docker-compose.yml
@@ -313,7 +316,8 @@ jellyfin-compose-render: jellyfin-docker-install ensure-state-dirs
 	@$(call require_file,$(JELLYFIN_COMPOSE_TEMPLATE))
 	@tmp_compose="$$(mktemp)"; \
 	trap 'rm -f "$$tmp_compose"' EXIT; \
-	cp "$(JELLYFIN_COMPOSE_TEMPLATE)" "$$tmp_compose"; \
+	sed -e 's|@JELLYFIN_IMAGE@|$(JELLYFIN_IMAGE)|' \
+		"$(JELLYFIN_COMPOSE_TEMPLATE)" > "$$tmp_compose"; \
 	changed=0; \
 	if ! cmp -s "$$tmp_compose" "$(JELLYFIN_COMPOSE_SHADOW)" 2>/dev/null; then \
 			$(VLOG) "🔄 docker-compose.yml changed"; \
@@ -370,6 +374,26 @@ jellyfin-compose-up: jellyfin-compose-render jellyfin-media-acl-converge jellyfi
 		docker-compose config -q && \
 		docker-compose up -d'
 	@$(VLOG) "✅ Jellyfin running"
+
+# Upgrade the pinned Jellyfin image: re-render the compose file from the
+# template (picks up a JELLYFIN_VERSION bump), pull the new image, and
+# recreate the container. Config/media live on host bind mounts, so a
+# rollback is just pinning the previous version and re-running this.
+# jellyfin-compose-pull-recreate must precede jellyfin-service-verify
+# (its prerequisite jellyfin-compose-up re-renders, no-ops if the
+# compose file is unchanged), so verification always sees the new image.
+.PHONY: jellyfin-upgrade
+jellyfin-upgrade: jellyfin-compose-pull-recreate jellyfin-service-verify
+
+.PHONY: jellyfin-compose-pull-recreate
+jellyfin-compose-pull-recreate: jellyfin-compose-render jellyfin-media-acl-converge jellyfin-ula-guard-install | $(run_as_root)
+	@$(VLOG) "⬇️ Pulling Jellyfin $(JELLYFIN_IMAGE)..."
+	@$(run_as_root) pct exec $(JELLYFIN_CT) -- sh -eu -c '\
+		cd "$(JELLYFIN_COMPOSE_DIR)" && \
+		docker-compose config -q && \
+		docker-compose pull && \
+		docker-compose up -d --force-recreate'
+	@$(VLOG) "✅ Jellyfin $(JELLYFIN_IMAGE) deployed"
 
 
 .PHONY: jellyfin-service-verify

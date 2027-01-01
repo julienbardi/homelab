@@ -29,7 +29,6 @@
 #   Checked (other stable sources):
 #     openssh (OpenBSD portable tarball listing)
 #   Not checked (no pin — floating / apt / major-only):
-#     jellyfin is checked only as a hint (image is :latest);
 #     librespeed (:latest), netbird dashboard/server (:latest),
 #     open-webui (no tag), pangolin site-agent (/latest/),
 #     xcaddy (@latest), Node.js (24.x line), python qrcode
@@ -102,14 +101,13 @@ AGE_LATEST = $(call atom_latest_bare,FiloSottile/age)
 #   make deps-update DEP=go
 #   make deps-update DEP=go DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=go
 # Delegates to scripts/deps_update.sh; see docs/deps-updates.md.
-# Supported: go kopia headscale gitleaks pandoc yq openssh age
-# sops checkmake caddy acme.sh rclone authentik crowdsec immich.
-# jellyfin is refused (unpinned :latest — nothing to update).
+#   Supported: go kopia headscale gitleaks pandoc yq openssh age
+# sops checkmake caddy acme.sh rclone authentik crowdsec immich
+# jellyfin.
 deps-update:
 	@if [ -z "$(DEP)" ]; then \
 		echo "usage: make deps-update DEP=<dep> [DEPS_UPDATE_APPLY=1 DEPS_UPDATE_CONFIRM=<dep>]" >&2; \
-		echo "DEP must be one of: go kopia headscale gitleaks pandoc yq openssh age sops checkmake caddy acme.sh rclone authentik crowdsec immich" >&2; \
-		echo "(jellyfin is unpinned :latest — see docs/deps-updates.md)" >&2; \
+		echo "DEP must be one of: go kopia headscale gitleaks pandoc yq openssh age sops checkmake caddy acme.sh rclone authentik crowdsec immich jellyfin" >&2; \
 		exit 2; \
 	fi
 	@DEPS_UPDATE_APPLY="$(DEPS_UPDATE_APPLY)" DEPS_UPDATE_CONFIRM="$(DEPS_UPDATE_CONFIRM)" \
@@ -266,14 +264,8 @@ crowdsec-version-check:
 	@$(call version_check,crowdsec,$(CROWDSEC_PIN),$(call atom_latest,crowdsecurity/crowdsec),update netbird/docker-compose.yml (crowdsecurity/crowdsec tag))
 
 # --- jellyfin ------------------------------------------------
-# No pin: jellyfin/docker-compose.yml.in uses :latest. This
-# check is a hint only — it reports the latest release so a
-# deliberate pin can be chosen; there is no pin to compare.
+# Pin: mk/85_jellyfin.mk  JELLYFIN_VERSION (rendered into
+# jellyfin/docker-compose.yml.in as @JELLYFIN_IMAGE@).
 
 jellyfin-version-check:
-	@if [ -z "$(JELLYFIN_LATEST)" ]; then \
-		echo "⚠️  jellyfin: could not determine latest version (network?)"; \
-	else \
-		$(VLOG) "ℹ️  jellyfin: image is :latest (unpinned); latest release is $(JELLYFIN_LATEST)"; \
-		echo "    NOTE: pin jellyfin/docker-compose.yml.in if a fixed version is wanted"; \
-	fi
+	@$(call version_check,jellyfin,$(JELLYFIN_VERSION),$(JELLYFIN_LATEST),update mk/85_jellyfin.mk (JELLYFIN_VERSION) via make deps-update DEP=jellyfin)

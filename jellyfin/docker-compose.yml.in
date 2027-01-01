@@ -1,7 +1,7 @@
 # jellyfin/docker-compose.yml.in
 services:
   jellyfin:
-    image: jellyfin/jellyfin:latest
+    image: @JELLYFIN_IMAGE@
     container_name: jellyfin
     restart: unless-stopped
 

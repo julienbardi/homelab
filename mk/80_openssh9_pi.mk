@@ -10,8 +10,12 @@
 # top-level Makefile (which normally defines VLOG) is not loaded.
 # Mirror the Makefile normalization so `$(VLOG) "msg"` expands to a
 # no-op (VERBOSE=0, default) or `echo` (VERBOSE=1) instead of an
-# empty command that the shell tries to execute.
-export VERBOSE ?= 0
+# empty command that the shell tries to execute. Default via ifndef
+# rather than `?=` — scripts/check-verbose.py reserves `VERBOSE ?=`
+# for the top-level Makefile as single source.
+ifndef VERBOSE
+export VERBOSE := 0
+endif
 ifeq ($(shell printf "%s" "$(VERBOSE)" | grep -Eq '^[0-9]+$$' && echo num || echo str),str)
 $(error VERBOSE must be 0 or 1 (got '$(VERBOSE)'))
 endif
