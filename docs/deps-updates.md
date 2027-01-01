@@ -5,7 +5,11 @@ Updating is a deliberate, one-dependency-at-a-time change.
 
 ## Procedure
 
-1. Run `make deps-updates` and pick one `⬆️` line.
+
+1. Run `make deps-updates` and pick one `⬆️` line. The `⬆️`
+   lines are `$(VLOG)`-gated, so with `VERBOSE=0` (default) only
+   the `NOTE:` line shows — run `VERBOSE=1 make deps-updates` to
+   see the `⬆️` lines with the current → latest versions.
 2. Dry-run the update (shows the planned edits, writes nothing):
 
    ```sh
