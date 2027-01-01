@@ -8,6 +8,7 @@ VSCODE_SERVER_ROOT_DIR := /root/.vscode-server
 	code-server-install \
 	code-server-enable \
 	code-server-ensure-running \
+	code-server-verify \
 	code-server
 
 # Loopback only: Caddy (config/caddy/Caddyfile, code.bardi.ch) is the
@@ -101,21 +102,52 @@ code-server-update: | $(run_as_root)
 	fi
 
 code-server-ensure-running: code-server-enable | $(run_as_root)
-	@$(run_as_root) sh -eu -c '\
-	if systemctl is-active --quiet code-server@$(USER); then \
-		$(VLOG) "🔄 Restarting code-server"; \
-		systemctl restart code-server@$(USER); \
-	else \
-		$(VLOG) "🚀 Starting code-server"; \
-		systemctl start code-server@$(USER); \
+	@# Fast-path: an active service already answering on the loopback
+	# bind is converged — do NOT restart it. The config/systemd
+	# override file targets above re-render only on drift (IFC), so a
+	# restart is only owed when the service is down or not answering.
+	# (Previously this target restarted unconditionally on every run.)
+	@ok=0; \
+	if $(run_as_root) systemctl is-active --quiet code-server@$(USER) && \
+		curl -fsS -m 5 -o /dev/null "http://$(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT)/" 2>/dev/null; then \
+		ok=1; \
 	fi; \
-	sleep 1; \
-	systemctl is-active --quiet code-server@$(USER) || { \
-		echo "❌ code-server failed to start"; \
-		exit 1; \
-	}; \
-	echo "✅ code-server active"; \
-	'
+	if [ "$$ok" -eq 1 ]; then \
+		$(VLOG) "⏩ code-server already active and answering on $(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT)"; \
+	else \
+		$(VLOG) "🔄 Starting or restarting code-server"; \
+		$(run_as_root) systemctl restart code-server@$(USER) || \
+			$(run_as_root) systemctl start code-server@$(USER); \
+		ok=0; \
+		for i in 1 2 3 4 5 6; do \
+			if curl -fsS -m 5 -o /dev/null "http://$(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT)/" 2>/dev/null; then \
+				ok=1; break; \
+			fi; \
+			sleep 2; \
+		done; \
+		[ "$$ok" -eq 1 ] || { \
+			echo "❌ code-server failed to answer on $(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT)"; \
+			exit 1; \
+		}; \
+	fi; \
+	echo "✅ code-server active"
+
+# Read-only verify of the full code.bardi.ch chain as Caddy sees it:
+# loopback upstream answering, authentik (forward-auth) answering, and
+# Caddy returning a redirect to auth (or 200) — never 502 — for the
+# host. Healing lives in the converge path
+# (code-server-ensure-running, run as a prerequisite), never here:
+# verification targets must be side-effect free (contracts.md,
+# scripts/check-read-only.py). Wired into service-phase in mk/graph.mk.
+code-server-verify: code-server authentik-code-server nas-caddy
+	@$(VLOG) "🔍 Verifying code.bardi.ch upstream chain"; \
+	curl -fsS -m 5 -o /dev/null "http://$(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT)/" 2>/dev/null || { \
+		echo "❌ code-server upstream $(CODE_SERVER_BIND_ADDR):$(CODE_SERVER_PORT) not answering (converge path should have healed it)"; exit 1; }; \
+	ac=$$(curl -sS -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:19000/ 2>/dev/null || true); \
+	case "$$ac" in 2*|3*) ;; *) echo "❌ authentik not answering on 127.0.0.1:19000 (HTTP $$ac)"; exit 1;; esac; \
+	cc=$$(curl -skS -m 5 -o /dev/null -w '%{http_code}' -H 'Host: code.bardi.ch' https://127.0.0.1/ 2>/dev/null || true); \
+	case "$$cc" in 200|302|303|307|308) ;; *) echo "❌ Caddy returned HTTP $$cc for code.bardi.ch (expected auth redirect or 200, not 502)"; exit 1;; esac; \
+	echo "✅ code.bardi.ch chain verified (code-server :$(CODE_SERVER_PORT), authentik :19000, Caddy HTTP $$cc)"
 
 code-server-enable: $(CODE_SERVER_CONFIG_DST) $(CODE_SERVER_SYSTEMD_OVERRIDE) | $(run_as_root)
 	@if $(run_as_root) systemctl is-enabled --quiet code-server@$(USER) 2>/dev/null; then \

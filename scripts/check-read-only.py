@@ -109,6 +109,7 @@ EXCLUDED = {
     "check-tools": "router tooling probe, not host inspection",
     "install-dns-health": "installs a systemd unit; name is not inspect",
     "router-health": "converge+inspect umbrella: bootstraps router primitives before probing (mk/router/90_health.mk)",
+    "code-server-verify": "converge+inspect umbrella: converges code-server/authentik/nas-caddy (healing in code-server-ensure-running) before the read-only chain probe (mk/40_code-server.mk)",
 }
 
 # Documented write-probe exceptions (issue #14). These targets probe

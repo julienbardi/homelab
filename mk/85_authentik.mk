@@ -68,9 +68,22 @@ authentik-logs:
 # and a group named `code-server` (required: provisioning aborts before
 # any mutation if the group is absent).
 # Idempotent. Run after authentik-deploy and before/after deploy-nas-caddyfile.
-authentik-code-server: secrets-ready
+# Converge the stack first: provisioning talks to the embedded outpost
+# via 127.0.0.1:19000, so `docker compose up -d` must have run (and the
+# server must be up) before the script is invoked. Previously this
+# target was standalone and unreachable from homelab-all, so a fresh
+# run could leave the provider stale/missing while Caddy kept gating
+# code.bardi.ch — authenticated users then hit a 502 from a chain
+# whose auth side was never provisioned.
+authentik-code-server: authentik-deploy
 	@$(call WITH_SECRETS, \
 		export AUTHENTIK_API_TOKEN="$$authentik_api_token"; \
+		ok=0; \
+		for i in 1 2 3 4 5 6 7 8 9 10; do \
+			if curl -fsS -m 5 -o /dev/null http://127.0.0.1:19000/ 2>/dev/null; then ok=1; break; fi; \
+			sleep 3; \
+		done; \
+		[ "$$ok" -eq 1 ] || { echo "❌ authentik not answering on 127.0.0.1:19000 after authentik-deploy"; exit 1; }; \
 		python3 $(REPO_ROOT)/scripts/authentik-code-server.py; \
 	)
 
