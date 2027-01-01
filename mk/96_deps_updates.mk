@@ -70,6 +70,13 @@
 # usage: $(call atom_latest,caddyserver/caddy)
 atom_latest = $(shell curl -fsSL --max-time 15 https://github.com/$(1)/releases.atom 2>/dev/null | grep -oE '<title>[^<]+</title>' | sed -n '2p' | grep -oE 'v[0-9][0-9A-Za-z.+-]*' | head -n 1)
 
+# latest stable vX.Y.Z tag: first <title> that is exactly vX.Y.Z
+# (no -beta/-rc/-alpha suffix), mirroring atom_stable_v in
+# scripts/deps_update.sh so hints never advertise a pre-release
+# that deps-update would refuse to apply.
+# usage: $(call atom_stable,juanfont/headscale)
+atom_stable = $(shell curl -fsSL --max-time 15 https://github.com/$(1)/releases.atom 2>/dev/null | grep -oE '<title>[^<]+</title>' | sed -E 's/^<title>([^<]*)<\/title>$$/\1/' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -n 1)
+
 # latest bare version (no v prefix) from its releases.atom feed,
 # for upstreams whose titles are e.g. "pandoc 3.15" or "3.1.8"
 # usage: $(call atom_latest_bare,jgm/pandoc)
@@ -206,7 +213,7 @@ caddy-version-check:
 # later and wins — verified via `make print`).
 
 headscale-version-check:
-	@$(call version_check,headscale,$(HEADSCALE_VERSION),$(call atom_latest,juanfont/headscale),update mk/81_headscale.mk (HEADSCALE_VERSION) and HEADSCALE_SHA256)
+	@$(call version_check,headscale,$(HEADSCALE_VERSION),$(call atom_stable,juanfont/headscale),update mk/81_headscale.mk (HEADSCALE_VERSION) and HEADSCALE_SHA256)
 
 # --- acme.sh -------------------------------------------------
 # Pin: mk/05_bootstrap_acme.mk  ACME_VERSION
