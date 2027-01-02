@@ -13,6 +13,23 @@
 # --------------------------------------------------------------------
 set -euo pipefail
 
+# Debug trace for sudo authentication events (opt-in: SUDO_DEBUG=1).
+# Appends one line per event to ${TMPDIR:-/tmp}/homelab-sudo-debug.log
+# and mirrors it to stderr, so the trace interleaves with the password
+# prompt in `make -j` output. Records PID/PPID/TTY/TMPDIR and the
+# command being escalated so a split-password race can be traced to
+# its call site. Never logs the password itself.
+_sudo_trace() {
+	if [ "${SUDO_DEBUG:-0}" != "1" ]; then
+		return 0
+	fi
+	__log="${TMPDIR:-/tmp}/homelab-sudo-debug.log"
+	__ppid="$(ps -o ppid= -p "$$" 2>/dev/null | tr -d ' ' || echo '?')"
+	__line="$(date -Ins 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S') pid=$$ ppid=${__ppid:-?} ppid_comm=$(ps -o comm= -p "${__ppid:-1}" 2>/dev/null | tr -d ' ' || echo '?') tty=$(ps -o tty= -p "$$" 2>/dev/null | tr -d ' ' || echo '?') tmpdir='${TMPDIR:-<unset>}' site=run-as-root.sh event=$1 cmd=${*:-}"
+	printf '%s\n' "$__line" >> "$__log" 2>/dev/null || true
+	printf 'SUDO-DEBUG %s\n' "$__line" >&2
+}
+
 # 1. Require at least one argument (command)
 if [ "$#" -eq 0 ]; then
 	echo "run-as-root: no command specified" >&2
@@ -105,9 +122,12 @@ fi
 # --------------------------------------------------------------------
 if command -v sudo >/dev/null 2>&1; then
 	export PATH="$ROOT_PATH"
+	_sudo_trace "enter" "$@"
 	if sudo -n true 2>/dev/null; then
+		_sudo_trace "cache-warm" "$@"
 		exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 	fi
+	_sudo_trace "cache-cold" "$@"
 	if command -v flock >/dev/null 2>&1; then
 		exec 9>"${TMPDIR:-/tmp}/run-as-root.lock"
 		# If interrupted while waiting for the lock, die with the
@@ -116,7 +136,9 @@ if command -v sudo >/dev/null 2>&1; then
 		trap 'exit 143' TERM
 		flock -x 9 || exit 130
 		trap - INT TERM
+		_sudo_trace "lock-acquired" "$@"
 		if sudo -n true 2>/dev/null; then
+			_sudo_trace "cache-warm-under-lock" "$@"
 			exec 9>&-
 			exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 		fi
@@ -124,6 +146,7 @@ if command -v sudo >/dev/null 2>&1; then
 		# recipes get stdin from /dev/null, so test for a controlling
 		# terminal instead of [ -t 0 ].
 		if [ ! -t 0 ] && ! (exec 8<>/dev/tty) 2>/dev/null; then
+			_sudo_trace "no-controlling-tty" "$@"
 			exec 9>&-
 			echo "run-as-root: sudo authentication required but no controlling terminal" >&2
 			exit 77
@@ -131,17 +154,23 @@ if command -v sudo >/dev/null 2>&1; then
 		# Authenticate exactly once, under the lock. On failure
 		# (Ctrl-C, wrong password) exit with sudo's status — do
 		# NOT fall through to another interactive sudo.
+		_sudo_trace "prompting-sudo-v" "$@"
 		if ! sudo -v; then
+			_sudo_trace "sudo-v-failed" "$@"
 			exec 9>&-
 			exit 1
 		fi
+		_sudo_trace "sudo-v-ok" "$@"
 		exec 9>&-
 		exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 	fi
 	# No flock available: authenticate once, then exec non-interactively.
+	_sudo_trace "prompting-sudo-v-no-flock" "$@"
 	if ! sudo -v; then
+		_sudo_trace "sudo-v-failed-no-flock" "$@"
 		exit 1
 	fi
+	_sudo_trace "sudo-v-ok-no-flock" "$@"
 	exec sudo -n --preserve-env="$PRESERVE_ENV" -- "$@"
 fi
 
