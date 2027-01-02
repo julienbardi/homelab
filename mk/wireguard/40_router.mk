@@ -101,6 +101,7 @@ wg-install-router: router-ensure-wg-module \
 				done; \
 				EC=0; \
 				SSH_CONTROL_PATH="$(SSH_SOCK_FILE_ROUTER)" \
+				$(WG_SUDO) \
 				$(WG_ENV) \
 				ROUTER_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh router install-up || EC=$$?; \
@@ -137,8 +138,9 @@ wg-install-router: router-ensure-wg-module \
 		}; \
 	'
 
-wg-up-router: router-ipv6-converge wg-install-router
+wg-up-router: router-ipv6-converge wg-install-router | $(run_as_root)
 	@SSH_CONTROL_PATH="$(SSH_SOCK_FILE_ROUTER)" \
+	$(WG_SUDO) \
 	$(WG_ENV) \
 	ROUTER_CONTROL_PLANE=1 \
 	$(INSTALL_PATH)/wgctl.sh router up || { \
@@ -158,8 +160,9 @@ wg-up-router: router-ipv6-converge wg-install-router
 		exit "$$EC"; \
 	}
 
-wg-down-router:
+wg-down-router: | $(run_as_root)
 	@	@SSH_CONTROL_PATH="$(SSH_SOCK_FILE_ROUTER)" \
+				$(WG_SUDO) \
 				$(WG_ENV) \
 				ROUTER_CONTROL_PLANE=1 \
 				$(INSTALL_PATH)/wgctl.sh router down
