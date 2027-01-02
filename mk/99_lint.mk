@@ -43,7 +43,7 @@ endef
 
 .PHONY: lint-semantic lint-semantic-strict
 lint-semantic:
-	$(VLOG) "🔍 Checking semantic invariants (permissive)..."; \
+	@$(VLOG) "🔍 Checking semantic invariants (permissive)..."; \
 	bad=$$(grep -R "^[[:alnum:]_.-]*install-pkg-[[:alnum:]_.-]*:" mk/*.mk \
 		| sed 's/:.*//' | sort -u \
 		| while read f; do \
@@ -100,7 +100,7 @@ lint-ci: lint-shellcheck-strict lint-makefile-strict lint-spell-strict lint-sema
 	lint-paths \
 	secrets-identity-check \
 	wireguard-exposed-fingerprints-verify
-	echo "✅ All checks passed (strict mode)."; \
+	@echo "✅ All checks passed (strict mode)."; \
 
 # Run shell syntax check and ShellCheck across all tracked .sh files (permissive)
 lint-scripts-partial:
@@ -150,7 +150,7 @@ lint-shellcheck:
 # ShellCheck strict: fail on any ShellCheck non-zero exit
 lint-shellcheck-strict:
 	@$(call require_tool,$(SHELLCHECK))
-	$(VLOG) "🔍 Scanning tracked shell files (strict)"; \
+	@$(VLOG) "🔍 Scanning tracked shell files (strict)"; \
 	rc=0; \
 	for f in $(SH_FILES); do \
 		[ -f "$$f" ] || { $(VLOG) "🔍 Skipping missing file: $$f"; continue; }; \
