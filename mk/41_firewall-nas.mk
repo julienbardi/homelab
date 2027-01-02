@@ -21,50 +21,37 @@ $(if $(wildcard $(IP6TABLES)),,$(error ip6tables not found at $(IP6TABLES)))
 
 .PHONY: firewall-nas
 
-# IPv6 rules only if router WG IPv6 subnet exists
-ifneq ($(strip $(ROUTER_WG_SUBNET6)),)
-
+# Single definition for all subnet combinations: each address family is
+# guarded at recipe (shell) time, so empty subnets are skipped without
+# needing mutually-exclusive make conditionals -- which would define
+# firewall-nas multiple times and trigger GNU make's duplicate-recipe
+# warning (the last definition silently wins).
 firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk | $(run_as_root)
-	@$(VLOG) "🔓 Allowing router-terminated WireGuard clients to access NAS"; \
-
-	@if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT 2>/dev/null; then \
-		  $(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT; \
+	@if [ -n "$(strip $(ROUTER_WG_SUBNET))" ] || [ -n "$(strip $(ROUTER_WG_SUBNET6))" ]; then \
+		$(VLOG) "Allowing router-terminated WireGuard clients to access NAS"; \
 	fi
 
-	@if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p udp -j ACCEPT 2>/dev/null; then \
-		  $(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p udp -j ACCEPT; \
+	@if [ -n "$(strip $(ROUTER_WG_SUBNET))" ]; then \
+		if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT 2>/dev/null; then \
+			$(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT; \
+		fi; \
+		if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p udp -j ACCEPT 2>/dev/null; then \
+			$(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p udp -j ACCEPT; \
+		fi; \
+	else \
+		$(VLOG) "Skipping NAS IPv4 firewall rules: ROUTER_WG_SUBNET is empty"; \
 	fi
 
-	@if ! $(run_as_root) $(IP6TABLES) -C INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p tcp -j ACCEPT 2>/dev/null; then \
-		  $(run_as_root) $(IP6TABLES) -I INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p tcp -j ACCEPT; \
+	@if [ -n "$(strip $(ROUTER_WG_SUBNET6))" ]; then \
+		if ! $(run_as_root) $(IP6TABLES) -C INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p tcp -j ACCEPT 2>/dev/null; then \
+			$(run_as_root) $(IP6TABLES) -I INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p tcp -j ACCEPT; \
+		fi; \
+		if ! $(run_as_root) $(IP6TABLES) -C INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p udp -j ACCEPT 2>/dev/null; then \
+			$(run_as_root) $(IP6TABLES) -I INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p udp -j ACCEPT; \
+		fi; \
+	else \
+		$(VLOG) "Skipping NAS IPv6 firewall rules: ROUTER_WG_SUBNET6 is empty"; \
 	fi
-
-	@if ! $(run_as_root) $(IP6TABLES) -C INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p udp -j ACCEPT 2>/dev/null; then \
-		  $(run_as_root) $(IP6TABLES) -I INPUT -s $(ROUTER_WG_SUBNET6) -d $(NAS_LAN_IP6) -p udp -j ACCEPT; \
-	fi
-
-else
-
-# Skip IPv4 rules if WG IPv4 subnet is empty
-ifeq ($(strip $(ROUTER_WG_SUBNET)),)
-firewall-nas:
-	@$(VLOG) "⏭️ Skipping NAS IPv4 firewall rules: ROUTER_WG_SUBNET is empty"; \
-else
-
-firewall-nas: $(STAMP_DIR_ROOT)/wg-subnets.mk | $(run_as_root)
-	@$(VLOG) "🔓 Allowing router-terminated WireGuard clients to access NAS (IPv4 only)"; \
-
-	@if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT 2>/dev/null; then \
-		  $(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p tcp -j ACCEPT; \
-	fi
-
-	@if ! $(run_as_root) $(IPTABLES) -C INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p udp -j ACCEPT 2>/dev/null; then \
-		  $(run_as_root) $(IPTABLES) -I INPUT -s $(ROUTER_WG_SUBNET)   -d $(NAS_LAN_IP) -p udp -j ACCEPT; \
-	fi
-
-endif  # ROUTER_WG_SUBNET empty guard
-endif  # IPv6/IPv4 branch
-
 
 .PHONY: install-nft-apply nft-apply nft-confirm nft-install nft-status nft-install nft-verify nft-install-rollback
 .NOTPARALLEL: nft-confirm nft-apply
