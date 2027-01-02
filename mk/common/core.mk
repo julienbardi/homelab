@@ -80,12 +80,12 @@ define SUDO_AUTH
 	else \
 		$(call SUDO_TRACE,SUDO_AUTH:$(1),cache-cold); \
 		if command -v flock >/dev/null 2>&1; then \
-			flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; if sudo -n true 2>/dev/null; then exit 0; fi; sudo -v'; \
+			flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; if sudo -n true 2>/dev/null; then exit 0; fi; sudo -v </dev/tty 2>/dev/tty'; \
 			__rc=$$?; \
 			$(call SUDO_TRACE,SUDO_AUTH:$(1),flock-sudo-v-rc=$$__rc); \
 			[ $$__rc -eq 0 ]; \
 		else \
-			sudo -v; \
+			sudo -v </dev/tty 2>/dev/tty; \
 			__rc=$$?; \
 			$(call SUDO_TRACE,SUDO_AUTH:$(1),bare-sudo-v-rc=$$__rc); \
 			[ $$__rc -eq 0 ]; \
@@ -109,12 +109,12 @@ sudo-auth:
 	if sudo -n true 2>/dev/null; then $(call SUDO_TRACE,sudo-auth,cache-warm); exit 0; fi; \
 	$(call SUDO_TRACE,sudo-auth,cache-cold); \
 	if command -v flock >/dev/null 2>&1; then \
-		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; if sudo -n true 2>/dev/null; then exit 0; fi; sudo -v'; \
+		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; if sudo -n true 2>/dev/null; then exit 0; fi; sudo -v </dev/tty 2>/dev/tty'; \
 		__rc=$$?; \
 		$(call SUDO_TRACE,sudo-auth,flock-sudo-v-rc=$$__rc); \
 		[ $$__rc -eq 0 ]; \
 	else \
-		sudo -v; \
+		sudo -v </dev/tty 2>/dev/tty; \
 		__rc=$$?; \
 		$(call SUDO_TRACE,sudo-auth,bare-sudo-v-rc=$$__rc); \
 		[ $$__rc -eq 0 ]; \

@@ -17,9 +17,9 @@ wg-down: wg-down-router wg-down-nas
 
 wg-restart: wg-down wg-up
 
-wg-status: $(INSTALL_PATH)/wgctl.sh
-	@$(WG_ENV) ROUTER_CONTROL_PLANE=1 $(INSTALL_PATH)/wgctl.sh router status || true; \
-	$(WG_ENV) NAS_CONTROL_PLANE=1 $(INSTALL_PATH)/wgctl.sh nas status || true
+wg-status: $(INSTALL_PATH)/wgctl.sh | $(run_as_root)
+	@$(WG_SUDO) $(WG_ENV) ROUTER_CONTROL_PLANE=1 $(INSTALL_PATH)/wgctl.sh router status || true; \
+	$(WG_SUDO) $(WG_ENV) NAS_CONTROL_PLANE=1 $(INSTALL_PATH)/wgctl.sh nas status || true
 
 wg-clean-out: wg-down-router wg-down-nas wg-clean-state | $(run_as_root)
 	@$(VLOG) " Cleaning local scripts & SSH sockets";

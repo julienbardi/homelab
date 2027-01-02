@@ -141,29 +141,83 @@ vlog() {
 	fi
 }
 
+# SUDO_DEBUG trace for sudo authentication events (opt-in: SUDO_DEBUG=1),
+# mirroring scripts/run-as-root.sh. Appends to
+# ${TMPDIR:-/tmp}/homelab-sudo-debug.log and mirrors to stderr. Never
+# logs the password itself.
+_sudo_trace_common() {
+	if [ "${SUDO_DEBUG:-0}" != "1" ]; then
+		return 0
+	fi
+	__log="${TMPDIR:-/tmp}/homelab-sudo-debug.log"
+	__ppid="$(ps -o ppid= -p "$$" 2>/dev/null | tr -d ' ' || echo '?')"
+	__line="$(date -Ins 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S') pid=$$ ppid=${__ppid:-?} ppid_comm=$(ps -o comm= -p "${__ppid:-1}" 2>/dev/null | tr -d ' ' || echo '?') tty=$(ps -o tty= -p "$$" 2>/dev/null | tr -d ' ' || echo '?') tmpdir='${TMPDIR:-<unset>}' site=common.sh event=$1 cmd=${*:-}"
+	printf '%s\n' "$__line" >> "$__log" 2>/dev/null || true
+	printf 'SUDO-DEBUG %s\n' "$__line" >&2
+}
+
 # Privilege boundary:
 #   - If already root, run directly
 #   - Otherwise escalate via sudo, serializing the interactive
 #     prompt under flock so parallel callers do not race on the TTY.
 #     INVARIANT (mirrors scripts/run-as-root.sh): after authentication
-#     the command is ALWAYS exec'd with `sudo -n`. Never fall through
+#     the command is ALWAYS run with `sudo -n`. Never fall through
 #     to a bare interactive `sudo` after `sudo -v` — under make -j a
 #     Ctrl-C / wrong password kills the flock holder and the waiters
 #     re-prompt on the TTY, splitting the typed password between two
 #     sudo instances (PAM "current password is not correct").
+#     The flock is held on fd 9 with INT/TERM traps installed while
+#     waiting, so a signal kills this waiter instead of letting it
+#     proceed to a second prompt; the cache is re-checked under the
+#     lock before prompting, and a failed `sudo -v` returns without
+#     re-prompting. (The previous `flock lock sh -c 'sudo -n || sudo -v'`
+#     form had no traps and no no-tty guard.)
 run_as_root() {
 	if [[ $EUID -eq 0 ]]; then
 		"$@"
 	elif sudo -n true 2>/dev/null; then
 		sudo -n -- "$@"
 	elif command -v flock >/dev/null 2>&1; then
-		flock "${TMPDIR:-/tmp}/run-as-root.lock" sh -c \
-			'sudo -n true 2>/dev/null || sudo -v' || return 1
-		sudo -n -- "$@"
-	else
-		if ! sudo -v; then
+		_sudo_trace_common "cache-cold" "$@"
+		exec 9>"${TMPDIR:-/tmp}/run-as-root.lock"
+		trap 'exit 130' INT
+		trap 'exit 143' TERM
+		if ! flock -x 9; then
+			exec 9>&-
+			trap - INT TERM
 			return 1
 		fi
+		trap - INT TERM
+		if sudo -n true 2>/dev/null; then
+			_sudo_trace_common "cache-warm-under-lock" "$@"
+			exec 9>&-
+			sudo -n -- "$@"
+			return
+		fi
+		# sudo prompts on /dev/tty, not stdin: test for a controlling
+		# terminal instead of [ -t 0 ].
+		if [ ! -t 0 ] && ! (exec 8<>/dev/tty) 2>/dev/null; then
+			_sudo_trace_common "no-controlling-tty" "$@"
+			exec 9>&-
+			echo "run_as_root: sudo authentication required but no controlling terminal" >&2
+			return 77
+		fi
+		_sudo_trace_common "prompting-sudo-v" "$@"
+		if ! sudo -v; then
+			_sudo_trace_common "sudo-v-failed" "$@"
+			exec 9>&-
+			return 1
+		fi
+		_sudo_trace_common "sudo-v-ok" "$@"
+		exec 9>&-
+		sudo -n -- "$@"
+	else
+		_sudo_trace_common "cache-cold-no-flock" "$@"
+		if ! sudo -v; then
+			_sudo_trace_common "sudo-v-failed-no-flock" "$@"
+			return 1
+		fi
+		_sudo_trace_common "sudo-v-ok-no-flock" "$@"
 		sudo -n -- "$@"
 	fi
 }
