@@ -48,16 +48,47 @@ ensure-state-dirs: | $(run_as_root)
 # Bootstrap: Privilege Wrapper + IFC Engines
 # --------------------------------------------------------------------
 
+# Debug trace for sudo authentication events (opt-in: SUDO_DEBUG=1).
+# Exported so recipe shells and run-as-root.sh see it (a command-line
+# `make SUDO_DEBUG=1` alone is not exported by GNU make).
+export SUDO_DEBUG ?= 0
+
+# Appends one line per event to $${TMPDIR:-/tmp}/homelab-sudo-debug.log
+# and mirrors it to stderr, so the trace interleaves with the password
+# prompt in `make -j` output. Records PID/PPID/PPID comm/TTY/TMPDIR so
+# a split-password race between two concurrent prompts can be traced to
+# its call site. Never logs the password itself.
+define SUDO_TRACE
+	if [ "$${SUDO_DEBUG:-0}" = "1" ]; then \
+		__log="$${TMPDIR:-/tmp}/homelab-sudo-debug.log"; \
+		__pid="$$$$"; \
+		__ppid="$$(ps -o ppid= -p $$__pid 2>/dev/null | tr -d ' ')"; \
+		__line="$$(date -Ins 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S') pid=$$__pid ppid=$${__ppid:-?} ppid_comm=$$(ps -o comm= -p "$${__ppid:-1}" 2>/dev/null | tr -d ' ' || echo '?') tty=$$(ps -o tty= -p $$__pid 2>/dev/null | tr -d ' ' || echo '?') tmpdir='$${TMPDIR:-<unset>}' site=$(1) event=$(2)"; \
+		printf '%s\n' "$$__line" >> "$$__log" 2>/dev/null || true; \
+		printf 'SUDO-DEBUG %s\n' "$$__line" >&2; \
+	fi
+endef
+
 # Bootstrap rules cannot use $(run_as_root) yet (they install it), so
 # they authenticate directly. Serialize the interactive prompt under
 # flock so parallel bootstrap rules do not race on the TTY: the first
 # caller runs sudo -v once, the rest hit the warm timestamp cache.
 define SUDO_AUTH
-	if ! sudo -n true 2>/dev/null; then \
+	@$(call SUDO_TRACE,SUDO_AUTH:$(1),enter)
+	@if sudo -n true 2>/dev/null; then \
+		$(call SUDO_TRACE,SUDO_AUTH:$(1),cache-warm); \
+	else \
+		$(call SUDO_TRACE,SUDO_AUTH:$(1),cache-cold); \
 		if command -v flock >/dev/null 2>&1; then \
-			flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; sudo -n true 2>/dev/null || sudo -v'; \
+			flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; if sudo -n true 2>/dev/null; then exit 0; fi; sudo -v'; \
+			__rc=$$?; \
+			$(call SUDO_TRACE,SUDO_AUTH:$(1),flock-sudo-v-rc=$$__rc); \
+			[ $$__rc -eq 0 ]; \
 		else \
 			sudo -v; \
+			__rc=$$?; \
+			$(call SUDO_TRACE,SUDO_AUTH:$(1),bare-sudo-v-rc=$$__rc); \
+			[ $$__rc -eq 0 ]; \
 		fi; \
 	fi
 endef
@@ -73,12 +104,20 @@ endef
 # the cache is warm.
 .PHONY: sudo-auth
 sudo-auth:
-	@if [ "$$(id -u)" -eq 0 ]; then exit 0; fi; \
-	if sudo -n true 2>/dev/null; then exit 0; fi; \
+	@$(call SUDO_TRACE,sudo-auth,enter)
+	@if [ "$$(id -u)" -eq 0 ]; then $(call SUDO_TRACE,sudo-auth,already-root); exit 0; fi; \
+	if sudo -n true 2>/dev/null; then $(call SUDO_TRACE,sudo-auth,cache-warm); exit 0; fi; \
+	$(call SUDO_TRACE,sudo-auth,cache-cold); \
 	if command -v flock >/dev/null 2>&1; then \
-		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; sudo -n true 2>/dev/null || sudo -v'; \
+		flock "$${TMPDIR:-/tmp}/run-as-root.lock" sh -c 'trap "exit 130" INT; trap "exit 143" TERM; if sudo -n true 2>/dev/null; then exit 0; fi; sudo -v'; \
+		__rc=$$?; \
+		$(call SUDO_TRACE,sudo-auth,flock-sudo-v-rc=$$__rc); \
+		[ $$__rc -eq 0 ]; \
 	else \
 		sudo -v; \
+		__rc=$$?; \
+		$(call SUDO_TRACE,sudo-auth,bare-sudo-v-rc=$$__rc); \
+		[ $$__rc -eq 0 ]; \
 	fi
 
 # 1. Privilege Boundary
@@ -87,14 +126,14 @@ sudo-auth:
 # gates the whole DAG — not just the homelab-all top-level branches.
 $(run_as_root): $(RUN_ROOT_SRC) | sudo-auth
 	@$(VLOG) "🚀 Bootstrapping $(run_as_root) ..."
-	@$(call SUDO_AUTH)
+	@$(call SUDO_AUTH,run-as-root-file)
 	@sudo -n mkdir -p $(INSTALL_SBIN_PATH)
 	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 # 2. IFC v3 (single-file engine)
 $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC) | sudo-auth
 	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILE_IF_CHANGED) ..."
-	@$(call SUDO_AUTH)
+	@$(call SUDO_AUTH,ifc-single-file)
 	@sudo -n mkdir -p $(INSTALL_PATH)
 	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
@@ -104,7 +143,7 @@ $(INSTALL_FILE_IF_CHANGED): $(IFC_V3_SINGLE_SRC) | sudo-auth
 # no ordering benefit here.
 $(INSTALL_FILES_IF_CHANGED): $(IFC_V3_PLURAL_SRC) | sudo-auth
 	@$(VLOG) "🚀 Bootstrapping $(INSTALL_FILES_IF_CHANGED) ..."
-	@$(call SUDO_AUTH)
+	@$(call SUDO_AUTH,ifc-plural-file)
 	@sudo -n install -o $(ROOT_UID) -g $(ROOT_GID) -m 0755 "$<" "$@"
 
 
