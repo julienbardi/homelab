@@ -23,7 +23,10 @@ die() {
 
 branch="${1:-}"
 msg="${2:-}"
-body="${3:-}"
+# BODY via argv when invoked directly; via $BODY (exported by the
+# make target) when invoked through make pr-submit, where expanding
+# $(BODY) into a recipe would split it into multiple shell lines.
+body="${3:-${BODY:-}}"
 
 [[ -n "$branch" && -n "$msg" ]] ||
 	die "usage: pr-submit.sh <branch> <commit-message> [PR body]"

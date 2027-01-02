@@ -40,7 +40,7 @@ OTHER_SBIN_FILES := $(addprefix $(INSTALL_SBIN_PATH)/,$(filter-out run-as-root.s
 # Installation Templates
 # --------------------------------------------------------------------
 define INSTALL_BIN_TEMPLATE
-$(1): $(REPO_ROOT)/scripts/$(notdir $(1)) | $(run_as_root)
+$(1): $(REPO_ROOT)/scripts/$(notdir $(1)) | $(BOOTSTRAP_CORE)
 	@$$(call install_file,$(REPO_ROOT)/scripts/$(notdir $(1)),$(1),$(ROOT_UID),$(ROOT_GID),0755)
 endef
 
@@ -48,7 +48,7 @@ endef
 $(foreach f,$(BIN_FILES),$(eval $(call INSTALL_BIN_TEMPLATE,$(f))))
 
 define INSTALL_SBIN_TEMPLATE
-$(1): $(REPO_ROOT)/scripts/$(notdir $(1)) | $(run_as_root)
+$(1): $(REPO_ROOT)/scripts/$(notdir $(1)) | $(BOOTSTRAP_CORE)
 	@$$(call install_file,$(REPO_ROOT)/scripts/$(notdir $(1)),$(1),$(ROOT_UID),$(ROOT_GID),0755)
 endef
 

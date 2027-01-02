@@ -18,21 +18,26 @@
 # ------------------------------------------------------------
 
 .PHONY: pr-cleanup
-pr-cleanup: $(INSTALL_PATH)/pr-cleanup.sh
+pr-cleanup: $(INSTALL_PATH)/pr-cleanup.sh | $(BOOTSTRAP_CORE)
 	@DRY_RUN="$(DRY_RUN)" $(INSTALL_PATH)/pr-cleanup.sh "$(PR)"
 
 .PHONY: pr-merge
-pr-merge: $(INSTALL_PATH)/pr-merge.sh
+pr-merge: $(INSTALL_PATH)/pr-merge.sh $(INSTALL_PATH)/pr-cleanup.sh | $(BOOTSTRAP_CORE)
 	@if [ -z "$(PR)" ]; then \
 		echo "usage: make pr-merge PR=<number> [PR_MERGE_WAIT=0] [DRY_RUN=1]" >&2; \
 		exit 2; \
 	fi
 	@PR_MERGE_WAIT="$(PR_MERGE_WAIT)" DRY_RUN="$(DRY_RUN)" $(INSTALL_PATH)/pr-merge.sh "$(PR)"
 
+# Export BODY so the recipe inherits it via the environment (newlines
+# survive execve). Never expand $(BODY) into a recipe: a multi-line
+# value splits the recipe into shell lines, and commas break $(file).
+export BODY
+
 .PHONY: pr-submit
-pr-submit: $(INSTALL_PATH)/pr-submit.sh
+pr-submit: $(INSTALL_PATH)/pr-submit.sh $(INSTALL_PATH)/pr-merge.sh $(INSTALL_PATH)/pr-cleanup.sh | $(BOOTSTRAP_CORE)
 	@if [ -z "$(BRANCH)" ] || [ -z "$(MSG)" ]; then \
 		echo "usage: make pr-submit BRANCH=<name> MSG='<commit message>' [BODY='<pr body>'] [PR_MERGE_WAIT=0] [DRY_RUN=1]" >&2; \
 		exit 2; \
 	fi
-	@PR_MERGE_WAIT="$(PR_MERGE_WAIT)" DRY_RUN="$(DRY_RUN)" $(INSTALL_PATH)/pr-submit.sh "$(BRANCH)" "$(MSG)" "$(BODY)"
+	@PR_MERGE_WAIT="$(PR_MERGE_WAIT)" DRY_RUN="$(DRY_RUN)" $(INSTALL_PATH)/pr-submit.sh "$(BRANCH)" "$(MSG)"

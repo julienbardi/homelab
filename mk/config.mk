@@ -9,7 +9,6 @@ export LAN_QNAP         := 10.89.12.3
 export LAN_NAS          := 10.89.12.4
 export LAN_RASPBERRYPI  := 10.89.12.5
 export LAN_AC86U        := 10.89.12.6
-export LAN_HUB01        := 10.89.12.11
 export LAN_NETBIRD_EXIT := 10.89.12.20
 export LAN_IMMICH       := 10.89.12.25
 export LAN_OPEN_WEBUI   := 10.89.12.26
@@ -50,13 +49,11 @@ export SSH_USER_NAS      := julie
 export SSH_USER_SYNOLOGY := julie
 export SSH_USER_QNAP     := admin
 export SSH_USER_AC86U    := admin
-export SSH_USER_HUB01    := julie
 export SSH_USER_DEBIAN   := julie
 
 # SSH host aliases (for ControlMaster reuse)
 export SSH_HOST_ROUTER := router
 export SSH_HOST_QNAP   := qnap
-export SSH_HOST_HUB01  := hub01
 
 ACTUAL_USER := $(or $(SUDO_USER),$(USER))
 # Capture the user context
@@ -135,10 +132,6 @@ QNAP_LAN_IFACE := eth0
 # on proxmox vmbr0 , on ugos eth0, see ip -o link show
 export NAS_LAN_IFACE := vmbr0
 export NAS_SSH_PORT := 22
-
-# 5. HUB01 constants
-HUB01_ADDR := 10.89.12.11
-HUB01_LAN_IFACE := ens3 # ip route get 10.89.12.1 | awk '/dev/ {print $5}'
 
 export SSH_PORT_AC86U := 2222
 

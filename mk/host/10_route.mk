@@ -49,13 +49,6 @@ ensure-host-default-route: ensure-state-dirs | $(run_as_root)
 	}
 
 # ------------------------------------------------------------
-# HOST SPECIFIC ROUTE HEALER
-# ------------------------------------------------------------
-.PHONY: ensure-hub01-default-route
-ensure-hub01-default-route: install-ssh-config secrets-ready
-	@$(call REMOTE_DEFAULT_ROUTE_HEALER,$(SSH_HOST_HUB01),$(HUB01_LAN_IFACE))
-
-# ------------------------------------------------------------
 # BOOTSTRAP TARGETS (non-recursive, availability-aware)
 # ------------------------------------------------------------
 
@@ -86,13 +79,3 @@ qnap-bootstrap: install-ssh-config ensure-host-default-route
 	fi; \
 	$(VLOG) "🔧 QNAP reachable — healing route…"; \
 	$(call REMOTE_DEFAULT_ROUTE_HEALER,$(SSH_HOST_QNAP),$(QNAP_LAN_IFACE))
-
-# hub01
-.PHONY: hub01-bootstrap
-hub01-bootstrap: install-ssh-config ensure-hub01-default-route
-	@if ! ssh -o ConnectTimeout=3 $(SSH_HOST_HUB01) 'true' >/dev/null 2>&1; then \
-		echo "⚠️ hub01 unreachable — skipping hub01-bootstrap"; \
-		exit 0; \
-	fi; \
-	$(VLOG) "🔧 hub01 reachable — healing route…"; \
-	$(call REMOTE_DEFAULT_ROUTE_HEALER,$(SSH_HOST_HUB01),$(HUB01_LAN_IFACE))
